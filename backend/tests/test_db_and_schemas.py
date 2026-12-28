@@ -156,9 +156,9 @@ def test_canonical_resume_supports_nested_sub_projects_and_all_section_claim_ids
         projects=[
             ProjectItem(
                 id="proj-1",
-                name="DocFlow",
-                dates="2026.03 - 2026.11",
-                bullets=[BulletItem(id="pb-1", text="流式问答", claim_id="c-proj")],
+                name="示例检索平台",
+                dates="2025.01 - 2025.06",
+                bullets=[BulletItem(id="pb-1", text="示例问答链路", claim_id="c-proj")],
             )
         ],
         skills=[SkillItem(id="sk-1", label="语言：", text="Python", claim_id="c-sk")],
