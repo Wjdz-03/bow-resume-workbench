@@ -51,7 +51,7 @@ echo   - 后端服务（热重载）：http://127.0.0.1:8765
 echo   - 前端服务（Vite 代理 /api）：http://127.0.0.1:5173
 
 start "Resume Workbench Backend (8765)" /D "%ROOT_DIR%" cmd /k "chcp 65001 >nul & backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8765 --reload"
-start "Resume Workbench Frontend (5173)" /D "%ROOT_DIR%" cmd /k "chcp 65001 >nul & npm --prefix frontend run dev"
+start "Resume Workbench Frontend (5173)" /D "%ROOT_DIR%" cmd /k "chcp 65001 >nul & npm --prefix frontend run dev -- --host 127.0.0.1"
 
 start "" powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$url = 'http://127.0.0.1:5173'; $deadline = (Get-Date).AddSeconds(20); while ((Get-Date) -lt $deadline) { try { $r = Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 2; if ($r.StatusCode -eq 200) { Start-Process $url; exit 0 } } catch {} Start-Sleep -Milliseconds 500 }"
 endlocal

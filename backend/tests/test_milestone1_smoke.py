@@ -239,6 +239,7 @@ def test_start_and_dev_scripts_exist_and_reference_local_server() -> None:
     assert "5173" in dev_text
     assert "app.main:app" in dev_text
     assert "--reload" in dev_text
+    assert "npm --prefix frontend run dev -- --host 127.0.0.1" in dev_text
 
 
 def test_milestone1_dist_hosting_and_demo_full_stack_smoke(tmp_path: Path) -> None:
