@@ -348,8 +348,11 @@ def _render_asu_header(
         )
     if portfolio_val and not is_portfolio_url:
         icon = tracker.asset_url("icons/wechat.svg")
+        wx_attrs = _node_attrs(
+            mode, "profile.wechat_or_portfolio", comments_by_node=comments_by_node
+        )
         contact_parts.append(
-            f'<img class="meta-icon" src="{_esc(icon)}" alt="微信图标"><span>{render_inline_html(portfolio_val)}</span>'
+            f'<img class="meta-icon" src="{_esc(icon)}" alt="微信图标"><span{wx_attrs}>{render_inline_html(portfolio_val)}</span>'
         )
 
     rows: list[str] = []
@@ -389,9 +392,12 @@ def _render_asu_header(
 
     if is_portfolio_url:
         gh_icon = tracker.asset_url("logos/github.svg")
+        portfolio_attrs = _node_attrs(
+            mode, "profile.wechat_or_portfolio", comments_by_node=comments_by_node
+        )
         rows.append(
             f'        <div class="meta-row"><img class="meta-icon" src="{_esc(gh_icon)}" alt="GitHub 图标">'
-            f"<strong>{render_inline_html(portfolio_val)}</strong></div>"
+            f"<strong{portfolio_attrs}>{render_inline_html(portfolio_val)}</strong></div>"
         )
 
     photo_src = tracker.resolve_photo_or_logo(p.photo)
@@ -820,10 +826,31 @@ def _render_classic_header(
 ) -> str:
     p = content.profile
     name_attrs = _node_attrs(mode, "profile.name", comments_by_node=comments_by_node)
-    role_attrs = _node_attrs(
-        mode, "profile.target_role", comments_by_node=comments_by_node
+    role_text = (p.target_role or "").strip()
+    extra_headline = _join_unique(
+        [item for item in p.headline_items if item and item.strip() != role_text]
     )
-    headline_text = _join_unique([p.target_role, *p.headline_items])
+    headline_text = _join_unique([role_text, extra_headline])
+    if mode == "preview":
+        role_attrs = _node_attrs(
+            mode, "profile.target_role", comments_by_node=comments_by_node
+        )
+        hl_attrs = _node_attrs(
+            mode, "profile.headline", comments_by_node=comments_by_node
+        )
+        if role_text and extra_headline:
+            headline_html = (
+                f'<p class="headline"><span{role_attrs}>{_esc(role_text)}</span>'
+                f" · <span{hl_attrs}>{_esc(extra_headline)}</span></p>"
+            )
+        elif role_text:
+            headline_html = f'<p class="headline"{role_attrs}>{_esc(role_text)}</p>'
+        elif extra_headline:
+            headline_html = f'<p class="headline"{hl_attrs}>{_esc(extra_headline)}</p>'
+        else:
+            headline_html = '<p class="headline"></p>'
+    else:
+        headline_html = f'<p class="headline">{_esc(headline_text)}</p>'
 
     contacts: list[str] = []
     city_status = " · ".join(x for x in (p.city, p.political_status) if x)
@@ -836,11 +863,11 @@ def _render_classic_header(
     if p.email:
         contacts.append(f"<span>邮箱：{_esc(p.email)}</span>")
     if p.wechat_or_portfolio:
-        hl_attrs = _node_attrs(
-            mode, "profile.headline", comments_by_node=comments_by_node
+        portfolio_attrs = _node_attrs(
+            mode, "profile.wechat_or_portfolio", comments_by_node=comments_by_node
         )
         contacts.append(
-            f"<span{hl_attrs}>主页：{render_inline_html(p.wechat_or_portfolio)}</span>"
+            f"<span>主页：<span{portfolio_attrs}>{render_inline_html(p.wechat_or_portfolio)}</span></span>"
         )
     if p.language:
         contacts.append(f"<span>英语：{_esc(p.language)}</span>")
@@ -855,7 +882,7 @@ def _render_classic_header(
     return (
         '  <header class="resume-header">\n'
         f'    <div class="identity"><h1{name_attrs}>{_esc(p.name)}</h1>'
-        f'<p class="headline"{role_attrs}>{_esc(headline_text)}</p>'
+        f"{headline_html}"
         f'<div class="contact-grid">{"".join(contacts)}</div></div>\n'
         + (f"    {photo_html}\n" if photo_html else "")
         + "  </header>"

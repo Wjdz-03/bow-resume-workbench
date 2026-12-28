@@ -93,6 +93,7 @@ export function FloatingNodeToolbar({
   const [commentSeverity, setCommentSeverity] = useState<CommentSeverity>("info");
   const [commentSuggested, setCommentSuggested] = useState("");
   const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [claimQuery, setClaimQuery] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -130,6 +131,7 @@ export function FloatingNodeToolbar({
     setCommentBody("");
     setCommentSeverity("info");
     setCommentSuggested("");
+    setCommentError(null);
     setClaimQuery("");
   }, [selectedNode?.nodeId]);
 
@@ -204,6 +206,7 @@ export function FloatingNodeToolbar({
   const handleSubmitComment = async () => {
     if (!commentBody.trim()) return;
     setCommentSubmitting(true);
+    setCommentError(null);
     try {
       await onAddComment({
         node_id: selectedNode.nodeId,
@@ -217,6 +220,8 @@ export function FloatingNodeToolbar({
       setCommentBody("");
       setCommentSuggested("");
       setActivePopover(null);
+    } catch (err) {
+      setCommentError(err instanceof Error ? err.message : "提交意见失败，请重试");
     } finally {
       setCommentSubmitting(false);
     }
@@ -380,6 +385,11 @@ export function FloatingNodeToolbar({
             placeholder="可选：建议替换文案"
             className="h-8 text-xs"
           />
+          {commentError && (
+            <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] text-rose-700">
+              {commentError}
+            </p>
+          )}
           <div className="flex justify-end gap-1.5">
             <Button
               variant="outline"

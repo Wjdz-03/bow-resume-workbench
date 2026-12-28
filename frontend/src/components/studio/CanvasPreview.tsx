@@ -61,9 +61,28 @@ export function CanvasPreview({
     try {
       const doc = iframe.contentDocument;
       if (!doc) return;
-      const bodyHeight = doc.body?.scrollHeight ?? 0;
-      const docHeight = doc.documentElement?.scrollHeight ?? 0;
-      const next = Math.max(MIN_FRAME_HEIGHT, Math.ceil(Math.max(bodyHeight, docHeight)) + 48);
+      const win = iframe.contentWindow;
+      const roots = doc.querySelectorAll("main.sheet, main.resume-page");
+      let contentBottom = 0;
+      if (roots.length > 0) {
+        roots.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          const style = win?.getComputedStyle(el);
+          const marginBottom = style ? parseFloat(style.marginBottom) || 0 : 0;
+          const bottom = rect.bottom + marginBottom;
+          if (bottom > contentBottom) {
+            contentBottom = bottom;
+          }
+        });
+        const bodyStyle = doc.body ? win?.getComputedStyle(doc.body) : null;
+        const bodyPadBottom = bodyStyle
+          ? parseFloat(bodyStyle.paddingBottom) || 0
+          : 0;
+        contentBottom += bodyPadBottom;
+      } else if (doc.body) {
+        contentBottom = doc.body.getBoundingClientRect().height;
+      }
+      const next = Math.max(MIN_FRAME_HEIGHT, Math.ceil(contentBottom) + 32);
       setFrameHeight(next);
     } catch {
       setFrameHeight(MIN_FRAME_HEIGHT);
@@ -74,7 +93,7 @@ export function CanvasPreview({
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       const iframeWindow = iframeRef.current?.contentWindow;
-      if (iframeWindow && event.source && event.source !== iframeWindow) {
+      if (!iframeWindow || event.source !== iframeWindow) {
         return;
       }
       const msg = parsePreviewMessage(event.data);

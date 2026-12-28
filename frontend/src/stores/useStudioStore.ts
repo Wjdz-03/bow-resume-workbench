@@ -429,6 +429,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       resume: {
         ...resume,
         target_role: previous.profile.target_role || resume.target_role,
+        template_id: previous.template.template_id,
+        template_family: previous.template.family,
         content: previous,
       },
       undoStack: undoStack.slice(0, -1),
@@ -448,6 +450,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       resume: {
         ...resume,
         target_role: next.profile.target_role || resume.target_role,
+        template_id: next.template.template_id,
+        template_family: next.template.family,
         content: next,
       },
       undoStack: [...undoStack, currentSnapshot].slice(-MAX_HISTORY),
@@ -465,10 +469,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       .templates.html.find((item) => item.id === templateId);
     if (!meta) return;
 
+    const prevSnapshot = cloneContent(current.content);
     localRevision += 1;
     const nextLayout =
       meta.default_pages === "two-page" ? "two-page" : "one-page";
-    set({
+    set((state) => ({
       resume: {
         ...current,
         template_id: meta.id,
@@ -483,10 +488,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           },
         },
       },
+      undoStack: [...state.undoStack, prevSnapshot].slice(-MAX_HISTORY),
+      redoStack: [],
       selectedNode: null,
       saveStatus: "saving",
       saveError: null,
-    });
+    }));
     await get().persistCurrentResume();
   },
 
@@ -537,8 +544,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   addComment: async (req) => {
     const current = get().resume;
     if (!current) return null;
+    const myLoadSeq = loadSeq;
     const created = await api.createComment(current.id, req);
-    if (get().resume?.id !== current.id) return null;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return null;
     set((state) => ({ comments: [created, ...state.comments] }));
     void get().refreshPreview();
     return created;
@@ -547,8 +555,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   updateCommentStatus: async (commentId, status) => {
     const current = get().resume;
     if (!current) return;
+    const myLoadSeq = loadSeq;
     const updated = await api.updateComment(current.id, commentId, { status });
-    if (get().resume?.id !== current.id) return;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return;
     set((state) => ({
       comments: state.comments.map((item) =>
         item.id === commentId ? updated : item,
@@ -560,8 +569,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   deleteComment: async (commentId) => {
     const current = get().resume;
     if (!current) return;
+    const myLoadSeq = loadSeq;
     await api.deleteComment(current.id, commentId);
-    if (get().resume?.id !== current.id) return;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return;
     set((state) => ({
       comments: state.comments.filter((item) => item.id !== commentId),
     }));
@@ -571,8 +581,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   syncGateComments: async () => {
     const current = get().resume;
     if (!current) return;
+    const myLoadSeq = loadSeq;
     const synced = await api.syncGateComments(current.id);
-    if (get().resume?.id !== current.id) return;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return;
     set({ comments: synced });
     void get().refreshPreview();
   },
@@ -580,8 +591,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   createSnapshot: async (label) => {
     const current = get().resume;
     if (!current) return null;
+    const myLoadSeq = loadSeq;
     const snap = await api.createSnapshot(current.id, label);
-    if (get().resume?.id !== current.id) return null;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return null;
     set((state) => ({ snapshots: [snap, ...state.snapshots] }));
     return snap;
   },
@@ -589,9 +601,11 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   restoreSnapshot: async (snapshotId) => {
     const current = get().resume;
     if (!current) return null;
+    const myLoadSeq = loadSeq;
     const restored = await api.restoreSnapshot(current.id, snapshotId);
-    if (get().resume?.id !== current.id) return null;
+    if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return null;
     get().cancelPendingSaves();
+    const restoreSeq = loadSeq;
     localRevision = 0;
     set({
       resume: restored,
@@ -605,9 +619,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       api.getSnapshots(restored.id),
       api.getComments(restored.id),
     ]);
-    if (get().resume?.id === restored.id) {
-      set({ snapshots, comments });
+    if (restoreSeq !== loadSeq || get().resume?.id !== restored.id) {
+      return null;
     }
+    set({ snapshots, comments });
     void get().refreshPreview();
     return restored;
   },

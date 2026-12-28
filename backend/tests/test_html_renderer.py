@@ -421,6 +421,11 @@ def test_asu_header_no_duplicate_portfolio_and_consistent_headline_anchor():
     assert header.get_text().count("https://github.com/example/star-river") == 1
     assert len(header.select('[data-node-id="profile.headline"]')) == 1
     assert len(header.select('[data-node-id="profile.target_role"]')) == 1
+    assert len(header.select('[data-node-id="profile.wechat_or_portfolio"]')) == 1
+    assert (
+        header.select_one('[data-node-id="profile.wechat_or_portfolio"]').get_text()
+        == "https://github.com/example/star-river"
+    )
     assert "icons/wechat.svg" not in url_preview.referenced_assets
     assert "logos/github.svg" in url_preview.referenced_assets
 
@@ -441,8 +446,35 @@ def test_asu_header_no_duplicate_portfolio_and_consistent_headline_anchor():
     assert wx_header.get_text().count("star_river_wx") == 1
     assert len(wx_header.select('[data-node-id="profile.headline"]')) == 1
     assert len(wx_header.select('[data-node-id="profile.target_role"]')) == 1
+    assert (
+        wx_header.select_one('[data-node-id="profile.wechat_or_portfolio"]').get_text()
+        == "star_river_wx"
+    )
     assert "icons/wechat.svg" in wx_preview.referenced_assets
     assert all("github.svg" not in (img.get("src") or "") for img in wx_header.select("img"))
+
+    # Classic header maps target_role, headline, and wechat_or_portfolio to distinct nodes
+    classic_preview = render_resume_html(
+        url_content,
+        "classic-01",
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+    )
+    classic_soup = BeautifulSoup(classic_preview.html, "html.parser")
+    classic_header = classic_soup.select_one("header.resume-header")
+    assert classic_header is not None
+    assert (
+        classic_header.select_one('[data-node-id="profile.target_role"]').get_text()
+        == "全栈应用开发工程师"
+    )
+    classic_hl = classic_header.select_one('[data-node-id="profile.headline"]')
+    assert classic_hl is not None
+    assert "硕士在读" in classic_hl.get_text()
+    assert classic_hl.find_parent("p", class_="headline") is not None
+    classic_wx = classic_header.select_one('[data-node-id="profile.wechat_or_portfolio"]')
+    assert classic_wx is not None
+    assert classic_wx.get_text() == "https://github.com/example/star-river"
+    assert classic_wx.find_parent(class_="contact-grid") is not None
 
 
 def test_two_column_tight_fit_patch_beats_sibling_gap_specificity():

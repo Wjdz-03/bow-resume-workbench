@@ -227,6 +227,17 @@ describe("previewProtocol", () => {
       label: "核心语言：",
       text: "Python / Go / SQL",
     });
+
+    expect(getNodeText(content, "profile.wechat_or_portfolio")).toMatchObject({
+      text: "https://github.com/example-lin",
+      editable: true,
+      hasLabel: false,
+    });
+    const next5 = setNodeText(next4, "profile.wechat_or_portfolio", {
+      text: "lin_wechat_id",
+    });
+    expect(next5.profile.wechat_or_portfolio).toBe("lin_wechat_id");
+    expect(next4.profile.wechat_or_portfolio).toBe("https://github.com/example-lin");
   });
 
   it("validates preview bridge postMessage source strictly", () => {
@@ -376,6 +387,149 @@ describe("useStudioStore concurrency & workspace isolation", () => {
     });
     expect(useStudioStore.getState().resume).toBeNull();
     expect(useStudioStore.getState().lastSavedAt).toBeNull();
+  });
+
+  it("keeps top-level template_id and template_family synced across switchTemplate, undo, and redo", async () => {
+    useWorkspaceStore.setState({
+      templates: {
+        html: [
+          {
+            id: "asu-default",
+            name: "ASu 默认",
+            family: "asu",
+            category: "ASu 默认",
+            body_classes: "",
+            layout_mode: "asu-single",
+            default_pages: "adaptive",
+            english_subtitles: false,
+            source_relpath: "asu-resume/template.html",
+            description: "",
+          },
+          {
+            id: "classic-06",
+            name: "06 · 双页",
+            family: "classic-18",
+            category: "双页单栏",
+            body_classes: "variant-black variant-timeline variant-two-page",
+            layout_mode: "single",
+            default_pages: "two-page",
+            english_subtitles: false,
+            source_relpath: "templates-html/06.html",
+            description: "",
+          },
+        ],
+        latex: [],
+      },
+    });
+    const resume = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resume);
+
+    vi.spyOn(api, "updateResume").mockImplementation(async (_id, patch) =>
+      makeFictionalResume({
+        template_id: patch.template_id ?? "asu-default",
+        template_family: patch.template_family ?? "asu",
+        content: patch.content ?? resume.content,
+      }),
+    );
+    vi.spyOn(api, "previewResume").mockResolvedValue({
+      html: "<html><body>ok</body></html>",
+      gate_report: {
+        can_export_final: true,
+        blocker_count: 0,
+        warning_count: 0,
+        issues: [],
+      },
+      referenced_assets: [],
+      referenced_media: [],
+    });
+
+    await act(async () => {
+      await useStudioStore.getState().switchTemplate("classic-06");
+    });
+    let current = useStudioStore.getState().resume!;
+    expect(current.template_id).toBe("classic-06");
+    expect(current.template_family).toBe("classic-18");
+    expect(current.content.template.template_id).toBe("classic-06");
+    expect(current.content.template.family).toBe("classic-18");
+
+    act(() => {
+      useStudioStore.getState().undo();
+    });
+    current = useStudioStore.getState().resume!;
+    expect(current.template_id).toBe("asu-default");
+    expect(current.template_family).toBe("asu");
+    expect(current.content.template.template_id).toBe("asu-default");
+    expect(current.content.template.family).toBe("asu");
+
+    act(() => {
+      useStudioStore.getState().redo();
+    });
+    current = useStudioStore.getState().resume!;
+    expect(current.template_id).toBe("classic-06");
+    expect(current.template_family).toBe("classic-18");
+    expect(current.content.template.template_id).toBe("classic-06");
+    expect(current.content.template.family).toBe("classic-18");
+  });
+
+  it("ignores stale addComment and createSnapshot responses after resetStudio / reload", async () => {
+    const resume = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resume);
+
+    const pendingComment = deferred<ResumeCommentRecord>();
+    const pendingSnapshot = deferred<{
+      id: string;
+      trigger_type: "manual";
+      label: string;
+      content_hash: string;
+      artifact_format: null;
+      pdf_path: null;
+      export_dir: null;
+      created_at: string;
+    }>();
+
+    vi.spyOn(api, "createComment").mockReturnValue(pendingComment.promise);
+    vi.spyOn(api, "createSnapshot").mockReturnValue(pendingSnapshot.promise);
+
+    const commentPromise = useStudioStore.getState().addComment({
+      node_id: "profile.name",
+      body: "旧请求意见",
+    });
+    const snapshotPromise = useStudioStore.getState().createSnapshot("旧请求快照");
+
+    // Reset and reload a resume with the SAME id (simulating mode switch / reload bump of loadSeq)
+    act(() => {
+      useStudioStore.getState().resetStudio();
+      useStudioStore.getState().loadResumeIntoState(resume);
+    });
+
+    await act(async () => {
+      pendingComment.resolve({
+        id: "c-stale",
+        resume_id: "res-1",
+        node_id: "profile.name",
+        quote_text: "林知行",
+        author_type: "user",
+        severity: "info",
+        body: "旧请求意见",
+        status: "open",
+      });
+      pendingSnapshot.resolve({
+        id: "snap-stale",
+        trigger_type: "manual",
+        label: "旧请求快照",
+        content_hash: "abc1234",
+        artifact_format: null,
+        pdf_path: null,
+        export_dir: null,
+        created_at: "2026-12-01T09:00:00Z",
+      });
+      const [commentRes, snapRes] = await Promise.all([commentPromise, snapshotPromise]);
+      expect(commentRes).toBeNull();
+      expect(snapRes).toBeNull();
+    });
+
+    expect(useStudioStore.getState().comments).toEqual([]);
+    expect(useStudioStore.getState().snapshots).toEqual([]);
   });
 });
 

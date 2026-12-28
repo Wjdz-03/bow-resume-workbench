@@ -23,6 +23,7 @@ import {
   Redo2,
   ShieldAlert,
   Undo2,
+  X,
 } from "lucide-react";
 import { CanvasPreview } from "@/components/studio/CanvasPreview";
 import {
@@ -141,6 +142,7 @@ export function StudioPage() {
   const [cloning, setCloning] = useState(false);
 
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Sync URL resumeId with workspace resumes list.
   useEffect(() => {
@@ -230,6 +232,7 @@ export function StudioPage() {
   const handleCreateResume = async () => {
     if (!createTitle.trim()) return;
     setCreating(true);
+    setActionError(null);
     try {
       const created = await api.createResume({
         title: createTitle.trim(),
@@ -244,6 +247,8 @@ export function StudioPage() {
       setCreateTitle("");
       setCreateRole("");
       navigate(`/studio/${created.id}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "新建简历失败");
     } finally {
       setCreating(false);
     }
@@ -265,6 +270,7 @@ export function StudioPage() {
   const handleCloneResume = async () => {
     if (!resume || !cloneTitle.trim()) return;
     setCloning(true);
+    setActionError(null);
     try {
       const cloned = await api.cloneResume(resume.id, {
         title: cloneTitle.trim(),
@@ -274,6 +280,8 @@ export function StudioPage() {
       await fetchResumes();
       setCloneOpen(false);
       navigate(`/studio/${cloned.id}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "派生配对简历失败");
     } finally {
       setCloning(false);
     }
@@ -281,8 +289,11 @@ export function StudioPage() {
 
   const handleSyncGates = async () => {
     setSyncingGates(true);
+    setActionError(null);
     try {
       await syncGateComments();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "同步门禁意见失败");
     } finally {
       setSyncingGates(false);
     }
@@ -682,10 +693,22 @@ export function StudioPage() {
         </div>
       </div>
 
-      {loadError && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-          <span>{loadError}</span>
+      {(loadError || actionError) && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{actionError ?? loadError}</span>
+          </div>
+          {actionError && (
+            <button
+              type="button"
+              aria-label="关闭操作错误提示"
+              onClick={() => setActionError(null)}
+              className="rounded p-0.5 text-rose-500 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
 
@@ -788,11 +811,19 @@ export function StudioPage() {
             gateReport={gateReport}
             onLocateNode={(nodeId) => requestHighlightNode(nodeId)}
             onExported={() => {
-              void api.getSnapshots(resume.id).then((snaps) => {
-                if (useStudioStore.getState().resume?.id === resume.id) {
-                  useStudioStore.setState({ snapshots: snaps });
-                }
-              });
+              const targetId = resume.id;
+              void api
+                .getSnapshots(targetId)
+                .then((snaps) => {
+                  if (useStudioStore.getState().resume?.id === targetId) {
+                    useStudioStore.setState({ snapshots: snaps });
+                  }
+                })
+                .catch((err) => {
+                  setActionError(
+                    err instanceof Error ? err.message : "刷新导出快照列表失败",
+                  );
+                });
             }}
           />
 
