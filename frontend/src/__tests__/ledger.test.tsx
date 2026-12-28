@@ -335,4 +335,125 @@ describe("LedgerPage, workspace reset hooks, and ExportGateError", () => {
     expect(gateErr.gateReport).toEqual(gateReport);
     expect(gateErr.gateReport.issues[0]?.code).toBe("PLACEHOLDER_DETECTED");
   });
+
+  it("preserves prior mode and records when switch-mode API fails, without rejecting unhandled", async () => {
+    const events: string[] = [];
+    const unregister = registerWorkspaceResetHook(() => {
+      events.push("reset-hook-called");
+    });
+
+    const priorResumes = [
+      {
+        id: "fx-res-keep",
+        title: "虚构保留简历",
+        target_role: "测试岗位",
+        audience: "general" as const,
+        template_family: "asu",
+        template_id: "asu-default",
+        content: {
+          schema_version: 1,
+          template: {
+            family: "asu",
+            template_id: "asu-default",
+            page_mode: "paged",
+            layout: "one-page",
+            fit: { spacing: "normal", line_height: "normal", scale: 1 },
+            section_order: [],
+            hidden_sections: [],
+            sidebar_sections: [],
+            page_break_before: [],
+          },
+          profile: {
+            name: "林测试",
+            target_role: "测试岗位",
+            headline_items: [],
+            city: "",
+            birth_date: "",
+            political_status: "",
+            language: "",
+            phone: "",
+            email: "",
+            wechat_or_portfolio: "",
+            photo: "",
+          },
+          education: [],
+          experience: [],
+          projects: [],
+          skills: [],
+          school: [],
+          self_evaluation: [],
+        },
+      },
+    ];
+    useWorkspaceStore.setState({ resumes: priorResumes });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse({ detail: "后端切换失败" }, 500),
+    );
+
+    try {
+      const ok = await useWorkspaceStore.getState().switchMode("demo");
+      expect(ok).toBe(false);
+      expect(events).toEqual(["reset-hook-called"]);
+      const state = useWorkspaceStore.getState();
+      expect(state.mode).toBe("real");
+      expect(state.claims).toEqual(mockClaims);
+      expect(state.resumes).toEqual(priorResumes);
+      expect(state.error).toBe("后端切换失败");
+      expect(state.switchingMode).toBe(false);
+      expect(state.loading).toBe(false);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("syncs mode and clears old data when switch-mode succeeds but subsequent getClaims fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/api/workspace/switch-mode")) {
+        return jsonResponse({
+          mode: "demo",
+          workspace_dir: "E:/mock/workspace_demo",
+        });
+      }
+      if (url.endsWith("/api/health")) {
+        return jsonResponse({
+          status: "ok",
+          mode: "demo",
+          asu_assets_ok: true,
+          asu_scripts_ok: true,
+          node_ok: true,
+          browser_path: null,
+          workspace_dir: "E:/mock/workspace_demo",
+        });
+      }
+      if (url.endsWith("/api/settings")) {
+        return jsonResponse({
+          strict_evidence: false,
+          browser_path: "",
+          default_template_id: "asu-default",
+          active_mode: "demo",
+        });
+      }
+      if (url.endsWith("/api/claims")) {
+        return jsonResponse({ detail: "读取演示账本失败" }, 500);
+      }
+      if (url.endsWith("/api/resumes")) {
+        return jsonResponse([]);
+      }
+      return jsonResponse({});
+    });
+
+    const ok = await useWorkspaceStore.getState().switchMode("demo");
+    expect(ok).toBe(false);
+    const state = useWorkspaceStore.getState();
+    expect(state.mode).toBe("demo");
+    expect(state.claims).toEqual([]);
+    expect(state.resumes).toEqual([]);
+    expect(state.health).toBeNull();
+    expect(state.settings).toBeNull();
+    expect(state.error).toBe("读取演示账本失败");
+    expect(state.switchingMode).toBe(false);
+    expect(state.loading).toBe(false);
+  });
 });

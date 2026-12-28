@@ -46,8 +46,8 @@ export interface WorkspaceState {
   error: string | null;
 
   init: () => Promise<void>;
-  switchMode: (mode: WorkspaceMode) => Promise<void>;
-  resetDemo: () => Promise<void>;
+  switchMode: (mode: WorkspaceMode) => Promise<boolean>;
+  resetDemo: () => Promise<boolean>;
   fetchClaims: (filters?: ClaimFilterParams) => Promise<ClaimRecord[]>;
   upsertClaim: (claim: ClaimWriteInput, isNew?: boolean) => Promise<ClaimRecord>;
   deleteClaim: (id: string) => Promise<void>;
@@ -103,7 +103,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   switchMode: async (nextMode: WorkspaceMode) => {
     // Bump epoch and run reset hooks BEFORE calling the backend so downstream
-    // stores abort in-flight saves and stale responses cannot land across modes.
+    // stores abort in-flight saves immediately before requests can cross modes.
     workspaceEpoch += 1;
     const epoch = workspaceEpoch;
     runWorkspaceResetHooks();
@@ -112,20 +112,36 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       switchingMode: true,
       loading: true,
       error: null,
-      claims: [],
-      resumes: [],
     });
 
     try {
       await api.switchMode(nextMode);
-      if (epoch !== workspaceEpoch) return;
+    } catch (err) {
+      if (epoch !== workspaceEpoch) return false;
+      const message = err instanceof Error ? err.message : "切换工作区模式失败";
+      set({ error: message, loading: false, switchingMode: false });
+      return false;
+    }
+
+    if (epoch !== workspaceEpoch) return false;
+    // Backend has switched: immediately sync mode and drop old workspace data
+    // so a subsequent refresh failure cannot show stale records under the wrong mode.
+    set({
+      mode: nextMode,
+      claims: [],
+      resumes: [],
+      health: null,
+      settings: null,
+    });
+
+    try {
       const [health, settings, claims, resumes] = await Promise.all([
         api.getHealth(),
         api.getSettings(),
         api.getClaims(),
         api.getResumes(),
       ]);
-      if (epoch !== workspaceEpoch) return;
+      if (epoch !== workspaceEpoch) return false;
       set({
         mode: health.mode,
         health,
@@ -135,48 +151,62 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         loading: false,
         switchingMode: false,
       });
+      return true;
     } catch (err) {
-      if (epoch !== workspaceEpoch) return;
-      const message = err instanceof Error ? err.message : "切换工作区模式失败";
+      if (epoch !== workspaceEpoch) return false;
+      const message = err instanceof Error ? err.message : "刷新工作区数据失败";
       set({ error: message, loading: false, switchingMode: false });
-      throw err;
+      return false;
     }
   },
 
   resetDemo: async () => {
     workspaceEpoch += 1;
     const epoch = workspaceEpoch;
-    if (get().mode === "demo") {
+    const isDemoActive = get().mode === "demo";
+    if (isDemoActive) {
       runWorkspaceResetHooks();
     }
     set({ loading: true, error: null });
+
     try {
       await api.resetDemo();
-      if (epoch !== workspaceEpoch) return;
-      if (get().mode === "demo") {
-        const [health, settings, claims, resumes] = await Promise.all([
-          api.getHealth(),
-          api.getSettings(),
-          api.getClaims(),
-          api.getResumes(),
-        ]);
-        if (epoch !== workspaceEpoch) return;
-        set({
-          mode: health.mode,
-          health,
-          settings,
-          claims,
-          resumes,
-          loading: false,
-        });
-      } else {
-        set({ loading: false });
-      }
     } catch (err) {
-      if (epoch !== workspaceEpoch) return;
+      if (epoch !== workspaceEpoch) return false;
       const message = err instanceof Error ? err.message : "重置演示数据失败";
       set({ error: message, loading: false });
-      throw err;
+      return false;
+    }
+
+    if (epoch !== workspaceEpoch) return false;
+    if (!isDemoActive) {
+      set({ loading: false });
+      return true;
+    }
+
+    set({ claims: [], resumes: [] });
+    try {
+      const [health, settings, claims, resumes] = await Promise.all([
+        api.getHealth(),
+        api.getSettings(),
+        api.getClaims(),
+        api.getResumes(),
+      ]);
+      if (epoch !== workspaceEpoch) return false;
+      set({
+        mode: health.mode,
+        health,
+        settings,
+        claims,
+        resumes,
+        loading: false,
+      });
+      return true;
+    } catch (err) {
+      if (epoch !== workspaceEpoch) return false;
+      const message = err instanceof Error ? err.message : "刷新演示数据失败";
+      set({ error: message, loading: false });
+      return false;
     }
   },
 
