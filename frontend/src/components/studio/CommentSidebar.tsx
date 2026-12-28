@@ -73,11 +73,30 @@ export function CommentSidebar({
   syncing = false,
 }: CommentSidebarProps) {
   const [internalTab, setInternalTab] = useState<CommentFilterTab>("open");
+  const [actionError, setActionError] = useState<string | null>(null);
   const tab = controlledTab ?? internalTab;
 
   const setTab = (next: CommentFilterTab) => {
     setInternalTab(next);
     onTabChange?.(next);
+  };
+
+  const handleUpdateStatus = async (commentId: string, status: CommentStatus) => {
+    setActionError(null);
+    try {
+      await onUpdateStatus(commentId, status);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "更新批注状态失败");
+    }
+  };
+
+  const handleDelete = async (commentId: string) => {
+    setActionError(null);
+    try {
+      await onDelete(commentId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "删除批注失败");
+    }
   };
 
   const counts = useMemo(() => {
@@ -151,6 +170,22 @@ export function CommentSidebar({
       </div>
 
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+        {actionError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700"
+          >
+            <span>{actionError}</span>
+            <button
+              type="button"
+              aria-label="关闭批注错误提示"
+              onClick={() => setActionError(null)}
+              className="shrink-0 font-medium hover:underline cursor-pointer"
+            >
+              关闭
+            </button>
+          </div>
+        )}
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-10 text-center">
             <CheckCircle2 className="mb-2 h-5 w-5 text-emerald-500" />
@@ -256,7 +291,7 @@ export function CommentSidebar({
                           type="button"
                           title="标记已解决"
                           aria-label="标记已解决"
-                          onClick={() => void onUpdateStatus(comment.id, "resolved")}
+                          onClick={() => void handleUpdateStatus(comment.id, "resolved")}
                           className="rounded p-1 text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
@@ -265,7 +300,7 @@ export function CommentSidebar({
                           type="button"
                           title="忽略"
                           aria-label="忽略"
-                          onClick={() => void onUpdateStatus(comment.id, "dismissed")}
+                          onClick={() => void handleUpdateStatus(comment.id, "dismissed")}
                           className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                         >
                           <EyeOff className="h-3.5 w-3.5" />
@@ -276,7 +311,7 @@ export function CommentSidebar({
                         type="button"
                         title="重新打开"
                         aria-label="重新打开"
-                        onClick={() => void onUpdateStatus(comment.id, "open")}
+                        onClick={() => void handleUpdateStatus(comment.id, "open")}
                         className="rounded p-1 text-slate-400 transition-colors hover:bg-brand-soft hover:text-brand cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
@@ -286,7 +321,7 @@ export function CommentSidebar({
                       type="button"
                       title="删除"
                       aria-label="删除"
-                      onClick={() => void onDelete(comment.id)}
+                      onClick={() => void handleDelete(comment.id)}
                       className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

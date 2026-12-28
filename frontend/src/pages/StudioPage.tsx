@@ -67,7 +67,7 @@ import {
 import { useStudioStore } from "@/stores/useStudioStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { cn } from "@/lib/utils";
-import type { AudienceType } from "@/types/api";
+import type { AudienceType, CommentStatus, ResumeRecord } from "@/types/api";
 
 export function StudioPage() {
   const { resumeId } = useParams<{ resumeId?: string }>();
@@ -134,12 +134,14 @@ export function StudioPage() {
   const [createRole, setCreateRole] = useState("");
   const [createAudience, setCreateAudience] = useState<AudienceType>("general");
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [cloneOpen, setCloneOpen] = useState(false);
   const [cloneTitle, setCloneTitle] = useState("");
   const [cloneAudience, setCloneAudience] = useState<AudienceType>("tech");
   const [clonePair, setClonePair] = useState(true);
   const [cloning, setCloning] = useState(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -229,9 +231,20 @@ export function StudioPage() {
     }
   };
 
+  const handleCreateOpenChange = (open: boolean) => {
+    setCreateOpen(open);
+    setCreateError(null);
+  };
+
+  const handleCloneOpenChange = (open: boolean) => {
+    setCloneOpen(open);
+    setCloneError(null);
+  };
+
   const handleCreateResume = async () => {
     if (!createTitle.trim()) return;
     setCreating(true);
+    setCreateError(null);
     setActionError(null);
     try {
       const created = await api.createResume({
@@ -248,7 +261,7 @@ export function StudioPage() {
       setCreateRole("");
       navigate(`/studio/${created.id}`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "新建简历失败");
+      setCreateError(err instanceof Error ? err.message : "新建简历失败");
     } finally {
       setCreating(false);
     }
@@ -263,6 +276,7 @@ export function StudioPage() {
     setCloneAudience(nextAudience);
     setCloneTitle(`${resume.title}（${suffix}）`);
     setClonePair(nextAudience !== "general");
+    setCloneError(null);
     setActionsOpen(false);
     setCloneOpen(true);
   };
@@ -270,6 +284,7 @@ export function StudioPage() {
   const handleCloneResume = async () => {
     if (!resume || !cloneTitle.trim()) return;
     setCloning(true);
+    setCloneError(null);
     setActionError(null);
     try {
       const cloned = await api.cloneResume(resume.id, {
@@ -281,9 +296,40 @@ export function StudioPage() {
       setCloneOpen(false);
       navigate(`/studio/${cloned.id}`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "派生配对简历失败");
+      setCloneError(err instanceof Error ? err.message : "派生配对简历失败");
     } finally {
       setCloning(false);
+    }
+  };
+
+  const handleImportedResume = async (created: ResumeRecord) => {
+    setActionError(null);
+    try {
+      await fetchResumes();
+      navigate(`/studio/${created.id}`);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "刷新导入简历列表失败");
+    }
+  };
+
+  const handleUpdateCommentStatus = async (
+    commentId: string,
+    status: CommentStatus,
+  ) => {
+    setActionError(null);
+    try {
+      await updateCommentStatus(commentId, status);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "更新批注状态失败");
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    setActionError(null);
+    try {
+      await deleteComment(commentId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "删除批注失败");
     }
   };
 
@@ -330,7 +376,7 @@ export function StudioPage() {
               size="sm"
               onClick={() => {
                 setCreateTitle("未命名简历");
-                setCreateOpen(true);
+                handleCreateOpenChange(true);
               }}
             >
               <FilePlus2 className="h-3.5 w-3.5" />
@@ -345,9 +391,17 @@ export function StudioPage() {
               <span>从 ASu HTML 导入</span>
             </Button>
           </div>
+          {actionError && (
+            <div
+              role="alert"
+              className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+            >
+              {actionError}
+            </div>
+          )}
         </div>
 
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>新建简历</DialogTitle>
@@ -388,9 +442,17 @@ export function StudioPage() {
                   </SelectContent>
                 </Select>
               </div>
+              {createError && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+                >
+                  {createError}
+                </div>
+              )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              <Button variant="outline" onClick={() => handleCreateOpenChange(false)}>
                 取消
               </Button>
               <Button
@@ -407,10 +469,7 @@ export function StudioPage() {
         <ImportHtmlDialog
           open={importOpen}
           onOpenChange={setImportOpen}
-          onImported={async (created) => {
-            await fetchResumes();
-            navigate(`/studio/${created.id}`);
-          }}
+          onImported={handleImportedResume}
         />
       </div>
     );
@@ -778,8 +837,8 @@ export function StudioPage() {
                 activeTab={commentTab}
                 onTabChange={setCommentTab}
                 onHighlightNode={requestHighlightNode}
-                onUpdateStatus={updateCommentStatus}
-                onDelete={deleteComment}
+                onUpdateStatus={handleUpdateCommentStatus}
+                onDelete={handleDeleteComment}
                 onSyncGates={handleSyncGates}
                 syncing={syncingGates}
               />
@@ -840,14 +899,11 @@ export function StudioPage() {
       <ImportHtmlDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        onImported={async (created) => {
-          await fetchResumes();
-          navigate(`/studio/${created.id}`);
-        }}
+        onImported={handleImportedResume}
       />
 
       {/* Create Resume Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>新建简历</DialogTitle>
@@ -888,9 +944,17 @@ export function StudioPage() {
                 </SelectContent>
               </Select>
             </div>
+            {createError && (
+              <div
+                role="alert"
+                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              >
+                {createError}
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+            <Button variant="outline" onClick={() => handleCreateOpenChange(false)}>
               取消
             </Button>
             <Button
@@ -905,7 +969,7 @@ export function StudioPage() {
       </Dialog>
 
       {/* Clone / Pair Dual-Edition Dialog */}
-      <Dialog open={cloneOpen} onOpenChange={setCloneOpen}>
+      <Dialog open={cloneOpen} onOpenChange={handleCloneOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>克隆 / 派生配对双版</DialogTitle>
@@ -948,9 +1012,17 @@ export function StudioPage() {
               />
               <span>与当前简历建立配对关系（双向时间/岗位一致性告警）</span>
             </label>
+            {cloneError && (
+              <div
+                role="alert"
+                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              >
+                {cloneError}
+              </div>
+            )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCloneOpen(false)}>
+            <Button variant="outline" onClick={() => handleCloneOpenChange(false)}>
               取消
             </Button>
             <Button

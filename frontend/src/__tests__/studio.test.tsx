@@ -683,4 +683,36 @@ describe("CommentSidebar", () => {
     expect(screen.getByText("已核对技能表述")).toBeInTheDocument();
     expect(screen.queryByText("Claim 尚未确认")).not.toBeInTheDocument();
   });
+
+  it("surfaces inline error without unhandled rejection when status update or delete fails", async () => {
+    const user = userEvent.setup();
+    const comments: ResumeCommentRecord[] = [
+      {
+        id: "c-1",
+        resume_id: "res-1",
+        node_id: "projects.proj-1.bullets.b-1",
+        quote_text: "使用 SSE 分段推送匹配片段。",
+        author_type: "user",
+        severity: "info",
+        body: "补充超时断连处理细节",
+        status: "open",
+      },
+    ];
+
+    render(
+      <CommentSidebar
+        comments={comments}
+        onHighlightNode={vi.fn()}
+        onUpdateStatus={vi.fn().mockRejectedValue(new Error("网络断开，状态更新失败"))}
+        onDelete={vi.fn().mockRejectedValue(new Error("删除请求被拒绝"))}
+        onSyncGates={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "标记已解决" }));
+    expect(await screen.findByText("网络断开，状态更新失败")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    expect(await screen.findByText("删除请求被拒绝")).toBeInTheDocument();
+  });
 });
