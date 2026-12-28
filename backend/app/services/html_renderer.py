@@ -1,0 +1,1271 @@
+from functools import lru_cache
+import html
+from pathlib import Path
+import re
+from typing import Any, Literal, Optional
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field
+
+from app.schemas.resume import (
+    BulletItem,
+    CanonicalResumeContent,
+    EducationItem,
+    ExperienceItem,
+    FitSettings,
+    ProjectItem,
+)
+from app.services.inline_markup import render_inline_html
+from app.services.template_registry import TemplateMeta, get_template_meta
+
+_SERVICE_DIR = Path(__file__).resolve().parent
+_SAFE_MEDIA_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SEVERITY_RANK = {"info": 1, "warning": 2, "blocker": 3}
+
+_ASU_SECTION_TITLES: dict[str, str] = {
+    "education": "教育经历",
+    "experience": "实习经历",
+    "projects": "项目经历",
+    "skills": "技能与其他",
+    "school": "校园经历",
+    "self_evaluation": "自我评价",
+}
+
+_CLASSIC_SECTION_TITLES: dict[str, tuple[str, str]] = {
+    "education": ("教育背景", "Education"),
+    "experience": ("实习经历", "Experience"),
+    "projects": ("项目经历", "Projects"),
+    "skills": ("技能证书", "Skills"),
+    "school": ("校园经历与荣誉", "Highlights"),
+    "self_evaluation": ("自我评价", "Profile"),
+}
+
+_KNOWN_SECTIONS = tuple(_ASU_SECTION_TITLES.keys())
+
+_PREVIEW_INTERACTION_CSS = """/* workbench-preview-interaction */
+[data-node-id] {
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.14s ease, outline-color 0.14s ease;
+}
+[data-node-id]:hover {
+  outline: 1.5px dashed #3b82f6;
+  outline-offset: 2px;
+  background-color: rgba(59, 130, 246, 0.04);
+}
+[data-node-id].wb-selected {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  background-color: rgba(37, 99, 235, 0.07);
+}
+[data-node-id].wb-flash {
+  animation: wb-pulse 1.5s ease-out;
+}
+@keyframes wb-pulse {
+  0% { background-color: rgba(250, 204, 21, 0.45); outline-color: #f59e0b; }
+  100% { background-color: rgba(37, 99, 235, 0.07); outline-color: #2563eb; }
+}
+[data-comment-count]::after {
+  content: attr(data-comment-count);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font: 700 9px/1 Arial, sans-serif;
+  vertical-align: middle;
+}
+[data-comment-count][data-comment-severity="warning"]::after {
+  background: #d97706;
+}
+[data-comment-count][data-comment-severity="blocker"]::after {
+  background: #dc2626;
+}
+"""
+
+
+class RenderedHtml(BaseModel):
+    html: str
+    referenced_assets: list[str] = Field(default_factory=list)
+    referenced_media: list[str] = Field(default_factory=list)
+
+
+@lru_cache(maxsize=1)
+def _load_preview_emulation_css() -> str:
+    return (_SERVICE_DIR / "preview_print_emulation.css").read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
+def _load_preview_bridge_js() -> str:
+    return (_SERVICE_DIR / "preview_bridge.js").read_text(encoding="utf-8")
+
+
+def _esc(value: str) -> str:
+    return html.escape(value or "", quote=True)
+
+
+def _is_safe_http_url(url: str) -> bool:
+    if not url or any(ch.isspace() for ch in url):
+        return False
+    parts = urlsplit(url)
+    return parts.scheme.lower() in {"http", "https"} and bool(parts.netloc)
+
+
+def _join_url(base: str, relpath: str) -> str:
+    cleaned_base = base.rstrip("/")
+    return f"{cleaned_base}/{relpath}" if cleaned_base else relpath
+
+
+def _sanitize_asset_relpath(raw: str) -> Optional[str]:
+    norm = raw.strip().replace("\\", "/")
+    if not norm:
+        return None
+    if norm.startswith("./"):
+        norm = norm[2:]
+    if norm == "../fictional-resume-photo.png":
+        norm = "fictional-resume-photo.png"
+    if norm.startswith("/") or re.match(r"^[A-Za-z]:", norm):
+        return None
+    parts = norm.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return None
+    return "/".join(parts)
+
+
+class _AssetTracker:
+    def __init__(self, asset_base_url: str, media_base_url: str) -> None:
+        self.asset_base_url = asset_base_url
+        self.media_base_url = media_base_url
+        self.referenced_assets: list[str] = []
+        self.referenced_media: list[str] = []
+        self._seen_assets: set[str] = set()
+        self._seen_media: set[str] = set()
+
+    def _record_asset(self, relpath: str) -> None:
+        if relpath not in self._seen_assets:
+            self._seen_assets.add(relpath)
+            self.referenced_assets.append(relpath)
+
+    def _record_media(self, filename: str) -> None:
+        if filename not in self._seen_media:
+            self._seen_media.add(filename)
+            self.referenced_media.append(filename)
+
+    def asset_url(self, relpath: str) -> str:
+        safe = _sanitize_asset_relpath(relpath)
+        if not safe:
+            return ""
+        self._record_asset(safe)
+        return _join_url(self.asset_base_url, safe)
+
+    def resolve_photo_or_logo(self, raw: str) -> str:
+        trimmed = (raw or "").strip()
+        if not trimmed:
+            return ""
+        lowered = trimmed.lower()
+        if lowered.startswith(("http://", "https://")):
+            return trimmed if _is_safe_http_url(trimmed) else ""
+        if lowered.startswith("data:image/"):
+            return trimmed
+
+        safe = _sanitize_asset_relpath(trimmed)
+        if not safe:
+            return ""
+        if safe.startswith("media/"):
+            fname = safe[len("media/") :]
+            if (
+                not fname
+                or "/" in fname
+                or ".." in fname
+                or not _SAFE_MEDIA_NAME_RE.fullmatch(fname)
+            ):
+                return ""
+            self._record_media(fname)
+            if self.media_base_url:
+                return _join_url(self.media_base_url, fname)
+            return f"media/{fname}"
+        self._record_asset(safe)
+        return _join_url(self.asset_base_url, safe)
+
+
+def _node_attrs(
+    mode: Literal["preview", "export"],
+    node_id: str,
+    *,
+    claim_id: Optional[str] = None,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]] = None,
+) -> str:
+    if mode != "preview":
+        return ""
+    attrs = [f'data-node-id="{_esc(node_id)}"']
+    if claim_id:
+        attrs.append(f'data-claim-id="{_esc(claim_id)}"')
+    if comments_by_node:
+        open_comments = [
+            c
+            for c in comments_by_node.get(node_id, [])
+            if isinstance(c, dict) and c.get("status", "open") == "open"
+        ]
+        if open_comments:
+            max_sev = max(
+                (str(c.get("severity", "info")) for c in open_comments),
+                key=lambda s: _SEVERITY_RANK.get(s, 1),
+            )
+            if max_sev not in _SEVERITY_RANK:
+                max_sev = "info"
+            attrs.append(f'data-comment-count="{len(open_comments)}"')
+            attrs.append(f'data-comment-severity="{max_sev}"')
+    return " " + " ".join(attrs)
+
+
+def _fit_attrs(fit: FitSettings) -> str:
+    parts: list[str] = []
+    if fit.spacing == "tight":
+        parts.append('data-fit-spacing="tight"')
+    if fit.line_height == "tight":
+        parts.append('data-fit-lh="tight"')
+    if fit.scale < 0.999:
+        scale = fit.scale
+        scale_str = f"{scale:g}"
+        width_pct = f"{100.0 / scale:.4f}%"
+        parts.append(f'data-fit-scale="{scale_str}"')
+        parts.append(
+            f'style="--resume-fit-scale:{scale_str};--resume-fit-width:{width_pct}"'
+        )
+    return (" " + " ".join(parts)) if parts else ""
+
+
+def _needs_classic_fit_patch(fit: FitSettings) -> bool:
+    return fit.spacing == "tight" or fit.line_height == "tight" or fit.scale < 0.999
+
+
+def _classic_fit_patch_css(*, for_preview: bool) -> str:
+    rules = [
+        'body main.resume-page[data-fit-spacing="tight"] .resume-header { padding-bottom: 10px; }',
+        'body main.resume-page[data-fit-spacing="tight"] .resume-section { margin-top: 8px; }',
+        'body main.resume-page[data-fit-spacing="tight"] .section-title { margin-bottom: 4px; padding-bottom: 2px; }',
+        'body main.resume-page[data-fit-spacing="tight"] .entry { margin-bottom: 4px; }',
+        'body main.resume-page[data-fit-spacing="tight"] .bullet-list li { margin: 0; }',
+        'body main.resume-page[data-fit-lh="tight"] { line-height: 1.24; }',
+        "body main.resume-page[data-fit-scale] > * { width: var(--resume-fit-width, 100%); zoom: var(--resume-fit-scale, 1); }",
+    ]
+    body = "\n  ".join(rules)
+    if for_preview:
+        return "\n".join(rules)
+    return f"@media print {{\n  {body}\n}}"
+
+
+def _visible_sections(content: CanonicalResumeContent) -> list[str]:
+    hidden = set(content.template.hidden_sections)
+    result: list[str] = []
+    seen: set[str] = set()
+    for sec in content.template.section_order:
+        if sec in _KNOWN_SECTIONS and sec not in hidden and sec not in seen:
+            seen.add(sec)
+            if _section_has_content(content, sec):
+                result.append(sec)
+    return result
+
+
+def _section_has_content(content: CanonicalResumeContent, section: str) -> bool:
+    return bool(getattr(content, section, []))
+
+
+def _render_link_suffix(url: str) -> str:
+    cleaned = (url or "").strip()
+    if not _is_safe_http_url(cleaned):
+        return ""
+    safe = _esc(cleaned)
+    return f'　<a href="{safe}" target="_blank" rel="noopener noreferrer">{safe}</a>'
+
+
+def _render_bullet_html(
+    b: BulletItem,
+    *,
+    node_id: str,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+    classic: bool = False,
+) -> str:
+    attrs = _node_attrs(
+        mode, node_id, claim_id=b.claim_id, comments_by_node=comments_by_node
+    )
+    classes: list[str] = []
+    style = ""
+    if b.level == 1:
+        classes.append("nested")
+        if classic:
+            style = ' style="margin-left:16px;list-style-type:circle;"'
+    elif b.level >= 2:
+        classes.append("nested-deep")
+        if classic:
+            style = ' style="margin-left:32px;list-style-type:square;"'
+    cls_attr = f' class="{" ".join(classes)}"' if classes else ""
+    label_html = f"<strong>{_esc(b.label)}</strong>" if b.label else ""
+    return f"<li{cls_attr}{style}{attrs}>{label_html}{render_inline_html(b.text)}</li>"
+
+
+def _render_asu_header(
+    content: CanonicalResumeContent,
+    *,
+    mode: Literal["preview", "export"],
+    tracker: _AssetTracker,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    p = content.profile
+    name_attrs = _node_attrs(mode, "profile.name", comments_by_node=comments_by_node)
+    contact_parts: list[str] = []
+    if p.phone:
+        icon = tracker.asset_url("icons/phone.svg")
+        contact_parts.append(
+            f'<img class="meta-icon" src="{_esc(icon)}" alt="电话图标"><span>{_esc(p.phone)}</span>'
+        )
+    if p.email:
+        icon = tracker.asset_url("icons/envelope.svg")
+        contact_parts.append(
+            f'<img class="meta-icon" src="{_esc(icon)}" alt="邮箱图标"><span>{_esc(p.email)}</span>'
+        )
+    if p.wechat_or_portfolio:
+        icon = tracker.asset_url("icons/wechat.svg")
+        contact_parts.append(
+            f'<img class="meta-icon" src="{_esc(icon)}" alt="微信图标"><span>{render_inline_html(p.wechat_or_portfolio)}</span>'
+        )
+
+    rows: list[str] = []
+    if contact_parts:
+        sep = '<span class="separator">|</span>'
+        rows.append(f'        <div class="meta-row">{sep.join(contact_parts)}</div>')
+
+    headline_tokens: list[str] = []
+    if p.city:
+        headline_tokens.append(p.city)
+    if p.birth_date:
+        headline_tokens.append(p.birth_date)
+    if p.political_status:
+        headline_tokens.append(p.political_status)
+    if p.language:
+        headline_tokens.append(p.language)
+    if p.target_role:
+        headline_tokens.append(p.target_role)
+    headline_tokens.extend(item for item in p.headline_items if item)
+    if headline_tokens:
+        user_icon = tracker.asset_url("icons/user.svg")
+        role_attrs = _node_attrs(
+            mode, "profile.target_role", comments_by_node=comments_by_node
+        )
+        rows.append(
+            f'        <div class="meta-row"><img class="meta-icon" src="{_esc(user_icon)}" alt="身份图标">'
+            f"<strong{role_attrs}>{_esc(' · '.join(headline_tokens))}</strong></div>"
+        )
+
+    portfolio_val = (p.wechat_or_portfolio or "").strip()
+    if "github" in portfolio_val.lower() or _is_safe_http_url(portfolio_val):
+        gh_icon = tracker.asset_url("logos/github.svg")
+        hl_attrs = _node_attrs(
+            mode, "profile.headline", comments_by_node=comments_by_node
+        )
+        rows.append(
+            f'        <div class="meta-row"><img class="meta-icon" src="{_esc(gh_icon)}" alt="GitHub 图标">'
+            f"<strong{hl_attrs}>{render_inline_html(portfolio_val)}</strong></div>"
+        )
+
+    photo_src = tracker.resolve_photo_or_logo(p.photo)
+    if photo_src:
+        photo_slot = (
+            '      <div class="profile-photo-slot has-photo" contenteditable="false" '
+            'role="button" tabindex="0" aria-label="选择或替换证件照">\n'
+            f'        <img src="{_esc(photo_src)}" alt="证件照">\n'
+            "      </div>"
+        )
+    else:
+        photo_slot = (
+            '      <div class="profile-photo-slot" contenteditable="false" '
+            'role="button" tabindex="0" aria-label="选择或替换证件照">\n'
+            '        <span class="photo-placeholder">证件照<br>预留位置</span>\n'
+            "      </div>"
+        )
+
+    rows_html = "\n".join(rows)
+    return (
+        '    <header class="header-grid">\n'
+        "      <div>\n"
+        f"        <h1{name_attrs}>{_esc(p.name)}</h1>\n"
+        f"{rows_html}\n"
+        "      </div>\n"
+        f"{photo_slot}\n"
+        "    </header>"
+    )
+
+
+def _render_asu_edu_entry(
+    edu: EducationItem,
+    *,
+    mode: Literal["preview", "export"],
+    tracker: _AssetTracker,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"education.{edu.id}.head", comments_by_node=comments_by_node
+    )
+    logo_html = ""
+    if edu.logo:
+        logo_src = tracker.resolve_photo_or_logo(edu.logo)
+        if logo_src:
+            logo_html = (
+                f'<img class="company-logo" src="{_esc(logo_src)}" alt="{_esc(edu.school)} Logo">'
+            )
+    major_html = (
+        f'<span class="education-major">· {_esc(edu.major_degree)}</span>'
+        if edu.major_degree
+        else ""
+    )
+    out = [
+        f'      <div class="company"{head_attrs}>{logo_html}'
+        f'<div class="company-name education-name">{_esc(edu.school)}{major_html}</div>'
+        f'<div class="company-meta">{_esc(edu.dates)}</div></div>'
+    ]
+    if edu.bullets:
+        items = [
+            _render_bullet_html(
+                b,
+                node_id=f"education.{edu.id}.bullets.{b.id}",
+                mode=mode,
+                comments_by_node=comments_by_node,
+            )
+            for b in edu.bullets
+        ]
+        out.append("      <ul>" + "".join(items) + "</ul>")
+    return "\n".join(out)
+
+
+def _render_asu_exp_block(
+    exp: ExperienceItem,
+    *,
+    mode: Literal["preview", "export"],
+    tracker: _AssetTracker,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"experience.{exp.id}.head", comments_by_node=comments_by_node
+    )
+    logo_html = ""
+    if exp.logo:
+        logo_src = tracker.resolve_photo_or_logo(exp.logo)
+        if logo_src:
+            logo_html = (
+                f'<img class="company-logo" src="{_esc(logo_src)}" alt="{_esc(exp.organization)} Logo">'
+            )
+    title_text = (
+        f"{exp.organization} · {exp.role}" if exp.role else exp.organization
+    )
+    parts = [
+        f'      <div class="company"{head_attrs}>{logo_html}'
+        f'<div class="company-name">{_esc(title_text)}</div>'
+        f'<div class="company-meta">{_esc(exp.dates)}</div></div>'
+    ]
+    if exp.bullets:
+        lis = [
+            _render_bullet_html(
+                b,
+                node_id=f"experience.{exp.id}.bullets.{b.id}",
+                mode=mode,
+                comments_by_node=comments_by_node,
+            )
+            for b in exp.bullets
+        ]
+        parts.append("      <ul>" + "".join(lis) + "</ul>")
+    for sp in exp.sub_projects:
+        sp_head_attrs = _node_attrs(
+            mode,
+            f"experience.{exp.id}.sub_projects.{sp.id}.head",
+            comments_by_node=comments_by_node,
+        )
+        sp_title = _esc(sp.name)
+        if sp.subtitle:
+            sp_title += f"　|　{_esc(sp.subtitle)}"
+        sp_title += _render_link_suffix(sp.url)
+        sp_lis = [
+            _render_bullet_html(
+                sb,
+                node_id=f"experience.{exp.id}.sub_projects.{sp.id}.bullets.{sb.id}",
+                mode=mode,
+                comments_by_node=comments_by_node,
+            )
+            for sb in sp.bullets
+        ]
+        parts.append(
+            '      <article class="project">\n'
+            f'        <div class="project-title"{sp_head_attrs}>{sp_title}</div>\n'
+            f'        <ul>{"".join(sp_lis)}</ul>\n'
+            "      </article>"
+        )
+    return "\n".join(parts)
+
+
+def _render_asu_proj_block(
+    proj: ProjectItem,
+    *,
+    mode: Literal["preview", "export"],
+    tracker: _AssetTracker,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"projects.{proj.id}.head", comments_by_node=comments_by_node
+    )
+    logo_html = ""
+    if proj.logo:
+        logo_src = tracker.resolve_photo_or_logo(proj.logo)
+        if logo_src:
+            logo_html = (
+                f'<img class="company-logo" src="{_esc(logo_src)}" alt="{_esc(proj.name)} Logo">'
+            )
+    org_label = proj.organization or proj.name
+    proj_title = _esc(proj.name)
+    if proj.subtitle:
+        proj_title += f"　|　{_esc(proj.subtitle)}"
+    proj_title += _render_link_suffix(proj.url)
+    lis = [
+        _render_bullet_html(
+            b,
+            node_id=f"projects.{proj.id}.bullets.{b.id}",
+            mode=mode,
+            comments_by_node=comments_by_node,
+        )
+        for b in proj.bullets
+    ]
+    return (
+        f'      <div class="company"{head_attrs}>{logo_html}'
+        f'<div class="company-name">{_esc(org_label)}</div>'
+        f'<div class="company-meta">{_esc(proj.dates)}</div></div>\n'
+        '      <article class="project">\n'
+        f'        <div class="project-title">{proj_title}</div>\n'
+        f'        <ul>{"".join(lis)}</ul>\n'
+        "      </article>"
+    )
+
+
+def _render_asu(
+    content: CanonicalResumeContent,
+    meta: TemplateMeta,
+    *,
+    mode: Literal["preview", "export"],
+    asset_base_url: str,
+    media_base_url: str,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> RenderedHtml:
+    tracker = _AssetTracker(asset_base_url, media_base_url)
+    page_mode = "continuous" if content.template.page_mode == "continuous" else "paged"
+    editable = "true" if mode == "export" else "false"
+    fit_attr = _fit_attrs(content.template.fit)
+    break_set = set(content.template.page_break_before)
+
+    sheets: list[list[str]] = [[]]
+
+    def current_sheet() -> list[str]:
+        return sheets[-1]
+
+    def start_new_sheet() -> None:
+        if current_sheet():
+            sheets.append([])
+
+    header_html = _render_asu_header(
+        content, mode=mode, tracker=tracker, comments_by_node=comments_by_node
+    )
+    current_sheet().append(header_html)
+
+    for sec in _visible_sections(content):
+        if sec in break_set and len(current_sheet()) > 1:
+            start_new_sheet()
+        title = _ASU_SECTION_TITLES[sec]
+        heading = f'      <h2 class="section-title">{_esc(title)}</h2>'
+
+        if sec == "education":
+            chunks: list[str] = []
+            heading_pending = True
+            for edu in content.education:
+                if edu.id in break_set and (chunks or len(current_sheet()) > 1):
+                    if chunks:
+                        current_sheet().append(
+                            '    <section class="section">\n'
+                            + "\n".join(chunks)
+                            + "\n    </section>"
+                        )
+                        chunks = []
+                    start_new_sheet()
+                if heading_pending:
+                    chunks.append(heading)
+                    heading_pending = False
+                chunks.append(
+                    _render_asu_edu_entry(
+                        edu,
+                        mode=mode,
+                        tracker=tracker,
+                        comments_by_node=comments_by_node,
+                    )
+                )
+            if chunks:
+                current_sheet().append(
+                    '    <section class="section">\n'
+                    + "\n".join(chunks)
+                    + "\n    </section>"
+                )
+
+        elif sec == "experience":
+            heading_emitted = False
+            for exp in content.experience:
+                if exp.id in break_set and (heading_emitted or len(current_sheet()) > 1):
+                    start_new_sheet()
+                lines: list[str] = []
+                if not heading_emitted:
+                    lines.append(heading)
+                    heading_emitted = True
+                lines.append(
+                    _render_asu_exp_block(
+                        exp,
+                        mode=mode,
+                        tracker=tracker,
+                        comments_by_node=comments_by_node,
+                    )
+                )
+                current_sheet().append(
+                    '    <section class="section">\n'
+                    + "\n".join(lines)
+                    + "\n    </section>"
+                )
+
+        elif sec == "projects":
+            heading_emitted = False
+            for proj in content.projects:
+                if proj.id in break_set and (heading_emitted or len(current_sheet()) > 1):
+                    start_new_sheet()
+                lines = []
+                if not heading_emitted:
+                    lines.append(heading)
+                    heading_emitted = True
+                lines.append(
+                    _render_asu_proj_block(
+                        proj,
+                        mode=mode,
+                        tracker=tracker,
+                        comments_by_node=comments_by_node,
+                    )
+                )
+                current_sheet().append(
+                    '    <section class="section">\n'
+                    + "\n".join(lines)
+                    + "\n    </section>"
+                )
+
+        elif sec == "skills":
+            lines_html: list[str] = []
+            for sk in content.skills:
+                attrs = _node_attrs(
+                    mode,
+                    f"skills.{sk.id}",
+                    claim_id=sk.claim_id,
+                    comments_by_node=comments_by_node,
+                )
+                label_html = f"<strong>{_esc(sk.label)}</strong>" if sk.label else ""
+                lines_html.append(
+                    f"        <span{attrs}>{label_html}{render_inline_html(sk.text)}</span>"
+                )
+            body = "<br>\n".join(lines_html)
+            current_sheet().append(
+                '    <section class="section">\n'
+                f"{heading}\n"
+                f'      <div contenteditable="{editable}">\n{body}\n      </div>\n'
+                "    </section>"
+            )
+
+        elif sec == "school":
+            lis = []
+            for item in content.school:
+                attrs = _node_attrs(
+                    mode,
+                    f"school.{item.id}",
+                    claim_id=item.claim_id,
+                    comments_by_node=comments_by_node,
+                )
+                label_html = (
+                    f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+                )
+                lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
+            current_sheet().append(
+                '    <section class="section">\n'
+                f"{heading}\n"
+                f'      <ul>{"".join(lis)}</ul>\n'
+                "    </section>"
+            )
+
+        elif sec == "self_evaluation":
+            lis = []
+            for item in content.self_evaluation:
+                attrs = _node_attrs(
+                    mode,
+                    f"self_evaluation.{item.id}",
+                    claim_id=item.claim_id,
+                    comments_by_node=comments_by_node,
+                )
+                label_html = (
+                    f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+                )
+                lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
+            current_sheet().append(
+                '    <section class="section">\n'
+                f"{heading}\n"
+                f'      <ul>{"".join(lis)}</ul>\n'
+                "    </section>"
+            )
+
+    mains: list[str] = []
+    for idx, blocks in enumerate(sheets):
+        cls = "sheet" if idx == 0 else "sheet page-break"
+        inner = "\n\n".join(blocks)
+        mains.append(
+            f'  <main class="{cls}" contenteditable="{editable}"{fit_attr}>\n'
+            f"{inner}\n"
+            "  </main>"
+        )
+
+    title_str = _esc(
+        f"{content.profile.name}｜{content.profile.target_role}"
+        if content.profile.target_role
+        else (content.profile.name or meta.name)
+    )
+    mains_html = "\n\n".join(mains)
+
+    if mode == "export":
+        doc = (
+            "<!doctype html>\n"
+            '<html lang="zh-CN">\n'
+            "<head>\n"
+            '  <meta charset="utf-8">\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            '  <base href="../">\n'
+            f"  <title>{title_str}</title>\n"
+            '  <link rel="stylesheet" href="frame/asu/base.css">\n'
+            "</head>\n"
+            f'<body data-page-mode="{page_mode}">\n'
+            "  <!-- @ASU_TOOLBAR -->\n\n"
+            f"{mains_html}\n"
+            "  <!-- @ASU_EDITOR -->\n"
+            "</body>\n"
+            "</html>\n"
+        )
+    else:
+        css_href = _join_url(asset_base_url, "frame/asu/base.css")
+        bridge_js = _load_preview_bridge_js()
+        doc = (
+            "<!doctype html>\n"
+            '<html lang="zh-CN">\n'
+            "<head>\n"
+            '  <meta charset="utf-8">\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f"  <title>{title_str}</title>\n"
+            f'  <link rel="stylesheet" href="{_esc(css_href)}">\n'
+            f"  <style data-workbench-preview-interaction>\n{_PREVIEW_INTERACTION_CSS}</style>\n"
+            "</head>\n"
+            f'<body data-page-mode="{page_mode}">\n'
+            f"{mains_html}\n"
+            f"  <script data-workbench-preview-bridge>\n{bridge_js}\n  </script>\n"
+            "</body>\n"
+            "</html>\n"
+        )
+
+    return RenderedHtml(
+        html=doc,
+        referenced_assets=tracker.referenced_assets,
+        referenced_media=tracker.referenced_media,
+    )
+
+
+def _render_classic_heading(meta: TemplateMeta, sec: str) -> str:
+    zh, en = _CLASSIC_SECTION_TITLES[sec]
+    if meta.english_subtitles:
+        return f'<h2 class="section-title"><span>{_esc(zh)}</span><span class="section-en">{_esc(en)}</span></h2>'
+    return f'<h2 class="section-title"><span>{_esc(zh)}</span></h2>'
+
+
+def _render_classic_header(
+    content: CanonicalResumeContent,
+    *,
+    mode: Literal["preview", "export"],
+    tracker: _AssetTracker,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    p = content.profile
+    name_attrs = _node_attrs(mode, "profile.name", comments_by_node=comments_by_node)
+    role_attrs = _node_attrs(
+        mode, "profile.target_role", comments_by_node=comments_by_node
+    )
+    headline_text = p.target_role or " · ".join(item for item in p.headline_items if item)
+
+    contacts: list[str] = []
+    city_status = " · ".join(x for x in (p.city, p.political_status) if x)
+    if city_status:
+        contacts.append(f"<span>{_esc(city_status)}</span>")
+    if p.birth_date:
+        contacts.append(f"<span>出生年月：{_esc(p.birth_date)}</span>")
+    if p.phone:
+        contacts.append(f"<span>电话：{_esc(p.phone)}</span>")
+    if p.email:
+        contacts.append(f"<span>邮箱：{_esc(p.email)}</span>")
+    if p.wechat_or_portfolio:
+        hl_attrs = _node_attrs(
+            mode, "profile.headline", comments_by_node=comments_by_node
+        )
+        contacts.append(
+            f"<span{hl_attrs}>主页：{render_inline_html(p.wechat_or_portfolio)}</span>"
+        )
+    if p.language:
+        contacts.append(f"<span>英语：{_esc(p.language)}</span>")
+
+    photo_src = tracker.resolve_photo_or_logo(p.photo)
+    photo_html = (
+        f'<figure class="photo-frame has-photo"><img src="{_esc(photo_src)}" alt="证件照"></figure>'
+        if photo_src
+        else ""
+    )
+
+    return (
+        '  <header class="resume-header">\n'
+        f'    <div class="identity"><h1{name_attrs}>{_esc(p.name)}</h1>'
+        f'<p class="headline"{role_attrs}>{_esc(headline_text)}</p>'
+        f'<div class="contact-grid">{"".join(contacts)}</div></div>\n'
+        + (f"    {photo_html}\n" if photo_html else "")
+        + "  </header>"
+    )
+
+
+def _render_classic_entry_edu(
+    edu: EducationItem,
+    *,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"education.{edu.id}.head", comments_by_node=comments_by_node
+    )
+    ul_html = ""
+    if edu.bullets:
+        lis = [
+            _render_bullet_html(
+                b,
+                node_id=f"education.{edu.id}.bullets.{b.id}",
+                mode=mode,
+                comments_by_node=comments_by_node,
+                classic=True,
+            )
+            for b in edu.bullets
+        ]
+        ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>'
+    return (
+        '<article class="entry">'
+        f'<div class="entry-head"{head_attrs}>'
+        f'<span class="date">{_esc(edu.dates)}</span>'
+        f'<strong class="org">{_esc(edu.school)}</strong>'
+        f'<strong class="role">{_esc(edu.major_degree)}</strong>'
+        "</div>"
+        f"{ul_html}</article>"
+    )
+
+
+def _render_classic_entry_exp(
+    exp: ExperienceItem,
+    *,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"experience.{exp.id}.head", comments_by_node=comments_by_node
+    )
+    lis: list[str] = [
+        _render_bullet_html(
+            b,
+            node_id=f"experience.{exp.id}.bullets.{b.id}",
+            mode=mode,
+            comments_by_node=comments_by_node,
+            classic=True,
+        )
+        for b in exp.bullets
+    ]
+    for sp in exp.sub_projects:
+        sp_head_attrs = _node_attrs(
+            mode,
+            f"experience.{exp.id}.sub_projects.{sp.id}.head",
+            comments_by_node=comments_by_node,
+        )
+        sub_title = f"<strong>{_esc(sp.name)}</strong>"
+        if sp.subtitle:
+            sub_title += f"　|　{_esc(sp.subtitle)}"
+        sub_title += _render_link_suffix(sp.url)
+        lis.append(
+            f'<li class="sub-project-item" style="list-style:none;margin-left:-14px;margin-top:4px;"{sp_head_attrs}>{sub_title}</li>'
+        )
+        for sb in sp.bullets:
+            lis.append(
+                _render_bullet_html(
+                    sb,
+                    node_id=f"experience.{exp.id}.sub_projects.{sp.id}.bullets.{sb.id}",
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    classic=True,
+                )
+            )
+    ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>' if lis else ""
+    return (
+        '<article class="entry">'
+        f'<div class="entry-head"{head_attrs}>'
+        f'<span class="date">{_esc(exp.dates)}</span>'
+        f'<strong class="org">{_esc(exp.organization)}</strong>'
+        f'<strong class="role">{_esc(exp.role)}</strong>'
+        "</div>"
+        f"{ul_html}</article>"
+    )
+
+
+def _render_classic_entry_proj(
+    proj: ProjectItem,
+    *,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    head_attrs = _node_attrs(
+        mode, f"projects.{proj.id}.head", comments_by_node=comments_by_node
+    )
+    role_text = proj.subtitle or proj.organization
+    org_html = _esc(proj.name) + _render_link_suffix(proj.url)
+    lis = [
+        _render_bullet_html(
+            b,
+            node_id=f"projects.{proj.id}.bullets.{b.id}",
+            mode=mode,
+            comments_by_node=comments_by_node,
+            classic=True,
+        )
+        for b in proj.bullets
+    ]
+    ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>' if lis else ""
+    return (
+        '<article class="entry">'
+        f'<div class="entry-head"{head_attrs}>'
+        f'<span class="date">{_esc(proj.dates)}</span>'
+        f'<strong class="org">{org_html}</strong>'
+        f'<strong class="role">{_esc(role_text)}</strong>'
+        "</div>"
+        f"{ul_html}</article>"
+    )
+
+
+def _render_classic_section_chunks(
+    content: CanonicalResumeContent,
+    meta: TemplateMeta,
+    sec: str,
+    *,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+    break_set: set[str],
+    allow_mid_breaks: bool,
+) -> list[str]:
+    """Render one section; may return multiple fragments separated by mid-section page breaks."""
+    heading = _render_classic_heading(meta, sec)
+
+    if sec in ("education", "experience", "projects"):
+        items = getattr(content, sec)
+        fragments: list[str] = []
+        current_entries: list[str] = []
+        first_fragment = True
+
+        for idx, entry in enumerate(items):
+            if allow_mid_breaks and idx > 0 and entry.id in break_set and current_entries:
+                head_prefix = heading if first_fragment else ""
+                fragments.append(
+                    f'<section class="resume-section">{head_prefix}{"".join(current_entries)}</section>'
+                )
+                first_fragment = False
+                current_entries = []
+
+            if sec == "education":
+                current_entries.append(
+                    _render_classic_entry_edu(
+                        entry, mode=mode, comments_by_node=comments_by_node
+                    )
+                )
+            elif sec == "experience":
+                current_entries.append(
+                    _render_classic_entry_exp(
+                        entry, mode=mode, comments_by_node=comments_by_node
+                    )
+                )
+            else:
+                current_entries.append(
+                    _render_classic_entry_proj(
+                        entry, mode=mode, comments_by_node=comments_by_node
+                    )
+                )
+
+        if current_entries:
+            head_prefix = heading if first_fragment else ""
+            fragments.append(
+                f'<section class="resume-section">{head_prefix}{"".join(current_entries)}</section>'
+            )
+        return fragments
+
+    if sec in ("skills", "school"):
+        lis = []
+        for item in getattr(content, sec):
+            attrs = _node_attrs(
+                mode,
+                f"{sec}.{item.id}",
+                claim_id=item.claim_id,
+                comments_by_node=comments_by_node,
+            )
+            label_html = f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+            lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
+        return [
+            f'<section class="resume-section">{heading}<ul class="bullet-list standalone">{"".join(lis)}</ul></section>'
+        ]
+
+    if sec == "self_evaluation":
+        paras = []
+        for item in content.self_evaluation:
+            attrs = _node_attrs(
+                mode,
+                f"self_evaluation.{item.id}",
+                claim_id=item.claim_id,
+                comments_by_node=comments_by_node,
+            )
+            label_html = f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+            paras.append(
+                f'<p class="section-copy"{attrs}>{label_html}{render_inline_html(item.text)}</p>'
+            )
+        return [f'<section class="resume-section">{heading}{"".join(paras)}</section>']
+
+    return []
+
+
+def _render_classic(
+    content: CanonicalResumeContent,
+    meta: TemplateMeta,
+    *,
+    mode: Literal["preview", "export"],
+    asset_base_url: str,
+    media_base_url: str,
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> RenderedHtml:
+    tracker = _AssetTracker(asset_base_url, media_base_url)
+    sections = _visible_sections(content)
+    break_set = set(content.template.page_break_before)
+    if (
+        meta.layout_mode == "single"
+        and meta.default_pages == "two-page"
+        and not break_set
+        and "skills" in sections
+    ):
+        break_set = {"skills"}
+
+    header_html = _render_classic_header(
+        content, mode=mode, tracker=tracker, comments_by_node=comments_by_node
+    )
+
+    if meta.layout_mode == "sidebar":
+        sidebar_set = set(content.template.sidebar_sections)
+        sidebar_html = "".join(
+            "".join(
+                _render_classic_section_chunks(
+                    content,
+                    meta,
+                    sec,
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    break_set=set(),
+                    allow_mid_breaks=False,
+                )
+            )
+            for sec in sections
+            if sec in sidebar_set
+        )
+        main_html = "".join(
+            "".join(
+                _render_classic_section_chunks(
+                    content,
+                    meta,
+                    sec,
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    break_set=set(),
+                    allow_mid_breaks=False,
+                )
+            )
+            for sec in sections
+            if sec not in sidebar_set
+        )
+        body_inner = (
+            f'  <div class="layout-sidebar">'
+            f'<aside class="sidebar">{sidebar_html}</aside>'
+            f'<div class="main-column">{main_html}</div>'
+            "</div>"
+        )
+    elif meta.layout_mode == "two-column":
+        split_idx: Optional[int] = None
+        for idx, sec in enumerate(sections):
+            if idx > 0 and sec in break_set:
+                split_idx = idx
+                break
+        if split_idx is not None:
+            page1_secs = sections[:split_idx]
+            page2_secs = sections[split_idx:]
+        else:
+            default_p1 = {"education", "experience", "skills"}
+            page1_secs = [s for s in sections if s in default_p1]
+            page2_secs = [s for s in sections if s not in default_p1]
+            if not page1_secs:
+                page1_secs, page2_secs = page2_secs, []
+
+        p1_html = "".join(
+            "".join(
+                _render_classic_section_chunks(
+                    content,
+                    meta,
+                    sec,
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    break_set=set(),
+                    allow_mid_breaks=False,
+                )
+            )
+            for sec in page1_secs
+        )
+        p2_html = "".join(
+            "".join(
+                _render_classic_section_chunks(
+                    content,
+                    meta,
+                    sec,
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    break_set=set(),
+                    allow_mid_breaks=False,
+                )
+            )
+            for sec in page2_secs
+        )
+        body_inner = f'  <div class="layout-two-column">{p1_html}</div>'
+        if p2_html:
+            body_inner += (
+                f'<div class="page-break"></div><div class="layout-two-column">{p2_html}</div>'
+            )
+    else:
+        parts: list[str] = []
+        for idx, sec in enumerate(sections):
+            if idx > 0 and sec in break_set:
+                parts.append('<div class="page-break"></div>')
+            fragments = _render_classic_section_chunks(
+                content,
+                meta,
+                sec,
+                mode=mode,
+                comments_by_node=comments_by_node,
+                break_set=break_set,
+                allow_mid_breaks=True,
+            )
+            parts.append('<div class="page-break"></div>'.join(fragments))
+        body_inner = "  " + "".join(parts)
+
+    title_str = _esc(
+        f"{content.profile.name}｜{content.profile.target_role}"
+        if content.profile.target_role
+        else (content.profile.name or meta.name)
+    )
+    fit_attr = _fit_attrs(content.template.fit)
+    body_class = f"{meta.body_classes} design-preview".strip()
+
+    if mode == "export":
+        fit_style = ""
+        if _needs_classic_fit_patch(content.template.fit):
+            fit_style = (
+                f"\n<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=False)}\n</style>"
+            )
+        doc = (
+            "<!doctype html>\n"
+            f'<html lang="zh-CN"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>{title_str}</title>"
+            f'<link rel="stylesheet" href="../frame/base.css">{fit_style}</head>\n'
+            f'<body class="{body_class}">\n'
+            f'<main class="resume-page" contenteditable="false"{fit_attr}>\n'
+            f"{header_html}\n"
+            f"{body_inner}\n"
+            "</main>\n"
+            "</body></html>\n"
+        )
+    else:
+        css_href = _join_url(asset_base_url, "frame/base.css")
+        emulation_css = _load_preview_emulation_css()
+        fit_style = ""
+        if _needs_classic_fit_patch(content.template.fit):
+            fit_style = (
+                f'<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=True)}\n</style>\n'
+            )
+        bridge_js = _load_preview_bridge_js()
+        doc = (
+            "<!doctype html>\n"
+            '<html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<title>{title_str}</title>"
+            f'<link rel="stylesheet" href="{_esc(css_href)}">\n'
+            f"<style data-workbench-preview-emulation>\n{emulation_css}</style>\n"
+            f"{fit_style}"
+            f"<style data-workbench-preview-interaction>\n{_PREVIEW_INTERACTION_CSS}</style>\n"
+            "</head>\n"
+            f'<body class="{body_class}">\n'
+            f'<main class="resume-page" contenteditable="false"{fit_attr}>\n'
+            f"{header_html}\n"
+            f"{body_inner}\n"
+            "</main>\n"
+            f"<script data-workbench-preview-bridge>\n{bridge_js}\n</script>\n"
+            "</body></html>\n"
+        )
+
+    return RenderedHtml(
+        html=doc,
+        referenced_assets=tracker.referenced_assets,
+        referenced_media=tracker.referenced_media,
+    )
+
+
+def render_resume_html(
+    content: CanonicalResumeContent,
+    template_id: str,
+    *,
+    mode: Literal["preview", "export"],
+    asset_base_url: str = "",
+    media_base_url: str = "",
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]] = None,
+) -> RenderedHtml:
+    """Render CanonicalResumeContent to preview or clean export HTML."""
+    meta = get_template_meta(template_id)
+    if meta.family == "asu":
+        return _render_asu(
+            content,
+            meta,
+            mode=mode,
+            asset_base_url=asset_base_url,
+            media_base_url=media_base_url,
+            comments_by_node=comments_by_node,
+        )
+    if meta.family == "classic-18":
+        return _render_classic(
+            content,
+            meta,
+            mode=mode,
+            asset_base_url=asset_base_url,
+            media_base_url=media_base_url,
+            comments_by_node=comments_by_node,
+        )
+    raise ValueError(f"Template {template_id!r} belongs to family {meta.family!r}, not HTML.")

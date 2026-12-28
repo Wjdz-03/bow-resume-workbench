@@ -1,0 +1,390 @@
+from bs4 import BeautifulSoup
+import pytest
+
+from app.schemas.resume import (
+    BulletItem,
+    CanonicalResumeContent,
+    EducationItem,
+    ExperienceItem,
+    FitSettings,
+    ProfileInfo,
+    ProjectItem,
+    SchoolItem,
+    SelfEvaluationItem,
+    SkillItem,
+    SubProjectItem,
+    TemplateSettings,
+)
+from app.services.html_renderer import RenderedHtml, render_resume_html
+from app.services.template_registry import (
+    get_template_meta,
+    list_html_templates,
+    list_latex_templates,
+)
+
+
+def _sample_content(
+    *,
+    photo: str = "fictional-resume-photo.png",
+    spacing: str = "tight",
+    line_height: str = "tight",
+    scale: float = 0.95,
+    page_break_before: list[str] | None = None,
+    hidden_sections: list[str] | None = None,
+    page_mode: str = "paged",
+) -> CanonicalResumeContent:
+    return CanonicalResumeContent(
+        template=TemplateSettings(
+            page_mode=page_mode,
+            fit=FitSettings(spacing=spacing, line_height=line_height, scale=scale),
+            section_order=[
+                "education",
+                "experience",
+                "projects",
+                "skills",
+                "school",
+                "self_evaluation",
+            ],
+            hidden_sections=hidden_sections if hidden_sections is not None else [],
+            sidebar_sections=["education", "skills", "school"],
+            page_break_before=(
+                page_break_before if page_break_before is not None else ["exp-2", "skills"]
+            ),
+        ),
+        profile=ProfileInfo(
+            name="林星河",
+            target_role="全栈应用开发工程师",
+            headline_items=["硕士在读", "Python / TypeScript", "2027 届"],
+            city="杭州市",
+            birth_date="2002.04",
+            political_status="共青团员",
+            language="CET-6",
+            phone="188-0000-0001",
+            email="star.river@example.com",
+            wechat_or_portfolio="https://github.com/example/star-river",
+            photo=photo,
+        ),
+        education=[
+            EducationItem(
+                id="edu-1",
+                school="星澜大学",
+                major_degree="软件工程 · 硕士",
+                dates="2025.09 - 2028.06",
+                bullets=[
+                    BulletItem(id="eb-1", label="研究方向：", text="分布式协作与检索系统。", level=0)
+                ],
+            )
+        ],
+        experience=[
+            ExperienceItem(
+                id="exp-1",
+                organization="云帆示例科技 · 平台组",
+                logo="logos/openai.svg",
+                role="后端开发实习生",
+                dates="2025.07 - 2025.10",
+                bullets=[
+                    BulletItem(
+                        id="expb-1",
+                        label="接口治理：",
+                        text="完善 [服务文档](https://docs.example.com/api) 与告警追踪。",
+                        level=0,
+                        claim_id="claim-exp-1",
+                    )
+                ],
+                sub_projects=[
+                    SubProjectItem(
+                        id="sub-1",
+                        name="订单调度子引擎",
+                        subtitle="并发重试与幂等链路",
+                        url="https://github.com/example/order-engine",
+                        bullets=[
+                            BulletItem(
+                                id="sb-1",
+                                label="优化：",
+                                text="**延迟降为 50ms** 并支持 `checkpoint` 恢复。",
+                                level=1,
+                                claim_id="claim-sub-1",
+                            ),
+                            BulletItem(
+                                id="sb-2",
+                                label="脚本：",
+                                text="防注入验证 <script>alert(1)</script> 文本。",
+                                level=2,
+                            ),
+                        ],
+                    )
+                ],
+            ),
+            ExperienceItem(
+                id="exp-2",
+                organization="北辰示例软件 · 效能组",
+                logo="logos/claude.svg",
+                role="全栈开发实习生",
+                dates="2024.07 - 2024.10",
+                bullets=[
+                    BulletItem(
+                        id="expb-2",
+                        label="前端：",
+                        text="开发 `React` 看板并接入实时状态流。",
+                        level=0,
+                    )
+                ],
+            ),
+        ],
+        projects=[
+            ProjectItem(
+                id="proj-1",
+                organization="星澜开源工坊",
+                logo="logos/github.svg",
+                name="海图文档工作台",
+                subtitle="知识检索与引用溯源",
+                dates="2026.03 - 2026.11",
+                url="https://github.com/example/atlas-docs",
+                bullets=[
+                    BulletItem(
+                        id="pb-1",
+                        label="核心工作：",
+                        text="完成 **混合检索** 与流式问答链路。",
+                        level=0,
+                        claim_id="claim-proj-1",
+                    )
+                ],
+            )
+        ],
+        skills=[
+            SkillItem(id="sk-1", label="编程语言：", text="Python、TypeScript、`SQL`"),
+        ],
+        school=[
+            SchoolItem(id="sc-1", label="荣誉：", text="校级创新实践一等奖"),
+        ],
+        self_evaluation=[
+            SelfEvaluationItem(id="se-1", label="风格：", text="重视可验证交付与工程边界。"),
+        ],
+    )
+
+
+EXPECTED_HTML_IDS = [
+    "asu-default",
+    *[f"classic-{i:02d}" for i in range(1, 19)],
+]
+EXPECTED_LATEX_IDS = ["latex-asu", "latex-compact", "latex-academic"]
+
+
+def test_registry_contains_exact_19_html_and_3_latex_templates():
+    html_templates = list_html_templates()
+    latex_templates = list_latex_templates()
+
+    assert len(html_templates) == 19
+    assert [t.id for t in html_templates] == EXPECTED_HTML_IDS
+    assert len(latex_templates) == 3
+    assert [t.id for t in latex_templates] == EXPECTED_LATEX_IDS
+
+    asu = get_template_meta("asu-default")
+    assert asu.family == "asu"
+    assert asu.layout_mode == "asu-single"
+    assert asu.default_pages == "adaptive"
+    assert asu.source_relpath == "asu-resume/template.html"
+
+    c03 = get_template_meta("classic-03")
+    assert c03.body_classes == "variant-english wide-header variant-timeline"
+    assert c03.english_subtitles is True
+
+    c05 = get_template_meta("classic-05")
+    assert c05.layout_mode == "sidebar"
+
+    c08 = get_template_meta("classic-08")
+    assert c08.layout_mode == "two-column"
+    assert c08.default_pages == "two-page"
+
+    c12 = get_template_meta("classic-12")
+    assert c12.english_subtitles is True
+    assert c12.default_pages == "two-page"
+
+    latex_acad = get_template_meta("latex-academic")
+    assert latex_acad.family == "latex"
+    assert latex_acad.layout_mode == "latex"
+    assert latex_acad.source_relpath == "latex-resume/academic.tex"
+
+    with pytest.raises((KeyError, ValueError)):
+        get_template_meta("non-existent-template")
+
+
+@pytest.mark.parametrize("tpl_id", EXPECTED_HTML_IDS)
+def test_all_19_templates_render_cleanly_in_preview_and_export_modes(tpl_id: str):
+    content = _sample_content()
+    comments = {
+        "experience.exp-1.sub_projects.sub-1.bullets.sb-1": [
+            {"id": "c1", "severity": "warning", "status": "open", "body": "补齐基线口径"},
+            {"id": "c2", "severity": "blocker", "status": "open", "body": "待确认数据"},
+        ]
+    }
+
+    preview = render_resume_html(
+        content,
+        tpl_id,
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+        media_base_url="/api/media",
+        comments_by_node=comments,
+    )
+    assert isinstance(preview, RenderedHtml)
+    assert "data-node-id=" in preview.html
+    assert 'data-node-id="experience.exp-1.sub_projects.sub-1.bullets.sb-1"' in preview.html
+    assert 'data-claim-id="claim-sub-1"' in preview.html
+    assert 'data-comment-count="2"' in preview.html
+    assert 'data-comment-severity="blocker"' in preview.html
+    assert "workbench-preview-bridge" in preview.html
+    assert "订单调度子引擎" in preview.html
+    assert "<strong>延迟降为 50ms</strong>" in preview.html
+    assert '<span class="code">checkpoint</span>' in preview.html
+    assert "<script>alert(1)</script>" not in preview.html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in preview.html
+    assert "<!-- @ASU_TOOLBAR -->" not in preview.html
+    assert "<!-- @ASU_EDITOR -->" not in preview.html
+    assert '<base href="../">' not in preview.html
+
+    meta = get_template_meta(tpl_id)
+    if meta.family == "classic-18":
+        assert "data-workbench-preview-emulation" in preview.html
+        assert "preview-print-emulation" in preview.html
+        assert "/api/assets/asu/frame/base.css" in preview.html
+    else:
+        assert "/api/assets/asu/frame/asu/base.css" in preview.html
+
+    export = render_resume_html(
+        content,
+        tpl_id,
+        mode="export",
+        comments_by_node=comments,
+    )
+    assert isinstance(export, RenderedHtml)
+    assert "workbench-preview-bridge" not in export.html
+    assert "preview-print-emulation" not in export.html
+    assert "data-workbench-preview-emulation" not in export.html
+    assert "data-comment-count" not in export.html
+    assert "data-node-id" not in export.html
+    assert "订单调度子引擎" in export.html
+    assert "<strong>延迟降为 50ms</strong>" in export.html
+    assert '<span class="code">checkpoint</span>' in export.html
+    assert "<script>alert(1)</script>" not in export.html
+
+    if meta.family == "asu":
+        assert '  <base href="../">\n' in export.html
+        assert '  <link rel="stylesheet" href="frame/asu/base.css">' in export.html
+        assert "  <!-- @ASU_TOOLBAR -->" in export.html
+        assert "  <!-- @ASU_EDITOR -->" in export.html
+        assert '<body data-page-mode="paged">' in export.html
+        assert 'contenteditable="true"' in export.html
+    else:
+        assert '<link rel="stylesheet" href="../frame/base.css">' in export.html
+        assert f'<body class="{meta.body_classes} design-preview">\n' in export.html
+        assert '<main class="resume-page" contenteditable="false"' in export.html
+        assert "data-workbench-fit" in export.html
+        assert "body main.resume-page[data-fit-spacing=\"tight\"] .resume-section" in export.html
+        assert "body main.resume-page[data-fit-lh=\"tight\"]" in export.html
+
+
+def test_asu_mid_section_page_break_and_nested_bullets():
+    content = _sample_content(page_break_before=["exp-2"])
+    rendered = render_resume_html(content, "asu-default", mode="export")
+
+    assert rendered.html.count('<main class="sheet') == 2
+    assert '<main class="sheet page-break" contenteditable="true"' in rendered.html
+    assert rendered.html.count('<h2 class="section-title">实习经历</h2>') == 1
+    assert '<li class="nested">' in rendered.html
+    assert '<li class="nested-deep">' in rendered.html
+    assert 'data-fit-spacing="tight"' in rendered.html
+    assert 'data-fit-lh="tight"' in rendered.html
+    assert 'data-fit-scale="0.95"' in rendered.html
+    assert "--resume-fit-scale:0.95" in rendered.html
+    assert "--resume-fit-width:105.2632%" in rendered.html
+
+
+def test_classic_layout_modes_and_english_subtitles():
+    content = _sample_content(page_break_before=[])
+
+    for tpl_id in ("classic-05", "classic-13"):
+        out = render_resume_html(content, tpl_id, mode="export")
+        assert '<div class="layout-sidebar">' in out.html
+        assert '<aside class="sidebar">' in out.html
+        assert '<div class="main-column">' in out.html
+
+    for tpl_id in ("classic-08", "classic-14", "classic-16"):
+        out = render_resume_html(content, tpl_id, mode="export")
+        assert out.html.count('<div class="layout-two-column">') == 2
+        assert '<div class="page-break"></div>' in out.html
+
+    for tpl_id in ("classic-03", "classic-10", "classic-12", "classic-17"):
+        out = render_resume_html(content, tpl_id, mode="export")
+        assert '<span class="section-en">Education</span>' in out.html
+        assert '<span class="section-en">Experience</span>' in out.html
+        assert '<span class="section-en">Projects</span>' in out.html
+        assert '<span class="section-en">Skills</span>' in out.html
+        assert '<span class="section-en">Highlights</span>' in out.html
+        assert '<span class="section-en">Profile</span>' in out.html
+
+    # Classic-01 without tight fit should NOT inject data-workbench-fit
+    normal_content = _sample_content(spacing="normal", line_height="normal", scale=1.0)
+    normal_out = render_resume_html(normal_content, "classic-01", mode="export")
+    assert "data-workbench-fit" not in normal_out.html
+
+
+def test_classic_two_page_default_break_before_skills():
+    content = _sample_content(page_break_before=[])
+    out = render_resume_html(content, "classic-06", mode="export")
+    assert '<div class="page-break"></div><section class="resume-section"><h2 class="section-title"><span>技能证书</span></h2>' in out.html
+
+
+def test_referenced_assets_and_media_tracking():
+    content = _sample_content(photo="media/a1b2c3d4e5f6.jpg")
+    rendered = render_resume_html(
+        content,
+        "asu-default",
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+        media_base_url="/api/media",
+    )
+    assert "icons/phone.svg" in rendered.referenced_assets
+    assert "icons/envelope.svg" in rendered.referenced_assets
+    assert "icons/wechat.svg" in rendered.referenced_assets
+    assert "icons/user.svg" in rendered.referenced_assets
+    assert "logos/github.svg" in rendered.referenced_assets
+    assert "logos/openai.svg" in rendered.referenced_assets
+    assert "logos/claude.svg" in rendered.referenced_assets
+    assert len(rendered.referenced_assets) == len(set(rendered.referenced_assets))
+
+    assert rendered.referenced_media == ["a1b2c3d4e5f6.jpg"]
+    assert 'src="/api/media/a1b2c3d4e5f6.jpg"' in rendered.html
+    assert "profile-photo-slot has-photo" in rendered.html
+
+    # Empty photo renders placeholder in ASu
+    no_photo = _sample_content(photo="")
+    out_empty = render_resume_html(no_photo, "asu-default", mode="export")
+    assert '<span class="photo-placeholder">证件照<br>预留位置</span>' in out_empty.html
+    assert out_empty.referenced_media == []
+
+    # Fictional photo is recorded in referenced_assets, not referenced_media
+    fictional = _sample_content(photo="fictional-resume-photo.png")
+    out_fic = render_resume_html(fictional, "classic-01", mode="export")
+    assert "fictional-resume-photo.png" in out_fic.referenced_assets
+    assert out_fic.referenced_media == []
+
+
+def test_closed_comments_do_not_show_badge_and_unsafe_photo_path_is_ignored():
+    content = _sample_content(photo="../secret/file.png")
+    comments = {
+        "projects.proj-1.bullets.pb-1": [
+            {"id": "c-done", "severity": "blocker", "status": "resolved", "body": "已修复"}
+        ]
+    }
+    rendered = render_resume_html(
+        content,
+        "asu-default",
+        mode="preview",
+        comments_by_node=comments,
+    )
+    soup = BeautifulSoup(rendered.html, "html.parser")
+    assert soup.select("[data-comment-count]") == []
+    assert soup.select("[data-comment-severity]") == []
+    assert "secret/file.png" not in rendered.html
+    assert '<span class="photo-placeholder">证件照<br>预留位置</span>' in rendered.html
