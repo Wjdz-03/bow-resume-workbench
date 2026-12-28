@@ -404,3 +404,24 @@ def test_gate_numeric_drift_preserves_chinese_metrics_after_bare_url():
     assert drift[0].severity == "warning"
     assert "50%" in drift[0].message
     assert "9" not in drift[0].message
+
+
+def test_bare_url_stops_at_cjk_punctuation_and_unbalanced_paren():
+    cases = [
+        ("详见https://example.com/repo延迟降低50%", "https://example.com/repo"),
+        ("项目地址：https://example.com/repo：延迟降低50%", "https://example.com/repo"),
+        ("(https://example.com/repo)延迟降低50%", "https://example.com/repo"),
+    ]
+    for raw, expected_url in cases:
+        links = extract_links(raw)
+        assert len(links) == 1, raw
+        assert links[0].url == expected_url, raw
+        assert links[0].is_bare is True, raw
+
+        resume = _make_base_resume()
+        resume.content.projects[0].bullets[0].text = raw
+        report = evaluate_resume_gates(resume, {"claim-001": _make_claim()})
+        drift = [i for i in report.issues if i.code == "NUMERIC_DRIFT"]
+        assert len(drift) == 1, raw
+        assert drift[0].severity == "warning", raw
+        assert "50%" in drift[0].message, raw

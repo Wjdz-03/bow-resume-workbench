@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 InlineTokenKind = Literal["text", "bold", "code", "link"]
 
-BARE_URL_RE = re.compile(r"https?://[^\s<>'\"`\[\]，。；、！？（）《》]+")
+BARE_URL_RE = re.compile(r"https?://[A-Za-z0-9\-._~:/?#@!$&()*+,;=%]+")
 _UNCLOSED_MD_LINK_RE = re.compile(r"\[[^\]\n]+\]\([^\s\n)]*")
 _TRAILING_ASCII_PUNCT = ".,;:!?"
 
@@ -167,6 +167,22 @@ def extract_links(text: str) -> list[LinkToken]:
     """Extract safe HTTP(S) markdown and bare URL links outside inline code."""
     _, links = _tokenize(text)
     return links
+
+
+def strip_bare_urls(text: str, repl: str = " ") -> str:
+    """Replace bare HTTP(S) URLs using the same boundary and paren-trimming rules as parsing."""
+
+    def _replace(match: re.Match[str]) -> str:
+        start = match.start()
+        if start > 0 and text[start - 1].isascii() and text[start - 1].isalnum():
+            return match.group(0)
+        raw = match.group(0)
+        trimmed = _trim_bare_url(raw)
+        if not _is_safe_url(trimmed):
+            return raw
+        return f"{repl}{raw[len(trimmed):]}"
+
+    return BARE_URL_RE.sub(_replace, text)
 
 
 def render_inline_html(text: str) -> str:
