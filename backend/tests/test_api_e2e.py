@@ -484,14 +484,68 @@ def test_claims_crud_references_validate_and_ledger_io(env) -> None:
 def test_resumes_clone_import_html_snapshots_restore_and_comments(env) -> None:
     client, _, _ = env
 
-    # Create resume with classic-01 derives template_family="classic-18"
+    # Create resume with classic-01 derives template_family="classic-18" and syncs content.template
     classic_created = client.post(
         "/api/resumes",
-        json={"title": "经典模板测试", "template_id": "classic-01"},
+        json={
+            "title": "经典模板测试",
+            "template_id": "classic-01",
+            "content": {"profile": {"name": "模板同步测试"}},
+        },
     )
     assert classic_created.status_code == 201
-    assert classic_created.json()["template_family"] == "classic-18"
-    assert client.delete(f"/api/resumes/{classic_created.json()['id']}").status_code == 200
+    cc = classic_created.json()
+    assert cc["template_id"] == "classic-01"
+    assert cc["template_family"] == "classic-18"
+    assert cc["content"]["template"]["template_id"] == "classic-01"
+    assert cc["content"]["template"]["family"] == "classic-18"
+
+    # Mismatched template_id + template_family rejected with 422 on POST and PUT
+    bad_post = client.post(
+        "/api/resumes",
+        json={"title": "冲突模板", "template_id": "classic-01", "template_family": "asu"},
+    )
+    assert bad_post.status_code == 422
+    bad_put = client.put(
+        f"/api/resumes/{cc['id']}",
+        json={"template_id": "classic-01", "template_family": "asu"},
+    )
+    assert bad_put.status_code == 422
+    bad_put_family_only = client.put(
+        f"/api/resumes/{cc['id']}",
+        json={"template_family": "asu"},
+    )
+    assert bad_put_family_only.status_code == 422
+
+    # Updating content without template keeps content.template synced, snapshot + switch + restore preserves classic-01
+    cc_upd = client.put(
+        f"/api/resumes/{cc['id']}",
+        json={"content": {"profile": {"name": "经典一版"}}},
+    )
+    assert cc_upd.status_code == 200
+    assert cc_upd.json()["content"]["template"]["template_id"] == "classic-01"
+    assert cc_upd.json()["content"]["template"]["family"] == "classic-18"
+
+    cc_snap = client.post(f"/api/resumes/{cc['id']}/snapshots", json={"label": "classic-01 快照"})
+    assert cc_snap.status_code == 201
+
+    switched = client.put(f"/api/resumes/{cc['id']}", json={"template_id": "classic-02"})
+    assert switched.status_code == 200
+    assert switched.json()["template_id"] == "classic-02"
+    assert switched.json()["content"]["template"]["template_id"] == "classic-02"
+    assert switched.json()["content"]["template"]["family"] == "classic-18"
+
+    restored_cc = client.post(
+        f"/api/resumes/{cc['id']}/snapshots/{cc_snap.json()['id']}/restore"
+    )
+    assert restored_cc.status_code == 200
+    rc = restored_cc.json()
+    assert rc["template_id"] == "classic-01"
+    assert rc["template_family"] == "classic-18"
+    assert rc["content"]["template"]["template_id"] == "classic-01"
+    assert rc["content"]["template"]["family"] == "classic-18"
+
+    assert client.delete(f"/api/resumes/{cc['id']}").status_code == 200
 
     # Create resume
     created = client.post(

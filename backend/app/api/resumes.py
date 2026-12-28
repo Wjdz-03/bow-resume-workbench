@@ -23,7 +23,6 @@ from app.schemas.common import AudienceType
 from app.schemas.resume import (
     CanonicalResumeContent,
     ResumeRecord,
-    TemplateSettings,
 )
 from app.services.asu_io import import_asu_html
 from app.services.export_runner import ExportBlockedError
@@ -104,6 +103,40 @@ def _resolve_template_meta(template_id: str):
         ) from exc
 
 
+def _validate_template_pair(template_id: str, explicit_family: Optional[str]):
+    meta = _resolve_template_meta(template_id)
+    if explicit_family is not None and explicit_family != meta.family:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"template_family {explicit_family!r} does not match "
+                f"template_id {meta.id!r} (expected {meta.family!r})"
+            ),
+        )
+    return meta
+
+
+def _sync_content_template(
+    content: CanonicalResumeContent, family: str, template_id: str
+) -> CanonicalResumeContent:
+    return content.model_copy(
+        update={
+            "template": content.template.model_copy(
+                update={"family": family, "template_id": template_id}
+            )
+        }
+    )
+
+
+def _sync_resume_template(resume: ResumeRecord) -> tuple[str, str, CanonicalResumeContent]:
+    try:
+        meta = get_template_meta(resume.template_id)
+        family, template_id = meta.family, meta.id
+    except KeyError:
+        family, template_id = resume.template_family, resume.template_id
+    return family, template_id, _sync_content_template(resume.content, family, template_id)
+
+
 def _normalize_imported_template(content: CanonicalResumeContent) -> tuple[str, str]:
     raw_id = content.template.template_id
     if content.template.family == "classic-18" and raw_id.isdigit():
@@ -126,25 +159,21 @@ def list_resumes(ws: WorkspaceContext = Depends(get_workspace)) -> list[ResumeRe
 def create_resume(
     req: ResumeCreateRequest, ws: WorkspaceContext = Depends(get_workspace)
 ) -> ResumeRecord:
-    meta = _resolve_template_meta(req.template_id)
-    content = (
-        req.content
-        if req.content is not None
-        else CanonicalResumeContent(
-            template=TemplateSettings(family=meta.family, template_id=meta.id)
-        )
+    explicit_family = (
+        req.template_family if "template_family" in req.model_fields_set else None
     )
+    meta = _validate_template_pair(req.template_id, explicit_family)
+    base_content = (
+        req.content if req.content is not None else CanonicalResumeContent()
+    )
+    content = _sync_content_template(base_content, meta.family, meta.id)
     resume = ResumeRecord(
         id=f"res-{uuid4().hex[:12]}",
         title=req.title,
         target_role=req.target_role,
         audience=req.audience,
         paired_resume_id=req.paired_resume_id,
-        template_family=(
-            req.template_family
-            if "template_family" in req.model_fields_set
-            else meta.family
-        ),
+        template_family=meta.family,
         template_id=meta.id,
         content=content,
     )
@@ -162,13 +191,7 @@ def import_html_resume(
 ) -> ResumeRecord:
     content = import_asu_html(req.html)
     family, template_id = _normalize_imported_template(content)
-    content = content.model_copy(
-        update={
-            "template": content.template.model_copy(
-                update={"family": family, "template_id": template_id}
-            )
-        }
-    )
+    content = _sync_content_template(content, family, template_id)
     title = (
         req.title.strip()
         if req.title and req.title.strip()
@@ -220,13 +243,24 @@ def update_resume(
                 raise HTTPException(
                     status_code=422, detail=f"Field {field!r} cannot be null"
                 )
-            if field == "template_id":
-                meta = _resolve_template_meta(value)
-                updates["template_id"] = meta.id
-                if "template_family" not in req.model_fields_set:
-                    updates["template_family"] = meta.family
-            else:
+            if field not in ("template_family", "template_id", "content"):
                 updates[field] = value
+
+    target_template_id = (
+        req.template_id
+        if "template_id" in req.model_fields_set
+        else existing.template_id
+    )
+    explicit_family = (
+        req.template_family if "template_family" in req.model_fields_set else None
+    )
+    meta = _validate_template_pair(target_template_id, explicit_family)
+    base_content = (
+        req.content if "content" in req.model_fields_set else existing.content
+    )
+    updates["template_id"] = meta.id
+    updates["template_family"] = meta.family
+    updates["content"] = _sync_content_template(base_content, meta.family, meta.id)
 
     updated = existing.model_copy(update=updates)
     try:
@@ -285,8 +319,9 @@ def create_snapshot(
 ) -> dict[str, Any]:
     db = ws.active_db()
     resume = get_resume_or_404(db, resume_id)
+    _, template_id, synced_content = _sync_resume_template(resume)
     canonical_json, content_hash = serialize_content_and_hash(
-        resume.content, resume.template_id, resume.audience
+        synced_content, template_id, resume.audience
     )
     row = SnapshotRepository(db).create(
         resume_id=resume.id,
@@ -311,8 +346,9 @@ def restore_snapshot(
     if target is None or target["resume_id"] != resume_id:
         raise HTTPException(status_code=404, detail="Snapshot not found")
 
+    _, cur_template_id, cur_synced_content = _sync_resume_template(resume)
     current_json, current_hash = serialize_content_and_hash(
-        resume.content, resume.template_id, resume.audience
+        cur_synced_content, cur_template_id, resume.audience
     )
     snap_repo.create(
         resume_id=resume.id,
@@ -323,13 +359,16 @@ def restore_snapshot(
     )
 
     restored_content = CanonicalResumeContent.model_validate_json(target["content_json"])
-    updates: dict[str, Any] = {"content": restored_content}
     try:
         meta = get_template_meta(restored_content.template.template_id)
-        updates["template_family"] = meta.family
-        updates["template_id"] = meta.id
+        family, template_id = meta.family, meta.id
     except KeyError:
-        pass
+        family, template_id = resume.template_family, resume.template_id
+    updates: dict[str, Any] = {
+        "template_family": family,
+        "template_id": template_id,
+        "content": _sync_content_template(restored_content, family, template_id),
+    }
     return ResumeRepository(db).update(resume.model_copy(update=updates))
 
 
