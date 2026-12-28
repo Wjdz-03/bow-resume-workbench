@@ -37,8 +37,25 @@ _TEMPLATE_ONLY_RE = re.compile(
 )
 _SAFE_PHOTO_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_WIN_FORBIDDEN_STEM_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _DEFAULT_PHOTO_NAME = "fictional-resume-photo.png"
 _PHOTO_WIDTH = "30mm"
+
+
+def _validate_filename_stem(filename_stem: str) -> str:
+    if not isinstance(filename_stem, str):
+        raise ValueError("filename_stem must be a string.")
+    stem = filename_stem.strip()
+    if (
+        not stem
+        or stem in (".", "..")
+        or ".." in stem
+        or stem.endswith(".")
+        or _WINDOWS_DRIVE_RE.match(stem)
+        or _WIN_FORBIDDEN_STEM_RE.search(stem)
+    ):
+        raise ValueError(f"Unsafe LaTeX filename_stem: {filename_stem!r}")
+    return stem
 
 
 @dataclass(frozen=True)
@@ -271,6 +288,7 @@ def build_latex_bundle(
     filename_stem: str,
 ) -> LatexExportArtifact:
     """Render CanonicalResumeContent into an ASu-compatible XeLaTeX .tex or Overleaf .zip bundle."""
+    stem = _validate_filename_stem(filename_stem)
     meta = get_template_meta(latex_template_id)
     if meta.family != "latex":
         raise ValueError(
@@ -351,10 +369,19 @@ def build_latex_bundle(
     out = _replace_required(out, "% @SELF_EVALUATION", self_eval_tex)
 
     out_path = Path(out_dir)
-    out_path.mkdir(parents=True, exist_ok=True)
-    tex_path = (out_path / f"{filename_stem}.tex").resolve()
+    out_root = out_path.resolve()
+    tex_path = (out_root / f"{stem}.tex").resolve()
+    zip_path = (out_root / f"{stem}.zip").resolve()
+    if (
+        tex_path == out_root
+        or not tex_path.is_relative_to(out_root)
+        or zip_path == out_root
+        or not zip_path.is_relative_to(out_root)
+    ):
+        raise ValueError(f"LaTeX output path escapes out_dir: {filename_stem!r}")
     if tex_path in (template_path, preamble_path):
         raise ValueError("LaTeX output cannot overwrite a mother template.")
+    out_path.mkdir(parents=True, exist_ok=True)
     tex_path.write_text(out, encoding="utf-8")
 
     if photo_src is None:
@@ -365,14 +392,13 @@ def build_latex_bundle(
             included_files=[tex_path.name],
         )
 
-    photo_dst = (out_path / photo_name).resolve()
+    photo_dst = (out_root / photo_name).resolve()
     if photo_dst != photo_src.resolve():
         shutil.copy2(photo_src, photo_dst)
 
-    readme_path = (out_path / "README-Overleaf.txt").resolve()
+    readme_path = (out_root / "README-Overleaf.txt").resolve()
     readme_path.write_text(_overleaf_readme(tex_path.name, photo_name), encoding="utf-8")
 
-    zip_path = (out_path / f"{filename_stem}.zip").resolve()
     included = [tex_path.name, photo_name, readme_path.name]
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.write(tex_path, arcname=tex_path.name)

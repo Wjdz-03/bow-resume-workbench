@@ -918,3 +918,104 @@ def test_live_latex_builder_all_three_real_asu_templates(
     assert "% @SELF_EVALUATION" not in tex
     assert r"\newlength{\asuphotowidth}" in tex
     assert _snapshot_tree_mtimes(cfg.asu_assets_dir) == before_snapshot
+
+
+@pytest.mark.parametrize(
+    "bad_stem",
+    [
+        "",
+        "   ",
+        ".",
+        "..",
+        "../escape",
+        "a..b",
+        "sub/name",
+        "sub\\name",
+        "C:evil",
+        "bad\x00name",
+    ],
+)
+def test_build_latex_bundle_rejects_unsafe_filename_stem(
+    tmp_path: Path, bad_stem: str
+) -> None:
+    assets_dir = tmp_path / "assets"
+    media_dir = tmp_path / "media"
+    out_dir = tmp_path / "out"
+    media_dir.mkdir()
+    _write_fake_latex_assets(assets_dir)
+
+    with pytest.raises(ValueError):
+        build_latex_bundle(
+            _fictional_content(photo=""),
+            "latex-asu",
+            assets_dir,
+            media_dir,
+            out_dir,
+            bad_stem,
+        )
+
+    assert not (tmp_path / "escape.tex").exists()
+    assert not (tmp_path / "escape.zip").exists()
+    assert not out_dir.exists()
+
+
+def test_export_runner_passes_bounded_timeouts_and_skips_snapshot_on_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assets_dir = tmp_path / "assets"
+    skills_dir = tmp_path / "skills"
+    temp_dir = tmp_path / "temp_cache"
+    _write_fake_latex_assets(assets_dir)
+    _write_stub_node_scripts(skills_dir)
+
+    db = _setup_workspace_db(tmp_path / "timeout_ws")
+    cfg = AppConfig(
+        asu_assets_dir=assets_dir,
+        asu_skills_dir=skills_dir,
+        asu_scripts_dir=tmp_path / "scripts",
+        workspace_dir=db.base_dir,
+        preferred_temp_dir=temp_dir,
+    )
+    claim = _confirmed_claim("claim-1", "掌握 C++ 与 snake_case 接口，成本降 30%，节省 $100。")
+    ClaimRepository(db).upsert(claim)
+    resume = _persist_resume(
+        db,
+        ResumeRecord(
+            id="res-to",
+            title="timeout-check",
+            audience="hr",
+            template_family="asu",
+            template_id="asu-default",
+            content=_fictional_content(claim_id="claim-1"),
+        ),
+    )
+
+    real_run = subprocess.run
+    recorded_timeouts: list[tuple[str, object]] = []
+
+    def _spy_run(cmd, *args, **kwargs):
+        recorded_timeouts.append((Path(cmd[1]).name, kwargs.get("timeout")))
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", _spy_run)
+    runner = ExportRunner(cfg, db)
+    result = runner.export_resume(
+        resume, ExportRequest(format="pdf", mode="final"), {"claim-1": claim}
+    )
+    assert result.pdf_path is not None
+    assert recorded_timeouts == [
+        ("build-asu-resume.mjs", 30),
+        ("export-resume-pdf.mjs", 60),
+    ]
+
+    def _timeout_run(cmd, *args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=kwargs["timeout"])
+
+    monkeypatch.setattr(subprocess, "run", _timeout_run)
+    before_count = len(SnapshotRepository(db).list_by_resume(resume.id))
+    with pytest.raises(subprocess.TimeoutExpired):
+        runner.export_resume(
+            resume, ExportRequest(format="html", mode="final"), {"claim-1": claim}
+        )
+    assert len(SnapshotRepository(db).list_by_resume(resume.id)) == before_count
+    assert list(temp_dir.glob("wb-shell-*.html")) == []

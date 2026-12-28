@@ -22,6 +22,8 @@ from app.services.media_service import MediaService
 from app.services.template_registry import get_template_meta
 
 _WIN_FORBIDDEN_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_HTML_BUILD_TIMEOUT_SECONDS = 30
+_PDF_EXPORT_TIMEOUT_SECONDS = 60
 _WIN_RESERVED_NAMES = frozenset(
     {
         "CON",
@@ -175,6 +177,7 @@ class ExportRunner:
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    timeout=_HTML_BUILD_TIMEOUT_SECONDS,
                 )
             finally:
                 if shell_path is not None:
@@ -201,6 +204,7 @@ class ExportRunner:
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    timeout=_PDF_EXPORT_TIMEOUT_SECONDS,
                 )
                 primary_path = out_pdf_path
             else:
