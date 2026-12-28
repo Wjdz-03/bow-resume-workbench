@@ -1,0 +1,1893 @@
+import { useMemo, useRef, useState } from "react";
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  GripVertical,
+  ImagePlus,
+  Loader2,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
+import {
+  ALL_SECTIONS,
+  AUDIENCE_LABELS,
+  generateNodeId,
+  SECTION_LABELS,
+  type ResumeSectionKey,
+} from "@/lib/previewProtocol";
+import { cn } from "@/lib/utils";
+import type {
+  AudienceType,
+  BulletItem,
+  CanonicalResumeContent,
+  ClaimRecord,
+  EducationItem,
+  ExperienceItem,
+  ProjectItem,
+  ResumeRecord,
+  SubProjectItem,
+  TemplateMeta,
+  VerificationStatus,
+} from "@/types/api";
+
+interface ResumeEditorPanelProps {
+  resume: ResumeRecord;
+  claims: ClaimRecord[];
+  activeTemplateMeta: TemplateMeta | undefined;
+  pairedResumeTitle?: string | null;
+  onUpdateMeta: (patch: {
+    title?: string;
+    target_role?: string;
+    audience?: AudienceType;
+    paired_resume_id?: string | null;
+  }) => void;
+  onUpdateContent: (
+    updater: (prev: CanonicalResumeContent) => CanonicalResumeContent,
+    options?: { recordUndo?: boolean; immediate?: boolean },
+  ) => void;
+}
+
+const CLAIM_BADGE_VARIANT: Record<VerificationStatus, BadgeProps["variant"]> = {
+  已确认: "success",
+  待确认: "warning",
+  已过期: "muted",
+  不采用: "danger",
+};
+
+function SortableItem({
+  id,
+  children,
+  className,
+}: {
+  id: string;
+  children: (handleProps: React.HTMLAttributes<HTMLButtonElement>) => React.ReactNode;
+  className?: string;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      className={cn(isDragging && "z-20 opacity-80 shadow-md", className)}
+    >
+      {children({ ...attributes, ...listeners })}
+    </div>
+  );
+}
+
+function ClaimBindingButton({
+  claimId,
+  claims,
+  onBind,
+  onApplyWording,
+}: {
+  claimId?: string | null;
+  claims: ClaimRecord[];
+  onBind: (nextClaimId: string | null) => void;
+  onApplyWording?: (wording: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const claim = useMemo(
+    () => (claimId ? claims.find((c) => c.id === claimId) : undefined),
+    [claimId, claims],
+  );
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return claims;
+    return claims.filter(
+      (c) =>
+        c.id.toLowerCase().includes(q) ||
+        c.source_fact.toLowerCase().includes(q) ||
+        c.candidate_wording.toLowerCase().includes(q),
+    );
+  }, [claims, query]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded px-0.5 py-0.5 text-[10px] transition-opacity hover:opacity-80 cursor-pointer"
+          title="绑定或查看 Claim 证据"
+        >
+          {claim ? (
+            <Badge
+              variant={CLAIM_BADGE_VARIANT[claim.verification_status]}
+              className="px-1.5 py-0 text-[10px]"
+            >
+              <ShieldCheck className="h-2.5 w-2.5" />
+              <span className="font-mono">{claim.id}</span>
+              <span>· {claim.verification_status}</span>
+            </Badge>
+          ) : claimId ? (
+            <Badge variant="danger" className="px-1.5 py-0 text-[10px]">
+              缺失 {claimId}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-slate-400">
+              未绑定
+            </Badge>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 space-y-2 p-2.5" align="start">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-slate-900">绑定 Claim 证据</span>
+          {claimId && (
+            <button
+              type="button"
+              onClick={() => {
+                onBind(null);
+                setOpen(false);
+              }}
+              className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+            >
+              解除绑定
+            </button>
+          )}
+        </div>
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜索编号或事实..."
+          className="h-7 text-xs"
+        />
+        <div className="max-h-48 space-y-1 overflow-y-auto">
+          {filtered.map((item) => (
+            <div
+              key={item.id}
+              className={cn(
+                "rounded border p-2 text-xs",
+                item.id === claimId
+                  ? "border-brand bg-brand-soft/50"
+                  : "border-slate-200 bg-white hover:bg-slate-50",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBind(item.id);
+                    setOpen(false);
+                  }}
+                  className="min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] font-semibold text-slate-700">
+                      {item.id}
+                    </span>
+                    <Badge
+                      variant={CLAIM_BADGE_VARIANT[item.verification_status]}
+                      className="px-1 py-0 text-[9px]"
+                    >
+                      {item.verification_status}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">
+                    {item.source_fact}
+                  </p>
+                </button>
+              </div>
+              {onApplyWording && item.candidate_wording && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBind(item.id);
+                    onApplyWording(item.candidate_wording);
+                    setOpen(false);
+                  }}
+                  className="mt-1 text-[10px] font-medium text-brand hover:underline cursor-pointer"
+                >
+                  绑定并填入推荐表述
+                </button>
+              )}
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <p className="py-3 text-center text-[11px] text-slate-400">
+              暂无匹配的 Claim
+            </p>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function BulletListEditor({
+  bullets,
+  claims,
+  onChange,
+}: {
+  bullets: BulletItem[];
+  claims: ClaimRecord[];
+  onChange: (next: BulletItem[]) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = bullets.findIndex((b) => b.id === active.id);
+    const newIndex = bullets.findIndex((b) => b.id === over.id);
+    if (oldIndex >= 0 && newIndex >= 0) {
+      onChange(arrayMove(bullets, oldIndex, newIndex));
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext
+          items={bullets.map((b) => b.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {bullets.map((bullet) => (
+            <SortableItem
+              key={bullet.id}
+              id={bullet.id}
+              className="rounded-md border border-slate-200 bg-slate-50/60 p-2"
+            >
+              {(handleProps) => (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="拖拽排序要点"
+                      className="cursor-grab text-slate-400 hover:text-slate-600 active:cursor-grabbing"
+                      {...handleProps}
+                    >
+                      <GripVertical className="h-3.5 w-3.5" />
+                    </button>
+                    <Input
+                      value={bullet.label}
+                      onChange={(e) =>
+                        onChange(
+                          bullets.map((b) =>
+                            b.id === bullet.id
+                              ? { ...b, label: e.target.value }
+                              : b,
+                          ),
+                        )
+                      }
+                      placeholder="加粗标签"
+                      className="h-7 w-28 shrink-0 bg-white px-2 text-xs font-medium"
+                    />
+                    <button
+                      type="button"
+                      title="切换缩进层级 (L0/L1/L2)"
+                      onClick={() =>
+                        onChange(
+                          bullets.map((b) =>
+                            b.id === bullet.id
+                              ? { ...b, level: (b.level + 1) % 3 }
+                              : b,
+                          ),
+                        )
+                      }
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 hover:border-brand hover:text-brand cursor-pointer"
+                    >
+                      L{bullet.level}
+                    </button>
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                      <ClaimBindingButton
+                        claimId={bullet.claim_id}
+                        claims={claims}
+                        onBind={(nextClaimId) =>
+                          onChange(
+                            bullets.map((b) =>
+                              b.id === bullet.id
+                                ? { ...b, claim_id: nextClaimId }
+                                : b,
+                            ),
+                          )
+                        }
+                        onApplyWording={(wording) =>
+                          onChange(
+                            bullets.map((b) =>
+                              b.id === bullet.id ? { ...b, text: wording } : b,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="删除要点"
+                      onClick={() =>
+                        onChange(bullets.filter((b) => b.id !== bullet.id))
+                      }
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <Textarea
+                    value={bullet.text}
+                    onChange={(e) =>
+                      onChange(
+                        bullets.map((b) =>
+                          b.id === bullet.id
+                            ? { ...b, text: e.target.value }
+                            : b,
+                        ),
+                      )
+                    }
+                    placeholder="支持 **加粗**、`代码`、[文案](https://链接)"
+                    className="min-h-[56px] bg-white px-2 py-1.5 text-xs leading-relaxed"
+                  />
+                </div>
+              )}
+            </SortableItem>
+          ))}
+        </SortableContext>
+      </DndContext>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="text-brand hover:bg-brand-soft"
+        onClick={() =>
+          onChange([
+            ...bullets,
+            {
+              id: generateNodeId("b"),
+              label: "",
+              text: "",
+              level: 0,
+              claim_id: null,
+            },
+          ])
+        }
+      >
+        <Plus className="h-3 w-3" />
+        <span>添加要点</span>
+      </Button>
+    </div>
+  );
+}
+
+function SimpleItemsSectionEditor({
+  title,
+  items,
+  claims,
+  prefix,
+  onChange,
+}: {
+  title: string;
+  items: Array<{ id: string; label: string; text: string; claim_id?: string | null }>;
+  claims: ClaimRecord[];
+  prefix: string;
+  onChange: (
+    next: Array<{ id: string; label: string; text: string; claim_id?: string | null }>,
+  ) => void;
+}) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = items.findIndex((i) => i.id === active.id);
+    const newIndex = items.findIndex((i) => i.id === over.id);
+    if (oldIndex >= 0 && newIndex >= 0) {
+      onChange(arrayMove(items, oldIndex, newIndex));
+    }
+  };
+
+  return (
+    <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() =>
+            onChange([
+              ...items,
+              { id: generateNodeId(prefix), label: "", text: "", claim_id: null },
+            ])
+          }
+        >
+          <Plus className="h-3 w-3" />
+          <span>新增</span>
+        </Button>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="rounded border border-dashed border-slate-200 py-4 text-center text-[11px] text-slate-400">
+          暂无条目
+        </p>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
+        >
+          <SortableContext
+            items={items.map((i) => i.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-2">
+              {items.map((item) => (
+                <SortableItem
+                  key={item.id}
+                  id={item.id}
+                  className="rounded-md border border-slate-200 bg-slate-50/60 p-2"
+                >
+                  {(handleProps) => (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="拖拽排序"
+                          className="cursor-grab text-slate-400 hover:text-slate-600"
+                          {...handleProps}
+                        >
+                          <GripVertical className="h-3.5 w-3.5" />
+                        </button>
+                        <Input
+                          value={item.label}
+                          onChange={(e) =>
+                            onChange(
+                              items.map((x) =>
+                                x.id === item.id
+                                  ? { ...x, label: e.target.value }
+                                  : x,
+                              ),
+                            )
+                          }
+                          placeholder="分类标签（可选）"
+                          className="h-7 w-32 shrink-0 bg-white px-2 text-xs font-medium"
+                        />
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <ClaimBindingButton
+                            claimId={item.claim_id}
+                            claims={claims}
+                            onBind={(nextClaimId) =>
+                              onChange(
+                                items.map((x) =>
+                                  x.id === item.id
+                                    ? { ...x, claim_id: nextClaimId }
+                                    : x,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="删除条目"
+                          onClick={() =>
+                            onChange(items.filter((x) => x.id !== item.id))
+                          }
+                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <Textarea
+                        value={item.text}
+                        onChange={(e) =>
+                          onChange(
+                            items.map((x) =>
+                              x.id === item.id
+                                ? { ...x, text: e.target.value }
+                                : x,
+                            ),
+                          )
+                        }
+                        placeholder="内容描述..."
+                        className="min-h-[52px] bg-white px-2 py-1.5 text-xs"
+                      />
+                    </div>
+                  )}
+                </SortableItem>
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
+    </section>
+  );
+}
+
+export function ResumeEditorPanel({
+  resume,
+  claims,
+  activeTemplateMeta,
+  pairedResumeTitle,
+  onUpdateMeta,
+  onUpdateContent,
+}: ResumeEditorPanelProps) {
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const content = resume.content;
+  const profile = content.profile;
+  const templateSettings = content.template;
+
+  // Ensure section_order includes all 6 canonical sections so user can toggle/reorder any of them.
+  const fullSectionOrder = useMemo(() => {
+    const existing = templateSettings.section_order.filter((s) =>
+      (ALL_SECTIONS as readonly string[]).includes(s),
+    ) as ResumeSectionKey[];
+    const missing = ALL_SECTIONS.filter((s) => !existing.includes(s));
+    return [...existing, ...missing];
+  }, [templateSettings.section_order]);
+
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingPhoto(true);
+    setPhotoError(null);
+    try {
+      const uploaded = await api.uploadMedia(file);
+      onUpdateContent(
+        (prev) => ({
+          ...prev,
+          profile: {
+            ...prev.profile,
+            photo: uploaded.rel_path,
+          },
+        }),
+        { immediate: true },
+      );
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "上传证件照失败");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const toggleInList = (list: string[], id: string): string[] =>
+    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+
+  const handleSectionDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = fullSectionOrder.indexOf(active.id as ResumeSectionKey);
+    const newIndex = fullSectionOrder.indexOf(over.id as ResumeSectionKey);
+    if (oldIndex >= 0 && newIndex >= 0) {
+      onUpdateContent(
+        (prev) => ({
+          ...prev,
+          template: {
+            ...prev.template,
+            section_order: arrayMove(fullSectionOrder, oldIndex, newIndex),
+          },
+        }),
+        { immediate: true },
+      );
+    }
+  };
+
+  const handleEntryDragEnd = <T extends { id: string }>(
+    section: "education" | "experience" | "projects",
+    list: T[],
+    event: DragEndEvent,
+  ) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = list.findIndex((item) => item.id === active.id);
+    const newIndex = list.findIndex((item) => item.id === over.id);
+    if (oldIndex >= 0 && newIndex >= 0) {
+      onUpdateContent((prev) => ({
+        ...prev,
+        [section]: arrayMove(list, oldIndex, newIndex),
+      }));
+    }
+  };
+
+  const updateEdu = (id: string, patch: Partial<EducationItem>) => {
+    onUpdateContent((prev) => ({
+      ...prev,
+      education: prev.education.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const updateExp = (id: string, patch: Partial<ExperienceItem>) => {
+    onUpdateContent((prev) => ({
+      ...prev,
+      experience: prev.experience.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const updateSubProj = (
+    expId: string,
+    subId: string,
+    patch: Partial<SubProjectItem>,
+  ) => {
+    onUpdateContent((prev) => ({
+      ...prev,
+      experience: prev.experience.map((exp) =>
+        exp.id === expId
+          ? {
+              ...exp,
+              sub_projects: exp.sub_projects.map((sp) =>
+                sp.id === subId ? { ...sp, ...patch } : sp,
+              ),
+            }
+          : exp,
+      ),
+    }));
+  };
+
+  const updateProj = (id: string, patch: Partial<ProjectItem>) => {
+    onUpdateContent((prev) => ({
+      ...prev,
+      projects: prev.projects.map((item) =>
+        item.id === id ? { ...item, ...patch } : item,
+      ),
+    }));
+  };
+
+  const photoPreviewSrc = profile.photo
+    ? profile.photo.startsWith("http") ||
+      profile.photo.startsWith("data:") ||
+      profile.photo.startsWith("/")
+      ? profile.photo
+      : profile.photo.startsWith("media/")
+        ? `/api/media/${profile.photo.slice("media/".length)}`
+        : `/api/assets/${profile.photo}`
+    : "";
+
+  const isSidebarTemplate = activeTemplateMeta?.layout_mode === "sidebar";
+
+  const breakCandidates = [
+    ...ALL_SECTIONS.map((s) => ({
+      id: s,
+      label: `模块：${SECTION_LABELS[s]}`,
+    })),
+    ...content.education.map((e) => ({
+      id: e.id,
+      label: `教育：${e.school || e.id}`,
+    })),
+    ...content.experience.map((e) => ({
+      id: e.id,
+      label: `经历：${e.organization || e.id}`,
+    })),
+    ...content.projects.map((p) => ({
+      id: p.id,
+      label: `项目：${p.name || p.id}`,
+    })),
+  ];
+
+  return (
+    <aside className="flex h-full flex-col bg-white">
+      <Tabs defaultValue="basic" className="flex h-full flex-col">
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50/70 px-2.5 py-2">
+          <TabsList className="grid h-8 w-full grid-cols-4 gap-0.5">
+            <TabsTrigger value="basic" className="px-1 text-[11px]">
+              基础信息
+            </TabsTrigger>
+            <TabsTrigger value="experience" className="px-1 text-[11px]">
+              经历与项目
+            </TabsTrigger>
+            <TabsTrigger value="skills" className="px-1 text-[11px]">
+              技能与荣誉
+            </TabsTrigger>
+            <TabsTrigger value="layout" className="px-1 text-[11px]">
+              排版与分页
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+          {/* Tab 1: Basic Info */}
+          <TabsContent value="basic" className="mt-0 space-y-4">
+            <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3">
+              <h3 className="text-xs font-semibold text-slate-900">文档属性</h3>
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-slate-600">
+                  简历标题
+                </label>
+                <Input
+                  value={resume.title}
+                  onChange={(e) => onUpdateMeta({ title: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    受众版本
+                  </label>
+                  <Select
+                    value={resume.audience}
+                    onValueChange={(value) =>
+                      onUpdateMeta({ audience: value as AudienceType })
+                    }
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(AUDIENCE_LABELS) as AudienceType[]).map(
+                        (aud) => (
+                          <SelectItem key={aud} value={aud} className="text-xs">
+                            {AUDIENCE_LABELS[aud]}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    配对双版
+                  </label>
+                  <div className="flex h-8 items-center rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-600">
+                    <span className="truncate">
+                      {pairedResumeTitle || (resume.paired_resume_id ? resume.paired_resume_id : "未配对")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3">
+              <h3 className="text-xs font-semibold text-slate-900">个人档案</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    姓名
+                  </label>
+                  <Input
+                    value={profile.name}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, name: e.target.value },
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    目标岗位
+                  </label>
+                  <Input
+                    value={profile.target_role}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: {
+                          ...prev.profile,
+                          target_role: e.target.value,
+                        },
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-slate-600">
+                  身份标签（每行一条或用 · 分隔）
+                </label>
+                <Input
+                  value={profile.headline_items.join(" · ")}
+                  onChange={(e) =>
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      profile: {
+                        ...prev.profile,
+                        headline_items: e.target.value
+                          .split(/\s*[·|]\s*/)
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      },
+                    }))
+                  }
+                  placeholder="2028 届硕士 · 可实习 4 个月"
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    电话
+                  </label>
+                  <Input
+                    value={profile.phone}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, phone: e.target.value },
+                      }))
+                    }
+                    className="h-8 text-xs tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    邮箱
+                  </label>
+                  <Input
+                    value={profile.email}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, email: e.target.value },
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    城市
+                  </label>
+                  <Input
+                    value={profile.city}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, city: e.target.value },
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    语言水平
+                  </label>
+                  <Input
+                    value={profile.language}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, language: e.target.value },
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-slate-600">
+                  GitHub / 主页 / 微信
+                </label>
+                <Input
+                  value={profile.wechat_or_portfolio}
+                  onChange={(e) =>
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      profile: {
+                        ...prev.profile,
+                        wechat_or_portfolio: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="https://github.com/..."
+                  className="h-8 text-xs"
+                />
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-2.5">
+                <label className="text-[11px] font-medium text-slate-600">
+                  证件照
+                </label>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50">
+                    {photoPreviewSrc ? (
+                      <img
+                        src={photoPreviewSrc}
+                        alt="证件照预览"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-[9px] text-slate-400">无照片</span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => void handlePhotoUpload(e.target.files?.[0])}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={uploadingPhoto}
+                      onClick={() => photoInputRef.current?.click()}
+                    >
+                      {uploadingPhoto ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <ImagePlus className="h-3 w-3" />
+                      )}
+                      <span>上传照片</span>
+                    </Button>
+                    {profile.photo && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="text-rose-600 hover:bg-rose-50"
+                        onClick={() =>
+                          onUpdateContent(
+                            (prev) => ({
+                              ...prev,
+                              profile: { ...prev.profile, photo: "" },
+                            }),
+                            { immediate: true },
+                          )
+                        }
+                      >
+                        <X className="h-3 w-3" />
+                        <span>清除</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {photoError && (
+                  <p className="text-[11px] text-rose-600">{photoError}</p>
+                )}
+              </div>
+            </section>
+          </TabsContent>
+
+          {/* Tab 2: Experience, Education, Projects */}
+          <TabsContent value="experience" className="mt-0 space-y-4">
+            {/* Education */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  教育经历
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      education: [
+                        ...prev.education,
+                        {
+                          id: generateNodeId("edu"),
+                          school: "",
+                          major_degree: "",
+                          dates: "",
+                          logo: "",
+                          bullets: [],
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>新增教育</span>
+                </Button>
+              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(e) =>
+                  handleEntryDragEnd("education", content.education, e)
+                }
+              >
+                <SortableContext
+                  items={content.education.map((e) => e.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2">
+                    {content.education.map((edu) => (
+                      <SortableItem
+                        key={edu.id}
+                        id={edu.id}
+                        className="rounded-lg border border-slate-200 bg-white p-2.5"
+                      >
+                        {(handleProps) => (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="拖拽教育经历"
+                                className="cursor-grab text-slate-400 hover:text-slate-600"
+                                {...handleProps}
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </button>
+                              <Input
+                                value={edu.school}
+                                onChange={(e) =>
+                                  updateEdu(edu.id, { school: e.target.value })
+                                }
+                                placeholder="学校名称"
+                                className="h-7 flex-1 px-2 text-xs font-medium"
+                              />
+                              <button
+                                type="button"
+                                aria-label="删除教育经历"
+                                onClick={() =>
+                                  onUpdateContent((prev) => ({
+                                    ...prev,
+                                    education: prev.education.filter(
+                                      (x) => x.id !== edu.id,
+                                    ),
+                                  }))
+                                }
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <Input
+                                value={edu.major_degree}
+                                onChange={(e) =>
+                                  updateEdu(edu.id, {
+                                    major_degree: e.target.value,
+                                  })
+                                }
+                                placeholder="专业 · 学位"
+                                className="h-7 px-2 text-xs"
+                              />
+                              <Input
+                                value={edu.dates}
+                                onChange={(e) =>
+                                  updateEdu(edu.id, { dates: e.target.value })
+                                }
+                                placeholder="2026.09 - 2029.06"
+                                className="h-7 px-2 text-xs tabular-nums"
+                              />
+                            </div>
+                            <BulletListEditor
+                              bullets={edu.bullets}
+                              claims={claims}
+                              onChange={(nextBullets) =>
+                                updateEdu(edu.id, { bullets: nextBullets })
+                              }
+                            />
+                          </div>
+                        )}
+                      </SortableItem>
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            </section>
+
+            {/* Experience with nested sub_projects */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  实习与工作经历
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      experience: [
+                        ...prev.experience,
+                        {
+                          id: generateNodeId("exp"),
+                          organization: "",
+                          logo: "",
+                          role: "",
+                          dates: "",
+                          bullets: [],
+                          sub_projects: [],
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>新增经历</span>
+                </Button>
+              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(e) =>
+                  handleEntryDragEnd("experience", content.experience, e)
+                }
+              >
+                <SortableContext
+                  items={content.experience.map((e) => e.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2.5">
+                    {content.experience.map((exp) => (
+                      <SortableItem
+                        key={exp.id}
+                        id={exp.id}
+                        className="rounded-lg border border-slate-200 bg-white p-2.5"
+                      >
+                        {(handleProps) => (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="拖拽经历"
+                                className="cursor-grab text-slate-400 hover:text-slate-600"
+                                {...handleProps}
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </button>
+                              <Input
+                                value={exp.organization}
+                                onChange={(e) =>
+                                  updateExp(exp.id, {
+                                    organization: e.target.value,
+                                  })
+                                }
+                                placeholder="公司 / 机构"
+                                className="h-7 flex-1 px-2 text-xs font-medium"
+                              />
+                              <button
+                                type="button"
+                                aria-label="删除经历"
+                                onClick={() =>
+                                  onUpdateContent((prev) => ({
+                                    ...prev,
+                                    experience: prev.experience.filter(
+                                      (x) => x.id !== exp.id,
+                                    ),
+                                  }))
+                                }
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <Input
+                                value={exp.role}
+                                onChange={(e) =>
+                                  updateExp(exp.id, { role: e.target.value })
+                                }
+                                placeholder="岗位 / 角色"
+                                className="h-7 px-2 text-xs"
+                              />
+                              <Input
+                                value={exp.dates}
+                                onChange={(e) =>
+                                  updateExp(exp.id, { dates: e.target.value })
+                                }
+                                placeholder="2025.06 - 2025.09"
+                                className="h-7 px-2 text-xs tabular-nums"
+                              />
+                            </div>
+
+                            <div className="space-y-1 border-t border-slate-100 pt-2">
+                              <div className="text-[10px] font-medium text-slate-500">
+                                经历直属要点
+                              </div>
+                              <BulletListEditor
+                                bullets={exp.bullets}
+                                claims={claims}
+                                onChange={(nextBullets) =>
+                                  updateExp(exp.id, { bullets: nextBullets })
+                                }
+                              />
+                            </div>
+
+                            <div className="space-y-2 border-t border-slate-100 pt-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-medium text-slate-500">
+                                  嵌套子项目 ({exp.sub_projects.length})
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="xs"
+                                  className="h-6 px-1.5 text-[11px] text-brand"
+                                  onClick={() =>
+                                    updateExp(exp.id, {
+                                      sub_projects: [
+                                        ...exp.sub_projects,
+                                        {
+                                          id: generateNodeId("sub"),
+                                          name: "",
+                                          subtitle: "",
+                                          url: "",
+                                          bullets: [],
+                                        },
+                                      ],
+                                    })
+                                  }
+                                >
+                                  <Plus className="h-3 w-3" />
+                                  <span>添加子项目</span>
+                                </Button>
+                              </div>
+
+                              {exp.sub_projects.map((sp) => (
+                                <div
+                                  key={sp.id}
+                                  className="space-y-1.5 rounded-md border border-slate-200/90 bg-slate-50/40 p-2 pl-2.5"
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <Input
+                                      value={sp.name}
+                                      onChange={(e) =>
+                                        updateSubProj(exp.id, sp.id, {
+                                          name: e.target.value,
+                                        })
+                                      }
+                                      placeholder="子项目名称"
+                                      className="h-7 flex-1 bg-white px-2 text-xs font-medium"
+                                    />
+                                    <button
+                                      type="button"
+                                      aria-label="删除子项目"
+                                      onClick={() =>
+                                        updateExp(exp.id, {
+                                          sub_projects: exp.sub_projects.filter(
+                                            (x) => x.id !== sp.id,
+                                          ),
+                                        })
+                                      }
+                                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <Input
+                                      value={sp.subtitle}
+                                      onChange={(e) =>
+                                        updateSubProj(exp.id, sp.id, {
+                                          subtitle: e.target.value,
+                                        })
+                                      }
+                                      placeholder="技术栈 / 定位"
+                                      className="h-7 bg-white px-2 text-xs"
+                                    />
+                                    <Input
+                                      value={sp.url}
+                                      onChange={(e) =>
+                                        updateSubProj(exp.id, sp.id, {
+                                          url: e.target.value,
+                                        })
+                                      }
+                                      placeholder="仓库链接（可选）"
+                                      className="h-7 bg-white px-2 text-xs"
+                                    />
+                                  </div>
+                                  <BulletListEditor
+                                    bullets={sp.bullets}
+                                    claims={claims}
+                                    onChange={(nextBullets) =>
+                                      updateSubProj(exp.id, sp.id, {
+                                        bullets: nextBullets,
+                                      })
+                                    }
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </SortableItem>
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            </section>
+
+            {/* Projects */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  项目经历
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      projects: [
+                        ...prev.projects,
+                        {
+                          id: generateNodeId("proj"),
+                          organization: "",
+                          logo: "",
+                          name: "",
+                          subtitle: "",
+                          dates: "",
+                          url: "",
+                          bullets: [],
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>新增项目</span>
+                </Button>
+              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={(e) =>
+                  handleEntryDragEnd("projects", content.projects, e)
+                }
+              >
+                <SortableContext
+                  items={content.projects.map((p) => p.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-2.5">
+                    {content.projects.map((proj) => (
+                      <SortableItem
+                        key={proj.id}
+                        id={proj.id}
+                        className="rounded-lg border border-slate-200 bg-white p-2.5"
+                      >
+                        {(handleProps) => (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-label="拖拽项目"
+                                className="cursor-grab text-slate-400 hover:text-slate-600"
+                                {...handleProps}
+                              >
+                                <GripVertical className="h-3.5 w-3.5" />
+                              </button>
+                              <Input
+                                value={proj.name}
+                                onChange={(e) =>
+                                  updateProj(proj.id, { name: e.target.value })
+                                }
+                                placeholder="项目名称"
+                                className="h-7 flex-1 px-2 text-xs font-medium"
+                              />
+                              <button
+                                type="button"
+                                aria-label="删除项目"
+                                onClick={() =>
+                                  onUpdateContent((prev) => ({
+                                    ...prev,
+                                    projects: prev.projects.filter(
+                                      (x) => x.id !== proj.id,
+                                    ),
+                                  }))
+                                }
+                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <Input
+                                value={proj.organization}
+                                onChange={(e) =>
+                                  updateProj(proj.id, {
+                                    organization: e.target.value,
+                                  })
+                                }
+                                placeholder="所属机构/实验室"
+                                className="h-7 px-2 text-xs"
+                              />
+                              <Input
+                                value={proj.dates}
+                                onChange={(e) =>
+                                  updateProj(proj.id, { dates: e.target.value })
+                                }
+                                placeholder="2025.01 - 2025.05"
+                                className="h-7 px-2 text-xs tabular-nums"
+                              />
+                              <Input
+                                value={proj.subtitle}
+                                onChange={(e) =>
+                                  updateProj(proj.id, {
+                                    subtitle: e.target.value,
+                                  })
+                                }
+                                placeholder="技术栈 / 角色"
+                                className="h-7 px-2 text-xs"
+                              />
+                              <Input
+                                value={proj.url}
+                                onChange={(e) =>
+                                  updateProj(proj.id, { url: e.target.value })
+                                }
+                                placeholder="项目链接（可选）"
+                                className="h-7 px-2 text-xs"
+                              />
+                            </div>
+                            <BulletListEditor
+                              bullets={proj.bullets}
+                              claims={claims}
+                              onChange={(nextBullets) =>
+                                updateProj(proj.id, { bullets: nextBullets })
+                              }
+                            />
+                          </div>
+                        )}
+                      </SortableItem>
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            </section>
+          </TabsContent>
+
+          {/* Tab 3: Skills, School, Self Evaluation */}
+          <TabsContent value="skills" className="mt-0 space-y-4">
+            <SimpleItemsSectionEditor
+              title="技能与其他"
+              items={content.skills}
+              claims={claims}
+              prefix="sk"
+              onChange={(next) =>
+                onUpdateContent((prev) => ({
+                  ...prev,
+                  skills: next.map((x) => ({
+                    id: x.id,
+                    label: x.label,
+                    text: x.text,
+                    claim_id: x.claim_id ?? null,
+                  })),
+                }))
+              }
+            />
+            <SimpleItemsSectionEditor
+              title="校园经历与荣誉"
+              items={content.school}
+              claims={claims}
+              prefix="sc"
+              onChange={(next) =>
+                onUpdateContent((prev) => ({
+                  ...prev,
+                  school: next.map((x) => ({
+                    id: x.id,
+                    label: x.label,
+                    text: x.text,
+                    claim_id: x.claim_id ?? null,
+                  })),
+                }))
+              }
+            />
+            <SimpleItemsSectionEditor
+              title="自我评价"
+              items={content.self_evaluation}
+              claims={claims}
+              prefix="se"
+              onChange={(next) =>
+                onUpdateContent((prev) => ({
+                  ...prev,
+                  self_evaluation: next.map((x) => ({
+                    id: x.id,
+                    label: x.label,
+                    text: x.text,
+                    claim_id: x.claim_id ?? null,
+                  })),
+                }))
+              }
+            />
+          </TabsContent>
+
+          {/* Tab 4: Layout & Pagination */}
+          <TabsContent value="layout" className="mt-0 space-y-4">
+            <section className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-3">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-900">
+                  模块顺序与显示
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  拖拽调整章节顺序，开关控制是否在导出与预览中渲染。
+                </p>
+              </div>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleSectionDragEnd}
+              >
+                <SortableContext
+                  items={fullSectionOrder}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-1.5">
+                    {fullSectionOrder.map((sec) => {
+                      const visible = !templateSettings.hidden_sections.includes(sec);
+                      return (
+                        <SortableItem
+                          key={sec}
+                          id={sec}
+                          className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2"
+                        >
+                          {(handleProps) => (
+                            <>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-label={`拖拽模块 ${SECTION_LABELS[sec]}`}
+                                  className="cursor-grab text-slate-400 hover:text-slate-600"
+                                  {...handleProps}
+                                >
+                                  <GripVertical className="h-3.5 w-3.5" />
+                                </button>
+                                <span className="text-xs font-medium text-slate-800">
+                                  {SECTION_LABELS[sec]}
+                                </span>
+                              </div>
+                              <Switch
+                                checked={visible}
+                                onCheckedChange={(checked) =>
+                                  onUpdateContent(
+                                    (prev) => ({
+                                      ...prev,
+                                      template: {
+                                        ...prev.template,
+                                        hidden_sections: checked
+                                          ? prev.template.hidden_sections.filter(
+                                              (s) => s !== sec,
+                                            )
+                                          : Array.from(
+                                              new Set([
+                                                ...prev.template.hidden_sections,
+                                                sec,
+                                              ]),
+                                            ),
+                                      },
+                                    }),
+                                    { immediate: true },
+                                  )
+                                }
+                              />
+                            </>
+                          )}
+                        </SortableItem>
+                      );
+                    })}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            </section>
+
+            {resume.template_family === "asu" && (
+              <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  ASu 分页模式
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { value: "paged", label: "分页 A4 纸" },
+                      { value: "continuous", label: "连续长页" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = templateSettings.page_mode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          onUpdateContent(
+                            (prev) => ({
+                              ...prev,
+                              template: {
+                                ...prev.template,
+                                page_mode: opt.value,
+                              },
+                            }),
+                            { immediate: true },
+                          )
+                        }
+                        className={cn(
+                          "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          active
+                            ? "border-brand bg-brand-soft text-brand"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+              <h3 className="text-xs font-semibold text-slate-900">
+                紧凑度与微调缩放
+              </h3>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-700">模块间距</span>
+                <div className="inline-flex rounded border border-slate-200 bg-slate-100 p-0.5">
+                  {(["normal", "tight"] as const).map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() =>
+                        onUpdateContent(
+                          (prev) => ({
+                            ...prev,
+                            template: {
+                              ...prev.template,
+                              fit: { ...prev.template.fit, spacing: val },
+                            },
+                          }),
+                          { immediate: true },
+                        )
+                      }
+                      className={cn(
+                        "rounded px-2.5 py-0.5 text-[11px] font-medium cursor-pointer",
+                        templateSettings.fit.spacing === val
+                          ? "bg-white text-brand shadow-2xs"
+                          : "text-slate-600",
+                      )}
+                    >
+                      {val === "normal" ? "标准" : "紧凑"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-700">行高</span>
+                <div className="inline-flex rounded border border-slate-200 bg-slate-100 p-0.5">
+                  {(["normal", "tight"] as const).map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() =>
+                        onUpdateContent(
+                          (prev) => ({
+                            ...prev,
+                            template: {
+                              ...prev.template,
+                              fit: { ...prev.template.fit, line_height: val },
+                            },
+                          }),
+                          { immediate: true },
+                        )
+                      }
+                      className={cn(
+                        "rounded px-2.5 py-0.5 text-[11px] font-medium cursor-pointer",
+                        templateSettings.fit.line_height === val
+                          ? "bg-white text-brand shadow-2xs"
+                          : "text-slate-600",
+                      )}
+                    >
+                      {val === "normal" ? "标准" : "紧凑"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-700">整体缩放比例</span>
+                  <span className="font-mono text-[11px] font-semibold text-brand tabular-nums">
+                    {templateSettings.fit.scale.toFixed(2)}×
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.85}
+                  max={1.0}
+                  step={0.01}
+                  value={Math.min(1.0, Math.max(0.85, templateSettings.fit.scale))}
+                  onChange={(e) => {
+                    const nextScale = Number(e.target.value);
+                    onUpdateContent((prev) => ({
+                      ...prev,
+                      template: {
+                        ...prev.template,
+                        fit: { ...prev.template.fit, scale: nextScale },
+                      },
+                    }));
+                  }}
+                  className="w-full accent-[#2458B8]"
+                />
+                <div className="flex justify-between font-mono text-[10px] text-slate-400">
+                  <span>0.85×</span>
+                  <span>1.00×</span>
+                </div>
+              </div>
+            </section>
+
+            {isSidebarTemplate && (
+              <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  左侧栏归属模块（{activeTemplateMeta?.id}）
+                </h3>
+                <div className="space-y-1.5">
+                  {ALL_SECTIONS.map((sec) => {
+                    const inSidebar =
+                      templateSettings.sidebar_sections.includes(sec);
+                    return (
+                      <label
+                        key={sec}
+                        className="flex cursor-pointer items-center justify-between rounded border border-slate-200 px-2.5 py-1.5 text-xs"
+                      >
+                        <span className="text-slate-700">
+                          {SECTION_LABELS[sec]}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={inSidebar}
+                          onChange={() =>
+                            onUpdateContent(
+                              (prev) => ({
+                                ...prev,
+                                template: {
+                                  ...prev.template,
+                                  sidebar_sections: toggleInList(
+                                    prev.template.sidebar_sections,
+                                    sec,
+                                  ),
+                                },
+                              }),
+                              { immediate: true },
+                            )
+                          }
+                          className="accent-[#2458B8]"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+              <div>
+                <h3 className="text-xs font-semibold text-slate-900">
+                  强制分页断点（page_break_before）
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  勾选需要在其前方强制换页的模块或具体条目。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {breakCandidates.map((cand) => {
+                  const active = templateSettings.page_break_before.includes(
+                    cand.id,
+                  );
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateContent(
+                          (prev) => ({
+                            ...prev,
+                            template: {
+                              ...prev.template,
+                              page_break_before: toggleInList(
+                                prev.template.page_break_before,
+                                cand.id,
+                              ),
+                            },
+                          }),
+                          { immediate: true },
+                        )
+                      }
+                      className={cn(
+                        "rounded-md border px-2 py-1 text-[11px] transition-colors cursor-pointer",
+                        active
+                          ? "border-brand bg-brand-soft font-medium text-brand"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100",
+                      )}
+                    >
+                      {cand.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </TabsContent>
+        </div>
+      </Tabs>
+    </aside>
+  );
+}

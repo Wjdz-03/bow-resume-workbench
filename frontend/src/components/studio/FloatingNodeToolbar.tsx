@@ -1,0 +1,558 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  useFloating,
+} from "@floating-ui/react";
+import {
+  Bold,
+  Code2,
+  Link2,
+  MessageSquarePlus,
+  Pencil,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  getNodeText,
+  type SelectedNodeInfo,
+} from "@/lib/previewProtocol";
+import { cn } from "@/lib/utils";
+import type {
+  CanonicalResumeContent,
+  ClaimRecord,
+  CommentCreateRequest,
+  CommentSeverity,
+  VerificationStatus,
+} from "@/types/api";
+
+interface FloatingNodeToolbarProps {
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  selectedNode: SelectedNodeInfo | null;
+  content: CanonicalResumeContent;
+  claims: ClaimRecord[];
+  onClose: () => void;
+  onSaveText: (label: string | undefined, text: string) => void;
+  onBindClaim: (claimId: string | null) => void;
+  onAddComment: (req: CommentCreateRequest) => Promise<unknown>;
+}
+
+const CLAIM_STATUS_VARIANT: Record<VerificationStatus, BadgeProps["variant"]> = {
+  已确认: "success",
+  待确认: "warning",
+  已过期: "muted",
+  不采用: "danger",
+};
+
+function wrapSelection(
+  textarea: HTMLTextAreaElement | null,
+  current: string,
+  prefix: string,
+  suffix: string,
+  placeholder: string,
+): { next: string; start: number; end: number } {
+  const start = textarea?.selectionStart ?? current.length;
+  const end = textarea?.selectionEnd ?? current.length;
+  const selected = current.slice(start, end) || placeholder;
+  const wrapped = `${prefix}${selected}${suffix}`;
+  const next = current.slice(0, start) + wrapped + current.slice(end);
+  return {
+    next,
+    start: start + prefix.length,
+    end: start + prefix.length + selected.length,
+  };
+}
+
+export function FloatingNodeToolbar({
+  iframeRef,
+  selectedNode,
+  content,
+  claims,
+  onClose,
+  onSaveText,
+  onBindClaim,
+  onAddComment,
+}: FloatingNodeToolbarProps) {
+  const [activePopover, setActivePopover] = useState<
+    "edit" | "comment" | "claim" | null
+  >(null);
+  const [editLabel, setEditLabel] = useState("");
+  const [editText, setEditText] = useState("");
+  const [commentBody, setCommentBody] = useState("");
+  const [commentSeverity, setCommentSeverity] = useState<CommentSeverity>("info");
+  const [commentSuggested, setCommentSuggested] = useState("");
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [claimQuery, setClaimQuery] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const nodeInfo = useMemo(() => {
+    if (!selectedNode) return null;
+    return getNodeText(content, selectedNode.nodeId);
+  }, [content, selectedNode]);
+
+  const boundClaim = useMemo(() => {
+    const cid = nodeInfo?.claimId ?? selectedNode?.claimId ?? null;
+    if (!cid) return null;
+    return claims.find((c) => c.id === cid) ?? null;
+  }, [claims, nodeInfo, selectedNode]);
+
+  const filteredClaims = useMemo(() => {
+    const q = claimQuery.trim().toLowerCase();
+    if (!q) return claims;
+    return claims.filter(
+      (c) =>
+        c.id.toLowerCase().includes(q) ||
+        c.source_fact.toLowerCase().includes(q) ||
+        c.candidate_wording.toLowerCase().includes(q) ||
+        c.category.toLowerCase().includes(q),
+    );
+  }, [claims, claimQuery]);
+
+  useEffect(() => {
+    if (!selectedNode) {
+      setActivePopover(null);
+      return;
+    }
+    setActivePopover(null);
+    setEditLabel(nodeInfo?.label ?? "");
+    setEditText(nodeInfo?.text ?? selectedNode.text);
+    setCommentBody("");
+    setCommentSeverity("info");
+    setCommentSuggested("");
+    setClaimQuery("");
+  }, [selectedNode?.nodeId]);
+
+  // Keep draft synchronized when user opens the inline editor popover.
+  const openEditPopover = (open: boolean) => {
+    if (open && selectedNode) {
+      setEditLabel(nodeInfo?.label ?? "");
+      setEditText(nodeInfo?.text ?? selectedNode.text);
+      setActivePopover("edit");
+    } else if (activePopover === "edit") {
+      setActivePopover(null);
+    }
+  };
+
+  const { refs, floatingStyles, update } = useFloating({
+    placement: "top",
+    middleware: [offset(10), flip({ padding: 12 }), shift({ padding: 12 })],
+    whileElementsMounted: autoUpdate,
+  });
+
+  useEffect(() => {
+    if (!selectedNode) return;
+    const iframe = iframeRef.current;
+    const virtualEl = {
+      contextElement: iframe ?? undefined,
+      getBoundingClientRect: () => {
+        const el = iframeRef.current;
+        if (!el) {
+          return new DOMRect(0, 0, 0, 0);
+        }
+        const iframeRect = el.getBoundingClientRect();
+        const scaleX = el.offsetWidth > 0 ? iframeRect.width / el.offsetWidth : 1;
+        const scaleY =
+          el.offsetHeight > 0 ? iframeRect.height / el.offsetHeight : 1;
+        const r = selectedNode.rect;
+        const left = iframeRect.left + r.left * scaleX;
+        const top = iframeRect.top + r.top * scaleY;
+        const width = Math.max(24, r.width * scaleX);
+        const height = Math.max(16, r.height * scaleY);
+        return new DOMRect(left, top, width, height);
+      },
+    };
+    refs.setReference(virtualEl);
+    update();
+  }, [iframeRef, selectedNode, refs, update]);
+
+  if (!selectedNode) return null;
+
+  const applyFormat = (prefix: string, suffix: string, placeholder: string) => {
+    const el = textareaRef.current;
+    const { next, start, end } = wrapSelection(
+      el,
+      editText,
+      prefix,
+      suffix,
+      placeholder,
+    );
+    setEditText(next);
+    requestAnimationFrame(() => {
+      if (el) {
+        el.focus();
+        el.setSelectionRange(start, end);
+      }
+    });
+  };
+
+  const handleSaveEdit = () => {
+    onSaveText(nodeInfo?.hasLabel ? editLabel : undefined, editText);
+    setActivePopover(null);
+  };
+
+  const handleSubmitComment = async () => {
+    if (!commentBody.trim()) return;
+    setCommentSubmitting(true);
+    try {
+      await onAddComment({
+        node_id: selectedNode.nodeId,
+        claim_id: nodeInfo?.claimId ?? selectedNode.claimId ?? null,
+        quote_text: selectedNode.text.slice(0, 120),
+        author_type: "user",
+        severity: commentSeverity,
+        body: commentBody.trim(),
+        suggested_text: commentSuggested.trim() || null,
+      });
+      setCommentBody("");
+      setCommentSuggested("");
+      setActivePopover(null);
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      ref={refs.setFloating}
+      style={floatingStyles}
+      className="z-40 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-xs"
+      role="toolbar"
+      aria-label="节点浮动工具栏"
+    >
+      <span
+        className="max-w-[140px] truncate px-1.5 font-mono text-[10px] text-slate-400"
+        title={selectedNode.nodeId}
+      >
+        {selectedNode.nodeId}
+      </span>
+
+      <div className="h-4 w-px bg-slate-200" />
+
+      {/* 1. Inline Edit */}
+      <Popover open={activePopover === "edit"} onOpenChange={openEditPopover}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
+            <Pencil className="h-3 w-3 text-brand" />
+            <span>行内编辑</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-96 space-y-2.5 p-3" align="start">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-900">行内编辑</span>
+            <span className="font-mono text-[10px] text-slate-400">
+              {selectedNode.nodeId}
+            </span>
+          </div>
+
+          {!nodeInfo?.editable ? (
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+              此节点为标题组合行，请在左侧「经历与项目」中编辑机构、岗位与时间。你仍可直接添加批注。
+            </p>
+          ) : (
+            <>
+              {nodeInfo.hasLabel && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    加粗前缀标签（可选）
+                  </label>
+                  <Input
+                    value={editLabel}
+                    onChange={(e) => setEditLabel(e.target.value)}
+                    className="h-8 text-xs"
+                    placeholder="如：核心架构："
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    正文内容
+                  </label>
+                  <div className="flex items-center gap-0.5 rounded border border-slate-200 bg-slate-50 p-0.5">
+                    <button
+                      type="button"
+                      title="加粗 (**文本**)"
+                      onClick={() => applyFormat("**", "**", "重点文案")}
+                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                    >
+                      <Bold className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="行内代码 (`代码`)"
+                      onClick={() => applyFormat("`", "`", "code")}
+                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                    >
+                      <Code2 className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="插入链接 ([文字](https://))"
+                      onClick={() => applyFormat("[", "](https://)", "链接说明")}
+                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                    >
+                      <Link2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                <Textarea
+                  ref={textareaRef}
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  className="min-h-[96px] text-xs leading-relaxed"
+                />
+              </div>
+
+              <div className="flex justify-end gap-1.5">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setActivePopover(null)}
+                >
+                  取消
+                </Button>
+                <Button size="xs" onClick={handleSaveEdit}>
+                  应用并保存
+                </Button>
+              </div>
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
+
+      {/* 2. Add Comment */}
+      <Popover
+        open={activePopover === "comment"}
+        onOpenChange={(open) => setActivePopover(open ? "comment" : null)}
+      >
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
+            <MessageSquarePlus className="h-3 w-3 text-amber-600" />
+            <span>添加意见</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-80 space-y-2.5 p-3" align="start">
+          <div className="text-xs font-semibold text-slate-900">添加审阅意见</div>
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { value: "info", label: "意见", cls: "border-brand bg-brand-soft text-brand" },
+                { value: "warning", label: "告警", cls: "border-amber-300 bg-amber-50 text-amber-800" },
+                { value: "blocker", label: "阻断", cls: "border-rose-300 bg-rose-50 text-rose-700" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setCommentSeverity(opt.value)}
+                className={cn(
+                  "rounded border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
+                  commentSeverity === opt.value
+                    ? opt.cls
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <Textarea
+            value={commentBody}
+            onChange={(e) => setCommentBody(e.target.value)}
+            placeholder="例如：补充具体的并发量边界或验证方式..."
+            className="min-h-[76px] text-xs"
+          />
+          <Input
+            value={commentSuggested}
+            onChange={(e) => setCommentSuggested(e.target.value)}
+            placeholder="可选：建议替换文案"
+            className="h-8 text-xs"
+          />
+          <div className="flex justify-end gap-1.5">
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => setActivePopover(null)}
+            >
+              取消
+            </Button>
+            <Button
+              size="xs"
+              disabled={!commentBody.trim() || commentSubmitting}
+              onClick={() => void handleSubmitComment()}
+            >
+              提交意见
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      {/* 3. Claim Evidence */}
+      <Popover
+        open={activePopover === "claim"}
+        onOpenChange={(open) => setActivePopover(open ? "claim" : null)}
+      >
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
+            <ShieldCheck
+              className={cn(
+                "h-3 w-3",
+                boundClaim
+                  ? boundClaim.verification_status === "已确认"
+                    ? "text-emerald-600"
+                    : "text-amber-600"
+                  : "text-slate-400",
+              )}
+            />
+            <span>{boundClaim ? boundClaim.id : "绑定证据"}</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-96 space-y-3 p-3" align="end">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-900">
+              Claim 证据核验
+            </span>
+            {boundClaim && (
+              <Badge
+                variant={CLAIM_STATUS_VARIANT[boundClaim.verification_status]}
+                className="px-1.5 py-0 text-[10px]"
+              >
+                {boundClaim.verification_status}
+              </Badge>
+            )}
+          </div>
+
+          {boundClaim ? (
+            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
+              <div>
+                <div className="text-[10px] font-medium text-slate-500">
+                  原始事实 ({boundClaim.id})
+                </div>
+                <p className="mt-0.5 leading-relaxed text-slate-800">
+                  {boundClaim.source_fact}
+                </p>
+              </div>
+              {boundClaim.boundary && (
+                <div>
+                  <div className="text-[10px] font-medium text-slate-500">
+                    责任与结论边界
+                  </div>
+                  <p className="mt-0.5 leading-relaxed text-slate-700">
+                    {boundClaim.boundary}
+                  </p>
+                </div>
+              )}
+              {boundClaim.sources.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-medium text-slate-500">
+                    来源引用
+                  </div>
+                  <ul className="mt-0.5 space-y-0.5 font-mono text-[10px] text-slate-600">
+                    {boundClaim.sources.map((src, i) => (
+                      <li key={`${src.location}-${i}`} className="truncate">
+                        [{src.type}] {src.location}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {nodeInfo?.supportsClaim && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    onBindClaim(null);
+                    setActivePopover(null);
+                  }}
+                >
+                  解除绑定
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="rounded-md border border-dashed border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-500">
+              {nodeInfo?.supportsClaim
+                ? "当前要点尚未绑定证据，可从下方账本中选择一条关联。"
+                : "此节点类型不支持直接绑定 Claim 证据。"}
+            </p>
+          )}
+
+          {nodeInfo?.supportsClaim && (
+            <div className="space-y-1.5">
+              <Input
+                value={claimQuery}
+                onChange={(e) => setClaimQuery(e.target.value)}
+                placeholder="搜索 Claim 编号或事实关键词..."
+                className="h-8 text-xs"
+              />
+              <div className="max-h-44 space-y-1 overflow-y-auto">
+                {filteredClaims.map((claim) => {
+                  const isCurrent = boundClaim?.id === claim.id;
+                  return (
+                    <button
+                      key={claim.id}
+                      type="button"
+                      onClick={() => {
+                        onBindClaim(claim.id);
+                        setActivePopover(null);
+                      }}
+                      className={cn(
+                        "flex w-full items-start justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors cursor-pointer",
+                        isCurrent
+                          ? "border-brand bg-brand-soft/60"
+                          : "border-slate-200 bg-white hover:bg-slate-50",
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-mono text-[10px] font-semibold text-slate-700">
+                          {claim.id}
+                        </div>
+                        <p className="line-clamp-2 text-[11px] text-slate-600">
+                          {claim.source_fact}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={CLAIM_STATUS_VARIANT[claim.verification_status]}
+                        className="shrink-0 px-1.5 py-0 text-[10px]"
+                      >
+                        {claim.verification_status}
+                      </Badge>
+                    </button>
+                  );
+                })}
+                {filteredClaims.length === 0 && (
+                  <p className="py-3 text-center text-[11px] text-slate-400">
+                    无匹配的 Claim 记录
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
+
+      <div className="h-4 w-px bg-slate-200" />
+
+      <button
+        type="button"
+        aria-label="关闭节点工具栏"
+        onClick={onClose}
+        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}

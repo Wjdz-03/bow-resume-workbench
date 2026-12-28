@@ -1,0 +1,532 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CommentSidebar } from "@/components/studio/CommentSidebar";
+import { ExportDialog } from "@/components/studio/ExportDialog";
+import { api, ExportGateError } from "@/lib/api";
+import {
+  evaluateQaPageStatus,
+  getNodeText,
+  parsePreviewMessage,
+  setNodeText,
+} from "@/lib/previewProtocol";
+import { useStudioStore } from "@/stores/useStudioStore";
+import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import type {
+  CanonicalResumeContent,
+  ExportResult,
+  GateReport,
+  ResumeCommentRecord,
+  ResumeRecord,
+} from "@/types/api";
+
+function makeFictionalContent(): CanonicalResumeContent {
+  return {
+    schema_version: 1,
+    template: {
+      family: "asu",
+      template_id: "asu-default",
+      page_mode: "paged",
+      layout: "one-page",
+      fit: { spacing: "normal", line_height: "normal", scale: 1.0 },
+      section_order: ["education", "experience", "projects", "skills", "school"],
+      hidden_sections: ["self_evaluation"],
+      sidebar_sections: ["education", "skills", "school"],
+      page_break_before: [],
+    },
+    profile: {
+      name: "林知行",
+      target_role: "后端开发实习生",
+      headline_items: ["2028 届硕士", "可实习 4 个月"],
+      city: "杭州",
+      birth_date: "2004-06",
+      political_status: "",
+      language: "英语六级",
+      phone: "138 0000 1234",
+      email: "linzhixing@example.com",
+      wechat_or_portfolio: "https://github.com/example-lin",
+      photo: "",
+    },
+    education: [
+      {
+        id: "edu-1",
+        school: "江海理工大学",
+        major_degree: "软件工程 · 硕士",
+        dates: "2026.09 - 2029.06",
+        logo: "",
+        bullets: [],
+      },
+    ],
+    experience: [
+      {
+        id: "exp-1",
+        organization: "星河云计算",
+        logo: "",
+        role: "研发实习生",
+        dates: "2025.06 - 2025.09",
+        bullets: [],
+        sub_projects: [
+          {
+            id: "sub-1",
+            name: "任务调度网关",
+            subtitle: "Go / Redis",
+            url: "https://example.com/scheduler",
+            bullets: [
+              {
+                id: "sb-1",
+                label: "幂等重试：",
+                text: "设计延迟队列与幂等键，降低重复执行。",
+                level: 0,
+                claim_id: "CLM-001",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    projects: [
+      {
+        id: "proj-1",
+        organization: "课程实验室",
+        logo: "",
+        name: "云帆日志检索平台",
+        subtitle: "FastAPI / Vue3",
+        dates: "2025.01 - 2025.05",
+        url: "",
+        bullets: [
+          {
+            id: "b-1",
+            label: "流式查询：",
+            text: "使用 SSE 分段推送匹配片段。",
+            level: 0,
+            claim_id: null,
+          },
+        ],
+      },
+    ],
+    skills: [
+      {
+        id: "sk-1",
+        label: "后端与存储：",
+        text: "熟悉 Python、FastAPI、PostgreSQL 与 Redis。",
+        claim_id: null,
+      },
+    ],
+    school: [
+      {
+        id: "sc-1",
+        label: "竞赛：",
+        text: "程序设计校赛二等奖。",
+        claim_id: null,
+      },
+    ],
+    self_evaluation: [],
+  };
+}
+
+function makeFictionalResume(overrides: Partial<ResumeRecord> = {}): ResumeRecord {
+  return {
+    id: "res-1",
+    title: "星河后端实习简历",
+    target_role: "后端开发实习生",
+    audience: "general",
+    paired_resume_id: null,
+    match_id: null,
+    template_family: "asu",
+    template_id: "asu-default",
+    content: makeFictionalContent(),
+    created_at: "2026-12-01T08:00:00Z",
+    updated_at: "2026-12-01T08:00:00Z",
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  useStudioStore.getState().resetStudio();
+  useWorkspaceStore.setState({
+    mode: "real",
+    health: null,
+    settings: null,
+    templates: { html: [], latex: [] },
+    claims: [],
+    resumes: [],
+    initialized: true,
+    loading: false,
+    switchingMode: false,
+    error: null,
+  });
+});
+
+describe("previewProtocol", () => {
+  it("resolves and updates supported node_id patterns immutably", () => {
+    const content = makeFictionalContent();
+
+    expect(getNodeText(content, "profile.name")).toMatchObject({
+      text: "林知行",
+      editable: true,
+      hasLabel: false,
+    });
+    const next1 = setNodeText(content, "profile.name", { text: "周明远" });
+    expect(next1.profile.name).toBe("周明远");
+    expect(content.profile.name).toBe("林知行");
+
+    const subNodeId = "experience.exp-1.sub_projects.sub-1.bullets.sb-1";
+    expect(getNodeText(content, subNodeId)).toMatchObject({
+      label: "幂等重试：",
+      text: "设计延迟队列与幂等键，降低重复执行。",
+      claimId: "CLM-001",
+      editable: true,
+      hasLabel: true,
+    });
+    const next2 = setNodeText(next1, subNodeId, {
+      label: "可靠投递：",
+      text: "实现幂等令牌与退避重试。",
+      claimId: "CLM-009",
+    });
+    expect(
+      next2.experience[0].sub_projects[0].bullets[0],
+    ).toMatchObject({
+      label: "可靠投递：",
+      text: "实现幂等令牌与退避重试。",
+      claim_id: "CLM-009",
+    });
+
+    const projNodeId = "projects.proj-1.bullets.b-1";
+    expect(getNodeText(content, projNodeId)).toMatchObject({
+      label: "流式查询：",
+      text: "使用 SSE 分段推送匹配片段。",
+      claimId: null,
+      editable: true,
+    });
+    const next3 = setNodeText(next2, projNodeId, {
+      text: "通过 SSE 实时返回检索结果。",
+    });
+    expect(next3.projects[0].bullets[0].text).toBe("通过 SSE 实时返回检索结果。");
+
+    expect(getNodeText(content, "skills.sk-1")).toMatchObject({
+      label: "后端与存储：",
+      text: "熟悉 Python、FastAPI、PostgreSQL 与 Redis。",
+      editable: true,
+    });
+    const next4 = setNodeText(next3, "skills.sk-1", {
+      label: "核心语言：",
+      text: "Python / Go / SQL",
+    });
+    expect(next4.skills[0]).toMatchObject({
+      label: "核心语言：",
+      text: "Python / Go / SQL",
+    });
+  });
+
+  it("validates preview bridge postMessage source strictly", () => {
+    expect(
+      parsePreviewMessage({
+        source: "evil-origin",
+        type: "node-select",
+        nodeId: "profile.name",
+      }),
+    ).toBeNull();
+
+    expect(
+      parsePreviewMessage({
+        source: "resume-workbench-preview",
+        type: "node-select",
+        nodeId: "profile.name",
+        claimId: null,
+        text: "林知行",
+        rect: { top: 10, left: 20, width: 100, height: 24, bottom: 34, right: 120 },
+      }),
+    ).toMatchObject({
+      type: "node-select",
+      nodeId: "profile.name",
+    });
+
+    expect(
+      parsePreviewMessage({
+        source: "resume-workbench-preview",
+        type: "qa-metrics",
+        pages: [{ page: 1, fill: 91, overflowPx: 0 }],
+      }),
+    ).toEqual({
+      source: "resume-workbench-preview",
+      type: "qa-metrics",
+      pages: [{ page: 1, fill: 91, overflowPx: 0 }],
+    });
+  });
+
+  it("classifies A4 page balance QA metrics accurately", () => {
+    expect(evaluateQaPageStatus({ page: 1, fill: 91, overflowPx: 0 }, true, true)).toBe("ok");
+    expect(evaluateQaPageStatus({ page: 1, fill: 76, overflowPx: 0 }, true, true)).toBe("warning");
+    expect(evaluateQaPageStatus({ page: 1, fill: 98, overflowPx: 0 }, true, true)).toBe("error");
+    expect(evaluateQaPageStatus({ page: 1, fill: 92, overflowPx: 14 }, true, true)).toBe("error");
+    expect(evaluateQaPageStatus({ page: 1, fill: 90, overflowPx: 0 }, false, false)).toBe("ok");
+    expect(evaluateQaPageStatus({ page: 2, fill: 65, overflowPx: 0 }, false, true)).toBe("warning");
+    expect(evaluateQaPageStatus({ page: 2, fill: 75, overflowPx: 0 }, false, true)).toBe("ok");
+  });
+});
+
+describe("useStudioStore concurrency & workspace isolation", () => {
+  it("ignores stale save responses when an earlier persist resolves after a newer one", async () => {
+    const resume = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resume);
+
+    const firstUpdate = deferred<ResumeRecord>();
+    const secondUpdate = deferred<ResumeRecord>();
+    let callCount = 0;
+
+    vi.spyOn(api, "updateResume").mockImplementation(() => {
+      callCount += 1;
+      return callCount === 1 ? firstUpdate.promise : secondUpdate.promise;
+    });
+    vi.spyOn(api, "previewResume").mockResolvedValue({
+      html: "<html><body>ok</body></html>",
+      gate_report: {
+        can_export_final: true,
+        blocker_count: 0,
+        warning_count: 0,
+        issues: [],
+      },
+      referenced_assets: [],
+      referenced_media: [],
+    });
+
+    const p1 = useStudioStore.getState().persistCurrentResume();
+    const p2 = useStudioStore.getState().persistCurrentResume();
+
+    // Newer save resolves FIRST
+    await act(async () => {
+      secondUpdate.resolve(
+        makeFictionalResume({ updated_at: "2026-12-01T10:02:00Z" }),
+      );
+      await p2;
+    });
+    expect(useStudioStore.getState().lastSavedAt).toBe("2026-12-01T10:02:00Z");
+
+    // Stale first save resolves LATER — must NOT overwrite lastSavedAt
+    await act(async () => {
+      firstUpdate.resolve(
+        makeFictionalResume({ updated_at: "2026-12-01T10:01:00Z" }),
+      );
+      await p1;
+    });
+    expect(useStudioStore.getState().lastSavedAt).toBe("2026-12-01T10:02:00Z");
+    expect(useStudioStore.getState().saveStatus).toBe("saved");
+  });
+
+  it("aborts in-flight save and clears studio state when switching workspace mode", async () => {
+    const resume = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resume);
+
+    let capturedSignal: AbortSignal | undefined;
+    const pendingUpdate = deferred<ResumeRecord>();
+    vi.spyOn(api, "updateResume").mockImplementation((_id, _patch, signal) => {
+      capturedSignal = signal;
+      return pendingUpdate.promise;
+    });
+    vi.spyOn(api, "switchMode").mockResolvedValue({
+      mode: "demo",
+      workspace_dir: "/tmp/demo",
+    });
+    vi.spyOn(api, "getHealth").mockResolvedValue({
+      status: "ok",
+      mode: "demo",
+      asu_assets_ok: true,
+      asu_scripts_ok: true,
+      node_ok: true,
+      browser_path: "/usr/bin/chromium",
+      workspace_dir: "/tmp/demo",
+    });
+    vi.spyOn(api, "getSettings").mockResolvedValue({
+      strict_evidence: false,
+      browser_path: "",
+      default_template_id: "asu-default",
+      active_mode: "demo",
+    });
+    vi.spyOn(api, "getClaims").mockResolvedValue([]);
+    vi.spyOn(api, "getResumes").mockResolvedValue([]);
+
+    const savePromise = useStudioStore.getState().persistCurrentResume();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    await act(async () => {
+      await useWorkspaceStore.getState().switchMode("demo");
+    });
+
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(useStudioStore.getState().resume).toBeNull();
+    expect(useStudioStore.getState().saveStatus).toBe("idle");
+
+    // Even if the stale promise resolves afterwards, studio stays empty
+    await act(async () => {
+      pendingUpdate.resolve(
+        makeFictionalResume({ updated_at: "2026-12-01T11:00:00Z" }),
+      );
+      await savePromise;
+    });
+    expect(useStudioStore.getState().resume).toBeNull();
+    expect(useStudioStore.getState().lastSavedAt).toBeNull();
+  });
+});
+
+describe("ExportDialog", () => {
+  it("renders HTTP 422 gate blockers, locates node on click, and falls back to draft export", async () => {
+    const user = userEvent.setup();
+    const resume = makeFictionalResume();
+    const onLocateNode = vi.fn();
+    const onOpenChange = vi.fn();
+
+    const gateReport: GateReport = {
+      can_export_final: false,
+      blocker_count: 1,
+      warning_count: 0,
+      issues: [
+        {
+          code: "UNCONFIRMED_CLAIM",
+          severity: "blocker",
+          node_id: "experience.exp-1.sub_projects.sub-1.bullets.sb-1",
+          claim_id: "CLM-001",
+          message: "引用的 Claim 状态为「待确认」，不可用于最终导出。",
+        },
+      ],
+    };
+
+    const draftResult: ExportResult = {
+      snapshot_id: "snap-draft-1",
+      format: "html",
+      mode: "draft",
+      filename: "林知行-后端开发实习生-DRAFT.html",
+      export_dir: "/tmp/exports/snap-draft-1",
+      download_url: "/api/exports/snap-draft-1/download",
+      gate_report: gateReport,
+    };
+
+    const exportSpy = vi
+      .spyOn(api, "exportResume")
+      .mockRejectedValueOnce(
+        new ExportGateError("存在门禁阻断项", gateReport, {
+          code: "EXPORT_BLOCKED",
+          gate_report: gateReport,
+        }),
+      )
+      .mockResolvedValueOnce(draftResult);
+
+    render(
+      <ExportDialog
+        open={true}
+        onOpenChange={onOpenChange}
+        resume={resume}
+        gateReport={gateReport}
+        onLocateNode={onLocateNode}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /开始导出/ }));
+
+    expect(
+      await screen.findByText(/引用的 Claim 状态为「待确认」/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /定位到画布/ }));
+    expect(onLocateNode).toHaveBeenCalledWith(
+      "experience.exp-1.sub_projects.sub-1.bullets.sb-1",
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    await user.click(screen.getByRole("button", { name: /改导出草稿版/ }));
+    await waitFor(() => {
+      expect(exportSpy).toHaveBeenLastCalledWith("res-1", {
+        format: "html",
+        mode: "draft",
+      });
+    });
+    expect(
+      await screen.findByText("林知行-后端开发实习生-DRAFT.html"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("CommentSidebar", () => {
+  it("filters open/user/gate/resolved comments and highlights target node on click", async () => {
+    const user = userEvent.setup();
+    const onHighlightNode = vi.fn();
+
+    const comments: ResumeCommentRecord[] = [
+      {
+        id: "c-1",
+        resume_id: "res-1",
+        node_id: "projects.proj-1.bullets.b-1",
+        quote_text: "使用 SSE 分段推送匹配片段。",
+        author_type: "user",
+        severity: "info",
+        body: "补充超时断连处理细节",
+        status: "open",
+      },
+      {
+        id: "c-2",
+        resume_id: "res-1",
+        node_id: "experience.exp-1.sub_projects.sub-1.bullets.sb-1",
+        claim_id: "CLM-001",
+        quote_text: "设计延迟队列",
+        author_type: "gate",
+        severity: "blocker",
+        body: "Claim 尚未确认",
+        status: "open",
+      },
+      {
+        id: "c-3",
+        resume_id: "res-1",
+        node_id: "skills.sk-1",
+        quote_text: "熟悉 Python",
+        author_type: "user",
+        severity: "warning",
+        body: "已核对技能表述",
+        status: "resolved",
+      },
+    ];
+
+    render(
+      <CommentSidebar
+        comments={comments}
+        onHighlightNode={onHighlightNode}
+        onUpdateStatus={vi.fn()}
+        onDelete={vi.fn()}
+        onSyncGates={vi.fn()}
+      />,
+    );
+
+    // Default tab: 全部未解决
+    expect(screen.getByText("补充超时断连处理细节")).toBeInTheDocument();
+    expect(screen.getByText("Claim 尚未确认")).toBeInTheDocument();
+    expect(screen.queryByText("已核对技能表述")).not.toBeInTheDocument();
+
+    // Clicking a comment card highlights the corresponding node
+    await user.click(screen.getByText("补充超时断连处理细节"));
+    expect(onHighlightNode).toHaveBeenCalledWith("projects.proj-1.bullets.b-1");
+
+    // 人工意见 tab
+    await user.click(screen.getByRole("tab", { name: /人工意见/ }));
+    expect(screen.getByText("补充超时断连处理细节")).toBeInTheDocument();
+    expect(screen.queryByText("Claim 尚未确认")).not.toBeInTheDocument();
+
+    // 门禁拦截 tab
+    await user.click(screen.getByRole("tab", { name: /门禁拦截/ }));
+    expect(screen.getByText("Claim 尚未确认")).toBeInTheDocument();
+    expect(screen.queryByText("补充超时断连处理细节")).not.toBeInTheDocument();
+
+    // 已解决 tab
+    await user.click(screen.getByRole("tab", { name: /已解决/ }));
+    expect(screen.getByText("已核对技能表述")).toBeInTheDocument();
+    expect(screen.queryByText("Claim 尚未确认")).not.toBeInTheDocument();
+  });
+});

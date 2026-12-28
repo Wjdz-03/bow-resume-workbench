@@ -3,7 +3,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LedgerPage } from "@/pages/LedgerPage";
 import { SettingsPage } from "@/pages/SettingsPage";
-import { StudioPlaceholderPage } from "@/pages/StudioPlaceholderPage";
+import { StudioPage } from "@/pages/StudioPage";
 
 export function App() {
   return (
@@ -13,8 +13,8 @@ export function App() {
           <Route element={<AppShell />}>
             <Route path="/" element={<Navigate to="/ledger" replace />} />
             <Route path="/ledger" element={<LedgerPage />} />
-            <Route path="/studio" element={<StudioPlaceholderPage />} />
-            <Route path="/studio/:resumeId" element={<StudioPlaceholderPage />} />
+            <Route path="/studio" element={<StudioPage />} />
+            <Route path="/studio/:resumeId" element={<StudioPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/ledger" replace />} />
           </Route>
