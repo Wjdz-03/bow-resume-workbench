@@ -1,3 +1,7 @@
+import json
+import subprocess
+from pathlib import Path
+
 from bs4 import BeautifulSoup
 import pytest
 
@@ -346,7 +350,7 @@ def test_referenced_assets_and_media_tracking():
     )
     assert "icons/phone.svg" in rendered.referenced_assets
     assert "icons/envelope.svg" in rendered.referenced_assets
-    assert "icons/wechat.svg" in rendered.referenced_assets
+    assert "icons/wechat.svg" not in rendered.referenced_assets
     assert "icons/user.svg" in rendered.referenced_assets
     assert "logos/github.svg" in rendered.referenced_assets
     assert "logos/openai.svg" in rendered.referenced_assets
@@ -368,6 +372,146 @@ def test_referenced_assets_and_media_tracking():
     out_fic = render_resume_html(fictional, "classic-01", mode="export")
     assert "fictional-resume-photo.png" in out_fic.referenced_assets
     assert out_fic.referenced_media == []
+
+
+def test_classic_preserves_headline_items_and_project_organization_without_duplication():
+    content = _sample_content()
+    content.projects.append(
+        ProjectItem(
+            id="proj-2",
+            organization="星云实验室",
+            name="星云缓存组件",
+            subtitle="星云实验室",
+            dates="2025.01 - 2025.06",
+            bullets=[BulletItem(id="pb-2", text="完成基础压测。")],
+        )
+    )
+
+    out = render_resume_html(content, "classic-01", mode="export")
+    soup = BeautifulSoup(out.html, "html.parser")
+
+    headline = soup.select_one("header.resume-header .headline")
+    assert headline is not None
+    headline_text = headline.get_text()
+    assert "全栈应用开发工程师" in headline_text
+    assert "硕士在读" in headline_text
+    assert "Python / TypeScript" in headline_text
+    assert "2027 届" in headline_text
+
+    proj_roles = [el.get_text() for el in soup.select("section.resume-section article.entry .role")]
+    assert "星澜开源工坊 · 知识检索与引用溯源" in proj_roles
+    assert "星云实验室" in proj_roles
+    assert "星云实验室 · 星云实验室" not in proj_roles
+
+
+def test_asu_header_no_duplicate_portfolio_and_consistent_headline_anchor():
+    # URL case: portfolio appears once beside logos/github.svg, never beside icons/wechat.svg
+    url_content = _sample_content()
+    url_preview = render_resume_html(
+        url_content,
+        "asu-default",
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+    )
+    url_soup = BeautifulSoup(url_preview.html, "html.parser")
+    header = url_soup.select_one("header.header-grid")
+    assert header is not None
+    assert header.select('img[alt="微信图标"]') == []
+    assert len(header.select('img[alt="GitHub 图标"]')) == 1
+    assert header.get_text().count("https://github.com/example/star-river") == 1
+    assert len(header.select('[data-node-id="profile.headline"]')) == 1
+    assert len(header.select('[data-node-id="profile.target_role"]')) == 1
+    assert "icons/wechat.svg" not in url_preview.referenced_assets
+    assert "logos/github.svg" in url_preview.referenced_assets
+
+    # Plain handle case: WeChat icon used, GitHub row omitted, profile.headline still present
+    wx_content = _sample_content()
+    wx_content.profile.wechat_or_portfolio = "star_river_wx"
+    wx_preview = render_resume_html(
+        wx_content,
+        "asu-default",
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+    )
+    wx_soup = BeautifulSoup(wx_preview.html, "html.parser")
+    wx_header = wx_soup.select_one("header.header-grid")
+    assert wx_header is not None
+    assert len(wx_header.select('img[alt="微信图标"]')) == 1
+    assert wx_header.select('img[alt="GitHub 图标"]') == []
+    assert wx_header.get_text().count("star_river_wx") == 1
+    assert len(wx_header.select('[data-node-id="profile.headline"]')) == 1
+    assert len(wx_header.select('[data-node-id="profile.target_role"]')) == 1
+    assert "icons/wechat.svg" in wx_preview.referenced_assets
+    assert all("github.svg" not in (img.get("src") or "") for img in wx_header.select("img"))
+
+
+def test_two_column_tight_fit_patch_beats_sibling_gap_specificity():
+    content = _sample_content(spacing="tight", line_height="normal", scale=1.0)
+    expected_rule = (
+        'body.variant-two-column main.resume-page[data-fit-spacing="tight"] '
+        ".layout-two-column .resume-section + .resume-section { margin-top: 10px; }"
+    )
+    for tpl_id in ("classic-08", "classic-14", "classic-16"):
+        export = render_resume_html(content, tpl_id, mode="export")
+        preview = render_resume_html(content, tpl_id, mode="preview")
+        assert expected_rule in export.html
+        assert expected_rule in preview.html
+
+
+def test_preview_bridge_detects_asu_paged_overflow_with_min_height_sheet():
+    bridge_path = Path(__file__).resolve().parents[1] / "app" / "services" / "preview_bridge.js"
+    bridge_js = bridge_path.read_text(encoding="utf-8")
+    harness = f"""
+const posted = [];
+const tallChild = {{
+  tagName: "DIV",
+  childNodes: [{{ nodeType: 3, textContent: "overflow content" }}],
+  getBoundingClientRect: () => ({{ top: 26, left: 38, width: 700, height: 1200, bottom: 1226, right: 738 }})
+}};
+const sheet = {{
+  scrollHeight: 1260,
+  clientHeight: 1260,
+  querySelector: () => null,
+  querySelectorAll: () => [tallChild],
+  getBoundingClientRect: () => ({{ top: 0, left: 0, width: 794, height: 1260, bottom: 1260, right: 794 }})
+}};
+global.window = {{
+  parent: {{ postMessage: (msg) => posted.push(msg) }},
+  getComputedStyle: () => ({{ display: "block", visibility: "visible", position: "static", paddingTop: "26.46px", paddingBottom: "30.24px" }}),
+  addEventListener: () => {{}},
+  requestAnimationFrame: (fn) => {{ fn(); return 1; }},
+  cancelAnimationFrame: () => {{}},
+  setTimeout,
+  clearTimeout
+}};
+global.document = {{
+  readyState: "complete",
+  body: {{
+    dataset: {{ pageMode: "paged" }},
+    classList: {{ contains: () => false }},
+    getAttribute: (name) => name === "data-page-mode" ? "paged" : null
+  }},
+  querySelectorAll: (sel) => sel === "main.sheet" ? [sheet] : [],
+  querySelector: () => null,
+  addEventListener: () => {{}}
+}};
+{bridge_js}
+const qa = posted.find((m) => m.type === "qa-metrics");
+console.log(JSON.stringify(qa));
+"""
+    proc = subprocess.run(
+        ["node", "-e", harness],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(proc.stdout.strip())
+    assert payload["source"] == "resume-workbench-preview"
+    assert len(payload["pages"]) == 1
+    page = payload["pages"][0]
+    # printableHeight = 282mm * 96 / 25.4 ≈ 1065.83px; used = 1226 - 26.46 = 1199.54px
+    assert page["fill"] > 100
+    assert page["overflowPx"] > 100
 
 
 def test_closed_comments_do_not_show_badge_and_unsafe_photo_path_is_ignored():

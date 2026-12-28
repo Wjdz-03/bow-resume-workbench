@@ -43,8 +43,10 @@
   }
 
   function measureAsuSheets(sheets) {
-    var fallbackAvailable = mmToPx(282);
-    var isContinuous = document.body.getAttribute("data-page-mode") === "continuous";
+    var printableHeight = mmToPx(282);
+    var isContinuous =
+      (document.body.dataset && document.body.dataset.pageMode === "continuous") ||
+      document.body.getAttribute("data-page-mode") === "continuous";
     var pages = [];
     for (var i = 0; i < sheets.length; i += 1) {
       var sheet = sheets[i];
@@ -54,10 +56,11 @@
       var padTop = parseFloat(rootStyle.paddingTop) || 0;
       var padBottom = parseFloat(rootStyle.paddingBottom) || 0;
       var contentTop = rootRect.top + padTop;
-      var contentBottom = rootRect.bottom - padBottom;
-      var available = contentBottom - contentTop;
-      if (isContinuous || available <= 0) {
-        available = fallbackAvailable;
+      var available = printableHeight;
+      if (isContinuous) {
+        var contentBottom = rootRect.bottom - padBottom;
+        var measured = contentBottom - contentTop;
+        available = measured > 0 ? measured : printableHeight;
       }
 
       var all = root.querySelectorAll("*");
@@ -71,9 +74,7 @@
 
       var used = Math.max(0, lastBottom - contentTop);
       var fill = available > 0 ? Math.round((used / available) * 100) : 0;
-      var overflowPx = isContinuous
-        ? Math.max(0, Math.round(used - available))
-        : Math.max(0, Math.round(sheet.scrollHeight - sheet.clientHeight));
+      var overflowPx = Math.max(0, Math.round(used - available));
 
       pages.push({ page: i + 1, fill: fill, overflowPx: overflowPx });
     }

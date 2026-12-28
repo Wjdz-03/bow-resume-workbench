@@ -244,10 +244,22 @@ def _needs_classic_fit_patch(fit: FitSettings) -> bool:
     return fit.spacing == "tight" or fit.line_height == "tight" or fit.scale < 0.999
 
 
+def _join_unique(parts: list[str], sep: str = " · ") -> str:
+    seen: set[str] = set()
+    unique: list[str] = []
+    for part in parts:
+        cleaned = (part or "").strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            unique.append(cleaned)
+    return sep.join(unique)
+
+
 def _classic_fit_patch_css(*, for_preview: bool) -> str:
     rules = [
         'body main.resume-page[data-fit-spacing="tight"] .resume-header { padding-bottom: 10px; }',
         'body main.resume-page[data-fit-spacing="tight"] .resume-section { margin-top: 8px; }',
+        'body.variant-two-column main.resume-page[data-fit-spacing="tight"] .layout-two-column .resume-section + .resume-section { margin-top: 10px; }',
         'body main.resume-page[data-fit-spacing="tight"] .section-title { margin-bottom: 4px; padding-bottom: 2px; }',
         'body main.resume-page[data-fit-spacing="tight"] .entry { margin-bottom: 4px; }',
         'body main.resume-page[data-fit-spacing="tight"] .bullet-list li { margin: 0; }',
@@ -318,6 +330,10 @@ def _render_asu_header(
     comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
 ) -> str:
     p = content.profile
+    portfolio_val = (p.wechat_or_portfolio or "").strip()
+    is_portfolio_url = bool(portfolio_val) and (
+        "github" in portfolio_val.lower() or _is_safe_http_url(portfolio_val)
+    )
     name_attrs = _node_attrs(mode, "profile.name", comments_by_node=comments_by_node)
     contact_parts: list[str] = []
     if p.phone:
@@ -330,10 +346,10 @@ def _render_asu_header(
         contact_parts.append(
             f'<img class="meta-icon" src="{_esc(icon)}" alt="邮箱图标"><span>{_esc(p.email)}</span>'
         )
-    if p.wechat_or_portfolio:
+    if portfolio_val and not is_portfolio_url:
         icon = tracker.asset_url("icons/wechat.svg")
         contact_parts.append(
-            f'<img class="meta-icon" src="{_esc(icon)}" alt="微信图标"><span>{render_inline_html(p.wechat_or_portfolio)}</span>'
+            f'<img class="meta-icon" src="{_esc(icon)}" alt="微信图标"><span>{render_inline_html(portfolio_val)}</span>'
         )
 
     rows: list[str] = []
@@ -341,37 +357,41 @@ def _render_asu_header(
         sep = '<span class="separator">|</span>'
         rows.append(f'        <div class="meta-row">{sep.join(contact_parts)}</div>')
 
-    headline_tokens: list[str] = []
-    if p.city:
-        headline_tokens.append(p.city)
-    if p.birth_date:
-        headline_tokens.append(p.birth_date)
-    if p.political_status:
-        headline_tokens.append(p.political_status)
-    if p.language:
-        headline_tokens.append(p.language)
-    if p.target_role:
-        headline_tokens.append(p.target_role)
-    headline_tokens.extend(item for item in p.headline_items if item)
-    if headline_tokens:
+    prefix_tokens = _join_unique(
+        [p.city, p.birth_date, p.political_status, p.language]
+    )
+    suffix_tokens = _join_unique(
+        [item for item in p.headline_items if item and item.strip() != (p.target_role or "").strip()]
+    )
+    target_role = (p.target_role or "").strip()
+    if prefix_tokens or target_role or suffix_tokens:
         user_icon = tracker.asset_url("icons/user.svg")
-        role_attrs = _node_attrs(
-            mode, "profile.target_role", comments_by_node=comments_by_node
-        )
-        rows.append(
-            f'        <div class="meta-row"><img class="meta-icon" src="{_esc(user_icon)}" alt="身份图标">'
-            f"<strong{role_attrs}>{_esc(' · '.join(headline_tokens))}</strong></div>"
-        )
-
-    portfolio_val = (p.wechat_or_portfolio or "").strip()
-    if "github" in portfolio_val.lower() or _is_safe_http_url(portfolio_val):
-        gh_icon = tracker.asset_url("logos/github.svg")
         hl_attrs = _node_attrs(
             mode, "profile.headline", comments_by_node=comments_by_node
         )
+        if mode == "preview" and target_role:
+            role_attrs = _node_attrs(
+                mode, "profile.target_role", comments_by_node=comments_by_node
+            )
+            pieces: list[str] = []
+            if prefix_tokens:
+                pieces.append(f"<span>{_esc(prefix_tokens)} · </span>")
+            pieces.append(f"<span{role_attrs}>{_esc(target_role)}</span>")
+            if suffix_tokens:
+                pieces.append(f"<span> · {_esc(suffix_tokens)}</span>")
+            inner_html = "".join(pieces)
+        else:
+            inner_html = _esc(_join_unique([prefix_tokens, target_role, suffix_tokens]))
+        rows.append(
+            f'        <div class="meta-row"{hl_attrs}><img class="meta-icon" src="{_esc(user_icon)}" alt="身份图标">'
+            f"<strong>{inner_html}</strong></div>"
+        )
+
+    if is_portfolio_url:
+        gh_icon = tracker.asset_url("logos/github.svg")
         rows.append(
             f'        <div class="meta-row"><img class="meta-icon" src="{_esc(gh_icon)}" alt="GitHub 图标">'
-            f"<strong{hl_attrs}>{render_inline_html(portfolio_val)}</strong></div>"
+            f"<strong>{render_inline_html(portfolio_val)}</strong></div>"
         )
 
     photo_src = tracker.resolve_photo_or_logo(p.photo)
@@ -803,7 +823,7 @@ def _render_classic_header(
     role_attrs = _node_attrs(
         mode, "profile.target_role", comments_by_node=comments_by_node
     )
-    headline_text = p.target_role or " · ".join(item for item in p.headline_items if item)
+    headline_text = _join_unique([p.target_role, *p.headline_items])
 
     contacts: list[str] = []
     city_status = " · ".join(x for x in (p.city, p.political_status) if x)
@@ -938,7 +958,7 @@ def _render_classic_entry_proj(
     head_attrs = _node_attrs(
         mode, f"projects.{proj.id}.head", comments_by_node=comments_by_node
     )
-    role_text = proj.subtitle or proj.organization
+    role_text = _join_unique([proj.organization, proj.subtitle])
     org_html = _esc(proj.name) + _render_link_suffix(proj.url)
     lis = [
         _render_bullet_html(
