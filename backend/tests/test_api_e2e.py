@@ -69,8 +69,10 @@ _STUB_PDF_MJS = """import fs from 'node:fs';
 const args = process.argv.slice(2);
 const htmlPath = args[0];
 const outIdx = args.indexOf('--out');
+const browserIdx = args.indexOf('--browser');
 const outPath = args[outIdx + 1];
-fs.writeFileSync(outPath, `%PDF-1.4\\n% ${htmlPath}\\n%%EOF\\n`, 'utf8');
+const browser = browserIdx >= 0 ? args[browserIdx + 1] : '';
+fs.writeFileSync(outPath, `%PDF-1.4\\n% browser=${browser} src=${htmlPath}\\n%%EOF\\n`, 'utf8');
 """
 
 _SAMPLE_ASU_HTML = """<!doctype html>
@@ -795,6 +797,7 @@ def test_spa_fallback_hosting_and_api_404(tmp_path: Path) -> None:
 
         asset = client.get("/assets/app.js")
         assert asset.status_code == 200
+        assert asset.headers["content-type"].startswith("text/javascript")
         assert "console.log('bundle')" in asset.text
 
         missing_api = client.get("/api/nonexistent")
@@ -804,3 +807,166 @@ def test_spa_fallback_hosting_and_api_404(tmp_path: Path) -> None:
         traversal = client.get("/..%2Fsecret.txt")
         assert traversal.status_code in (400, 403, 404)
         assert "TOP_SECRET_MARKER" not in traversal.text
+
+
+def test_settings_browser_path_wired_to_health_and_pdf_export(env) -> None:
+    client, cfg, tmp_path = env
+    fake_browser = tmp_path / "custom-chromium.exe"
+    fake_browser.write_bytes(b"fake")
+
+    res = client.put("/api/settings", json={"browser_path": str(fake_browser)})
+    assert res.status_code == 200
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["browser_path"] == str(fake_browser)
+
+    assert client.post("/api/workspace/switch-mode", json={"mode": "demo"}).status_code == 200
+    assert client.put("/api/settings", json={"browser_path": str(fake_browser)}).status_code == 200
+    demo_health = client.get("/api/health")
+    assert demo_health.json()["browser_path"] == str(fake_browser)
+
+    pdf_export = client.post(
+        "/api/resumes/demo-res-main/export",
+        json={"format": "pdf", "mode": "final"},
+    )
+    assert pdf_export.status_code == 200
+    pdf_path = Path(pdf_export.json()["pdf_path"])
+    assert f"browser={fake_browser}" in pdf_path.read_text(encoding="utf-8")
+
+    # Nonexistent path falls back to config.detect_browser_path().
+    assert (
+        client.put(
+            "/api/settings",
+            json={"browser_path": str(tmp_path / "missing-browser.exe")},
+        ).status_code
+        == 200
+    )
+    expected = cfg.detect_browser_path()
+    assert client.get("/api/health").json()["browser_path"] == (
+        str(expected) if expected is not None else None
+    )
+
+
+def test_media_headers_and_svg_csp_hardening(env) -> None:
+    client, _, _ = env
+    png_up = client.post(
+        "/api/media/upload",
+        files={"file": ("avatar.png", _TINY_PNG, "image/png")},
+    )
+    assert png_up.status_code == 201
+    png_res = client.get(png_up.json()["url"])
+    assert png_res.status_code == 200
+    assert png_res.headers.get("x-content-type-options") == "nosniff"
+    assert "content-security-policy" not in png_res.headers
+
+    svg_up = client.post(
+        "/api/media/upload",
+        files={
+            "file": (
+                "badge.svg",
+                b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+                "image/svg+xml",
+            )
+        },
+    )
+    assert svg_up.status_code == 201
+    svg_res = client.get(svg_up.json()["url"])
+    assert svg_res.status_code == 200
+    assert svg_res.headers.get("x-content-type-options") == "nosniff"
+    assert (
+        svg_res.headers.get("content-security-policy")
+        == "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    )
+
+
+def test_workspace_reset_demo_rejects_nested_demo_root(tmp_path: Path) -> None:
+    from app.api.deps import WorkspaceContext
+
+    real_dir = tmp_path / "real"
+    nested_demo = real_dir / "demo_nested"
+    cfg = _build_fixture_config(tmp_path).model_copy(
+        update={"workspace_dir": real_dir, "demo_workspace_dir": nested_demo}
+    )
+    ws = WorkspaceContext(cfg)
+    with pytest.raises(RuntimeError, match="overlaps"):
+        ws.reset_demo()
+
+
+def test_import_ledger_replace_is_atomic_and_clone_clears_stale_pairing(
+    env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.db.repositories.claims import ClaimRepository
+
+    client, _, _ = env
+    assert client.post("/api/claims", json=_sample_claim_payload("CLM-KEEP")).status_code == 201
+    assert client.post("/api/claims", json=_sample_claim_payload("CLM-OLD")).status_code == 201
+
+    # Simulate failure midway through replace import; existing rows must stay intact.
+    orig_upsert = ClaimRepository._upsert_in_conn
+    calls = {"n": 0}
+
+    def _fail_second(self, conn, claim, now):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("mid-import failure")
+        return orig_upsert(self, conn, claim, now)
+
+    base_ledger = client.get("/api/io/export-ledger").json()
+    monkeypatch.setattr(ClaimRepository, "_upsert_in_conn", _fail_second)
+    with pytest.raises(RuntimeError, match="mid-import failure"):
+        client.post(
+            "/api/io/import-ledger",
+            json={
+                "mode": "replace",
+                "payload": {
+                    **base_ledger,
+                    "claims": [
+                        _sample_claim_payload("CLM-NEW-1"),
+                        _sample_claim_payload("CLM-NEW-2"),
+                    ],
+                },
+            },
+        )
+    monkeypatch.setattr(ClaimRepository, "_upsert_in_conn", orig_upsert)
+    ids_after_fail = {c["id"] for c in client.get("/api/claims").json()}
+    assert ids_after_fail == {"CLM-KEEP", "CLM-OLD"}
+
+    ok_replace = client.post(
+        "/api/io/import-ledger",
+        json={
+            "mode": "replace",
+            "payload": {
+                **base_ledger,
+                "claims": [_sample_claim_payload("CLM-NEW-1")],
+            },
+        },
+    )
+    assert ok_replace.status_code == 200
+    assert {c["id"] for c in client.get("/api/claims").json()} == {"CLM-NEW-1"}
+
+    # Clone pairing must clear stale back-pointer from previous paired resume.
+    imp = client.post(
+        "/api/resumes/import-html",
+        json={"title": "主简历A", "html": _SAMPLE_ASU_HTML, "audience": "hr"},
+    )
+    assert imp.status_code == 201
+    res_a_id = imp.json()["id"]
+
+    clone_b = client.post(
+        f"/api/resumes/{res_a_id}/clone",
+        json={"title": "版本B", "audience": "tech", "pair_with_source": True},
+    )
+    assert clone_b.status_code == 201
+    res_b_id = clone_b.json()["id"]
+    assert client.get(f"/api/resumes/{res_a_id}").json()["paired_resume_id"] == res_b_id
+    assert client.get(f"/api/resumes/{res_b_id}").json()["paired_resume_id"] == res_a_id
+
+    clone_c = client.post(
+        f"/api/resumes/{res_a_id}/clone",
+        json={"title": "版本C", "audience": "tech", "pair_with_source": True},
+    )
+    assert clone_c.status_code == 201
+    res_c_id = clone_c.json()["id"]
+    assert client.get(f"/api/resumes/{res_a_id}").json()["paired_resume_id"] == res_c_id
+    assert client.get(f"/api/resumes/{res_c_id}").json()["paired_resume_id"] == res_a_id
+    assert client.get(f"/api/resumes/{res_b_id}").json()["paired_resume_id"] is None

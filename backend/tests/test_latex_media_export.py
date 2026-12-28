@@ -334,7 +334,30 @@ def test_escape_latex_all_ten_special_chars_single_pass() -> None:
     assert r"\textbackslash\{\}" not in escaped
     assert escape_latex(r"\section{x}") == r"\textbackslash{}section\{x\}"
     assert escape_latex_url(r"https://example.com/a?x=1&y=2#top%20\p") == (
-        r"https://example.com/a?x=1&y=2\#top\%20\\p"
+        r"https://example.com/a?x=1&y=2\#top\%20\%5Cp"
+    )
+    tricky = r"https://example.com/{id}/path\to#frag%20end"
+    escaped_url = escape_latex_url(tricky)
+    assert escaped_url == r"https://example.com/\%7Bid\%7D/path\%5Cto\#frag\%20end"
+    assert r"\\" not in escaped_url
+    assert "{" not in escaped_url and "}" not in escaped_url
+
+    from app.services.latex_builder import _render_inline_latex
+
+    rendered_link = _render_inline_latex(f"[文档]({tricky})")
+    assert (
+        rendered_link
+        == r"\href{https://example.com/\%7Bid\%7D/path\%5Cto\#frag\%20end}{文档}"
+    )
+    assert rendered_link.count("{") == rendered_link.count("}")
+    rendered_bare = _render_inline_latex(tricky)
+    assert rendered_bare.count("{") == rendered_bare.count("}")
+    assert r"\\" not in rendered_bare
+    assert r"\#frag\%20end" in rendered_bare
+
+    tricky_url_plain = r"https://example.com/{a}/b\c#d%20e"
+    assert escape_latex_url(tricky_url_plain) == (
+        r"https://example.com/\%7Ba\%7D/b\%5Cc\#d\%20e"
     )
 
 
@@ -1019,3 +1042,57 @@ def test_export_runner_passes_bounded_timeouts_and_skips_snapshot_on_timeout(
         )
     assert len(SnapshotRepository(db).list_by_resume(resume.id)) == before_count
     assert list(temp_dir.glob("wb-shell-*.html")) == []
+
+
+def test_export_runner_collapses_double_dots_and_cleans_up_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assets_dir = tmp_path / "assets"
+    skills_dir = tmp_path / "skills"
+    temp_dir = tmp_path / "temp_cache"
+    _write_fake_latex_assets(assets_dir)
+    _write_stub_node_scripts(skills_dir)
+
+    db = _setup_workspace_db(tmp_path / "dots_ws")
+    cfg = AppConfig(
+        asu_assets_dir=assets_dir,
+        asu_skills_dir=skills_dir,
+        asu_scripts_dir=tmp_path / "scripts",
+        workspace_dir=db.base_dir,
+        preferred_temp_dir=temp_dir,
+    )
+    claim = _confirmed_claim("claim-1", "示例校验事实。")
+    ClaimRepository(db).upsert(claim)
+    resume = _persist_resume(
+        db,
+        ResumeRecord(
+            id="res-dots",
+            title="简历..初稿",
+            audience="hr",
+            template_family="asu",
+            template_id="asu-default",
+            content=_fictional_content(photo="", claim_id="claim-1"),
+        ),
+    )
+    runner = ExportRunner(cfg, db)
+    for fmt, ext in (("html", ".html"), ("pdf", ".pdf"), ("latex", ".tex")):
+        res = runner.export_resume(
+            resume,
+            ExportRequest(format=fmt, mode="final", latex_template_id="latex-asu"),
+            {"claim-1": claim},
+        )
+        assert ".." not in res.filename
+        assert res.filename.startswith("简历.初稿-hr")
+        assert res.filename.endswith(ext)
+
+    existing_dirs = set(db.exports_dir.iterdir())
+
+    def _boom_run(cmd, *args, **kwargs):
+        raise RuntimeError("simulated export failure")
+
+    monkeypatch.setattr(subprocess, "run", _boom_run)
+    with pytest.raises(RuntimeError, match="simulated export failure"):
+        runner.export_resume(
+            resume, ExportRequest(format="html", mode="final"), {"claim-1": claim}
+        )
+    assert set(db.exports_dir.iterdir()) == existing_dirs

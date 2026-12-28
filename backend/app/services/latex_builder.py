@@ -30,7 +30,14 @@ _LATEX_ESCAPES: dict[str, str] = {
     "%": r"\%",
 }
 _LATEX_ESCAPE_RE = re.compile(r"[\\{}$&#^_~%]")
-_LATEX_URL_ESCAPE_RE = re.compile(r"([\\#%])")
+_LATEX_URL_ESCAPES: dict[str, str] = {
+    "\\": r"\%5C",
+    "{": r"\%7B",
+    "}": r"\%7D",
+    "#": r"\#",
+    "%": r"\%",
+}
+_LATEX_URL_ESCAPE_RE = re.compile(r"[\\{}#%]")
 _TEMPLATE_ONLY_RE = re.compile(
     r"% @@TEMPLATE-ONLY-START@@.*?% @@TEMPLATE-ONLY-END@@(?:\r?\n)?",
     flags=re.DOTALL,
@@ -77,7 +84,9 @@ def escape_latex_url(value: str) -> str:
     """Escape characters needing protection inside \\url{} and \\href{}."""
     if not value:
         return ""
-    return _LATEX_URL_ESCAPE_RE.sub(r"\\\1", value)
+    return _LATEX_URL_ESCAPE_RE.sub(
+        lambda m: _LATEX_URL_ESCAPES[m.group(0)], value
+    )
 
 
 def _is_safe_http_url(url: str) -> bool:

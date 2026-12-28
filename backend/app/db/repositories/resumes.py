@@ -128,19 +128,63 @@ class ResumeRepository:
         new_title: str,
         audience: AudienceType = "general",
         paired_resume_id: Optional[str] = None,
+        pair_with_source: bool = False,
     ) -> ResumeRecord:
-        source = self.get(source_id)
-        if source is None:
-            raise KeyError(f"Resume not found: {source_id}")
-        cloned = ResumeRecord(
-            id=f"res-{uuid4().hex[:12]}",
-            title=new_title,
-            target_role=source.target_role,
-            audience=audience,
-            paired_resume_id=paired_resume_id,
-            match_id=source.match_id,
-            template_family=source.template_family,
-            template_id=source.template_id,
-            content=source.content.model_copy(deep=True),
-        )
-        return self.create(cloned)
+        now = _utc_now_iso()
+        with self.db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM resumes WHERE id = ?", (source_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Resume not found: {source_id}")
+            source = _row_to_resume(row)
+            effective_pair = source_id if pair_with_source else paired_resume_id
+            cloned = ResumeRecord(
+                id=f"res-{uuid4().hex[:12]}",
+                title=new_title,
+                target_role=source.target_role,
+                audience=audience,
+                paired_resume_id=effective_pair,
+                match_id=source.match_id,
+                template_family=source.template_family,
+                template_id=source.template_id,
+                content=source.content.model_copy(deep=True),
+                created_at=now,
+                updated_at=now,
+            )
+            conn.execute(
+                """
+                INSERT INTO resumes (
+                    id, title, target_role, audience, paired_resume_id,
+                    match_id, template_family, template_id, content_json,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cloned.id,
+                    cloned.title,
+                    cloned.target_role,
+                    cloned.audience,
+                    cloned.paired_resume_id,
+                    cloned.match_id,
+                    cloned.template_family,
+                    cloned.template_id,
+                    cloned.content.model_dump_json(),
+                    cloned.created_at,
+                    cloned.updated_at,
+                ),
+            )
+            if pair_with_source:
+                conn.execute(
+                    """
+                    UPDATE resumes
+                    SET paired_resume_id = NULL, updated_at = ?
+                    WHERE paired_resume_id = ? AND id != ?
+                    """,
+                    (now, source_id, cloned.id),
+                )
+                conn.execute(
+                    "UPDATE resumes SET paired_resume_id = ?, updated_at = ? WHERE id = ?",
+                    (cloned.id, now, source_id),
+                )
+        return cloned

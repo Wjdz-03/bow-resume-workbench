@@ -456,4 +456,102 @@ describe("LedgerPage, workspace reset hooks, and ExportGateError", () => {
     expect(state.switchingMode).toBe(false);
     expect(state.loading).toBe(false);
   });
+
+  it("refreshes health on updateSettings and scopes resetDemo epoch/hook reset to demo mode", async () => {
+    const resetHook = vi.fn();
+    const unsubscribe = registerWorkspaceResetHook(resetHook);
+    try {
+      useWorkspaceStore.setState({
+        mode: "real",
+        health: {
+          status: "ok",
+          mode: "real",
+          asu_assets_ok: true,
+          asu_scripts_ok: true,
+          node_ok: true,
+          browser_path: "/old/chrome",
+          workspace_dir: "/ws",
+        },
+        settings: {
+          strict_evidence: false,
+          browser_path: "/old/chrome",
+          default_template_id: "asu-default",
+          active_mode: "real",
+        },
+        claims: [mockClaims[0]],
+        resumes: [],
+      });
+
+      vi.spyOn(api, "updateSettings").mockResolvedValue({
+        strict_evidence: false,
+        browser_path: "/new/chrome",
+        default_template_id: "asu-default",
+        active_mode: "real",
+      });
+      const healthSpy = vi.spyOn(api, "getHealth").mockResolvedValue({
+        status: "ok",
+        mode: "real",
+        asu_assets_ok: true,
+        asu_scripts_ok: true,
+        node_ok: true,
+        browser_path: "/new/chrome",
+        workspace_dir: "/ws",
+      });
+
+      await act(async () => {
+        await useWorkspaceStore
+          .getState()
+          .updateSettings({ browser_path: "/new/chrome" });
+      });
+      expect(healthSpy).toHaveBeenCalledTimes(1);
+      expect(useWorkspaceStore.getState().health?.browser_path).toBe("/new/chrome");
+
+      // In real mode, resetDemo should NOT run reset hooks or invalidate real data.
+      vi.spyOn(api, "resetDemo").mockResolvedValue({ status: "ok" });
+      await act(async () => {
+        await useWorkspaceStore.getState().resetDemo();
+      });
+      expect(resetHook).not.toHaveBeenCalled();
+      expect(useWorkspaceStore.getState().claims).toHaveLength(1);
+
+      // In demo mode, resetDemo clears settings/health alongside claims/resumes before refreshing.
+      useWorkspaceStore.setState({ mode: "demo" });
+      let resolveHealth!: (val: HealthResponse) => void;
+      healthSpy.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveHealth = resolve;
+          }),
+      );
+      vi.spyOn(api, "getSettings").mockResolvedValue({
+        strict_evidence: false,
+        browser_path: "/new/chrome",
+        default_template_id: "asu-default",
+        active_mode: "demo",
+      });
+      vi.spyOn(api, "getClaims").mockResolvedValue([]);
+      vi.spyOn(api, "getResumes").mockResolvedValue([]);
+
+      const demoResetPromise = useWorkspaceStore.getState().resetDemo();
+      await waitFor(() => {
+        expect(resetHook).toHaveBeenCalledTimes(1);
+        expect(useWorkspaceStore.getState().settings).toBeNull();
+        expect(useWorkspaceStore.getState().health).toBeNull();
+      });
+      resolveHealth({
+        status: "ok",
+        mode: "demo",
+        asu_assets_ok: true,
+        asu_scripts_ok: true,
+        node_ok: true,
+        browser_path: "/new/chrome",
+        workspace_dir: "/demo",
+      });
+      await act(async () => {
+        await demoResetPromise;
+      });
+    } finally {
+      unsubscribe();
+    }
+  });
 });

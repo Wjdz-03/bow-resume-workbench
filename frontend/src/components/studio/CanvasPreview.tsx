@@ -240,6 +240,7 @@ export function CanvasPreview({
 
       <FloatingNodeToolbar
         iframeRef={iframeRef}
+        zoom={zoom}
         selectedNode={selectedNode}
         content={content}
         claims={claims}

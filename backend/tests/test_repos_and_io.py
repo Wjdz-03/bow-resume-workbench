@@ -460,3 +460,48 @@ def test_import_asu_html_parses_both_asu_and_classic_18_templates():
     assert len(classic_content.skills) == 4
     assert len(classic_content.school) == 3
     assert len(classic_content.self_evaluation) == 1
+
+
+def test_import_asu_html_classic_homepage_colon_split_and_skills_url_guard():
+    classic_fixture = """<!doctype html>
+    <html lang="zh-CN"><body>
+      <main class="resume-page">
+        <header class="resume-header">
+          <div class="identity">
+            <h1>林知远</h1>
+            <p class="headline">AI 应用开发工程师</p>
+            <div class="contact-grid">
+              <span>出生年月：2002:05</span>
+              <span>主页：https://example.com/portfolio</span>
+            </div>
+          </div>
+        </header>
+      </main>
+    </body></html>"""
+
+    classic_content = import_asu_html(classic_fixture)
+    assert classic_content.profile.birth_date == "2002:05"
+    assert classic_content.profile.wechat_or_portfolio == "https://example.com/portfolio"
+
+    asu_skills_fixture = """<!doctype html>
+    <html lang="zh-CN"><body>
+      <main class="sheet">
+        <header class="header-grid"><div><h1>林知远</h1></div></header>
+        <section class="section">
+          <h2 class="section-title">技能与其他</h2>
+          <div class="entry">
+            <div class="entry-body">
+              https://example.com/docs<br>
+              语言：Python、TypeScript
+            </div>
+          </div>
+        </section>
+      </main>
+    </body></html>"""
+
+    asu_content = import_asu_html(asu_skills_fixture)
+    assert len(asu_content.skills) == 2
+    assert asu_content.skills[0].label == ""
+    assert asu_content.skills[0].text == "https://example.com/docs"
+    assert asu_content.skills[1].label == "语言："
+    assert asu_content.skills[1].text == "Python、TypeScript"

@@ -288,17 +288,14 @@ def clone_resume(
     ws: WorkspaceContext = Depends(get_workspace),
 ) -> ResumeRecord:
     db = ws.active_db()
-    source = get_resume_or_404(db, resume_id)
+    get_resume_or_404(db, resume_id)
     repo = ResumeRepository(db)
-    cloned = repo.clone(
+    return repo.clone(
         source_id=resume_id,
         new_title=req.title,
         audience=req.audience,
-        paired_resume_id=resume_id if req.pair_with_source else None,
+        pair_with_source=req.pair_with_source,
     )
-    if req.pair_with_source:
-        repo.update(source.model_copy(update={"paired_resume_id": cloned.id}))
-    return cloned
 
 
 @router.get("/resumes/{resume_id}/snapshots")

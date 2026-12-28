@@ -105,13 +105,7 @@ def import_ledger(
 
     db = ws.active_db()
     repo = ClaimRepository(db)
-    imported = [repo.upsert(claim) for claim in claims]
-    if req.mode == "replace":
-        keep_ids = {claim.id for claim in claims}
-        existing = repo.list_all()
-        for item in existing:
-            if item.id not in keep_ids:
-                repo.delete(item.id)
+    imported = repo.import_claims(claims, replace=(req.mode == "replace"))
 
     return {
         "imported_count": len(imported),

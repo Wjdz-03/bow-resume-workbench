@@ -400,7 +400,9 @@ def _parse_asu_sheets(soup: BeautifulSoup) -> CanonicalResumeContent:
                                 plain_match = re.match(
                                     r"^([^：:\n]{1,18}[：:])\s*(.+)$", cleaned
                                 )
-                                if plain_match:
+                                if plain_match and not plain_match.group(2).startswith(
+                                    "//"
+                                ):
                                     label = plain_match.group(1).strip()
                                     text = plain_match.group(2).strip()
                             idx = len(content.skills) + 1
@@ -445,12 +447,14 @@ def _parse_classic_resume(soup: BeautifulSoup) -> CanonicalResumeContent:
             if not text:
                 continue
             if text.startswith(("出生年月：", "出生年月:")):
-                content.profile.birth_date = text.split("：", 1)[-1].split(":", 1)[-1].strip()
+                content.profile.birth_date = re.split(r"[：:]", text, maxsplit=1)[
+                    1
+                ].strip()
             elif text.startswith(("电话：", "电话:")):
                 content.profile.phone = re.split(r"[：:]", text, maxsplit=1)[1].strip()
             elif text.startswith(("邮箱：", "邮箱:")):
                 content.profile.email = re.split(r"[：:]", text, maxsplit=1)[1].strip()
-            elif text.startswith(("微信：", "微信:")):
+            elif text.startswith(("微信：", "微信:", "主页：", "主页:")):
                 content.profile.wechat_or_portfolio = re.split(
                     r"[：:]", text, maxsplit=1
                 )[1].strip()

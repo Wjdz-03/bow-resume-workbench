@@ -161,12 +161,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   },
 
   resetDemo: async () => {
-    workspaceEpoch += 1;
-    const epoch = workspaceEpoch;
     const isDemoActive = get().mode === "demo";
     if (isDemoActive) {
+      workspaceEpoch += 1;
       runWorkspaceResetHooks();
     }
+    const epoch = workspaceEpoch;
     set({ loading: true, error: null });
 
     try {
@@ -184,7 +184,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       return true;
     }
 
-    set({ claims: [], resumes: [] });
+    set({ settings: null, health: null, claims: [], resumes: [] });
     try {
       const [health, settings, claims, resumes] = await Promise.all([
         api.getHealth(),
@@ -269,6 +269,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const settings = await api.updateSettings(patch);
     if (epoch === workspaceEpoch) {
       set({ settings, mode: settings.active_mode });
+      try {
+        const health = await api.getHealth();
+        if (epoch === workspaceEpoch) {
+          set({ health, mode: health.mode });
+        }
+      } catch {
+        // Keep updated settings even if health refresh temporarily fails.
+      }
     }
     return settings;
   },

@@ -716,15 +716,25 @@ export function ResumeEditorPanel({
     }));
   };
 
-  const photoPreviewSrc = profile.photo
-    ? profile.photo.startsWith("http") ||
-      profile.photo.startsWith("data:") ||
-      profile.photo.startsWith("/")
-      ? profile.photo
-      : profile.photo.startsWith("media/")
-        ? `/api/media/${profile.photo.slice("media/".length)}`
-        : `/api/assets/${profile.photo}`
-    : "";
+  const photoPreviewSrc = (() => {
+    const raw = profile.photo?.trim();
+    if (!raw) return "";
+    if (
+      raw.startsWith("http") ||
+      raw.startsWith("data:") ||
+      raw.startsWith("/")
+    ) {
+      return raw;
+    }
+    const normalized = raw
+      .replace(/\\/g, "/")
+      .replace(/^(?:\.\.\/|\.\/)+/, "");
+    if (!normalized) return "";
+    if (normalized.startsWith("media/")) {
+      return `/api/media/${normalized.slice("media/".length)}`;
+    }
+    return `/api/assets/asu/${normalized}`;
+  })();
 
   const isSidebarTemplate = activeTemplateMeta?.layout_mode === "sidebar";
 

@@ -28,6 +28,7 @@ _EXPLICIT_MEDIA_TYPES: dict[str, str] = {
     ".ttf": "font/ttf",
     ".json": "application/json",
     ".html": "text/html",
+    ".ico": "image/x-icon",
 }
 
 
@@ -119,4 +120,13 @@ def get_media(
 
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="Media file not found")
-    return FileResponse(resolved, media_type=_guess_media_type(resolved))
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if resolved.suffix.lower() == ".svg":
+        headers["Content-Security-Policy"] = (
+            "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        )
+    return FileResponse(
+        resolved,
+        media_type=_guess_media_type(resolved),
+        headers=headers,
+    )

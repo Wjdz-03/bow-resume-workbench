@@ -268,13 +268,16 @@ def test_comment_gate_and_export_models_match_contract():
 
 
 def test_config_resolves_default_asu_paths_and_temp_fallback(tmp_path: Path):
+    preferred_temp = tmp_path / "temp"
     cfg = AppConfig(
         workspace_dir=tmp_path / "workspace",
         demo_workspace_dir=tmp_path / "workspace_demo",
+        preferred_temp_dir=preferred_temp,
     )
     assert cfg.asu_assets_dir.name == "assets"
     resolved_temp = cfg.resolve_temp_dir()
     assert resolved_temp.is_dir()
+    assert resolved_temp == preferred_temp
 
     # Passing an existing regular file forces mkdir to fail and triggers system temp fallback.
     blocker_file = tmp_path / "not_a_dir"

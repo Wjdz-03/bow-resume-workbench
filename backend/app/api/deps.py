@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import threading
 from typing import Optional
 
 from fastapi import HTTPException, Request
@@ -15,7 +16,7 @@ from app.schemas.claims import ClaimRecord
 from app.schemas.common import WorkspaceMode
 from app.schemas.resume import CanonicalResumeContent, ResumeRecord
 from app.services.demo_seeder import seed_demo_workspace
-from app.services.export_runner import ExportRunner
+from app.services.export_runner import ExportRunner, resolve_effective_browser_path
 from app.services.media_service import MediaService
 
 
@@ -26,30 +27,50 @@ class WorkspaceContext:
         self.config = config
         self.real_db = DatabaseManager(config.workspace_dir)
         self.demo_db = DatabaseManager(config.demo_workspace_dir)
-        self.active_mode: WorkspaceMode = "real"
+        self._lock = threading.RLock()
+        self._active_mode: WorkspaceMode = "real"
         self.real_db.init_db()
 
+    @property
+    def active_mode(self) -> WorkspaceMode:
+        with self._lock:
+            return self._active_mode
+
+    @active_mode.setter
+    def active_mode(self, mode: WorkspaceMode) -> None:
+        with self._lock:
+            self._active_mode = mode
+
     def active_db(self) -> DatabaseManager:
-        return self.demo_db if self.active_mode == "demo" else self.real_db
+        with self._lock:
+            return self.demo_db if self._active_mode == "demo" else self.real_db
 
     def switch_mode(self, mode: WorkspaceMode) -> DatabaseManager:
-        if mode == "demo":
-            self.demo_db.init_db()
-            seed_demo_workspace(self.demo_db)
-        else:
-            self.real_db.init_db()
-        self.active_mode = mode
-        return self.active_db()
+        with self._lock:
+            if mode == "demo":
+                self.demo_db.init_db()
+                seed_demo_workspace(self.demo_db)
+            else:
+                self.real_db.init_db()
+            self._active_mode = mode
+            return self.active_db()
 
     def reset_demo(self) -> None:
-        demo_root = self.demo_db.base_dir.resolve()
-        real_root = self.real_db.base_dir.resolve()
-        if demo_root == real_root or real_root.is_relative_to(demo_root):
-            raise RuntimeError("Demo workspace directory overlaps real workspace directory.")
-        if demo_root.exists():
-            shutil.rmtree(demo_root)
-        self.demo_db.init_db()
-        seed_demo_workspace(self.demo_db)
+        with self._lock:
+            demo_root = self.demo_db.base_dir.resolve()
+            real_root = self.real_db.base_dir.resolve()
+            if (
+                demo_root == real_root
+                or real_root.is_relative_to(demo_root)
+                or demo_root.is_relative_to(real_root)
+            ):
+                raise RuntimeError(
+                    "Demo workspace directory overlaps real workspace directory."
+                )
+            if demo_root.exists():
+                shutil.rmtree(demo_root)
+            self.demo_db.init_db()
+            seed_demo_workspace(self.demo_db)
 
     def media_service(self) -> MediaService:
         return MediaService(self.active_db().media_dir)

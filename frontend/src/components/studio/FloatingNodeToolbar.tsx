@@ -39,6 +39,7 @@ import type {
 
 interface FloatingNodeToolbarProps {
   iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  zoom: number;
   selectedNode: SelectedNodeInfo | null;
   content: CanonicalResumeContent;
   claims: ClaimRecord[];
@@ -76,6 +77,7 @@ function wrapSelection(
 
 export function FloatingNodeToolbar({
   iframeRef,
+  zoom,
   selectedNode,
   content,
   claims,
@@ -102,11 +104,14 @@ export function FloatingNodeToolbar({
     return getNodeText(content, selectedNode.nodeId);
   }, [content, selectedNode]);
 
+  const selectedClaimId = nodeInfo?.claimId ?? selectedNode?.claimId ?? null;
+
   const boundClaim = useMemo(() => {
-    const cid = nodeInfo?.claimId ?? selectedNode?.claimId ?? null;
-    if (!cid) return null;
-    return claims.find((c) => c.id === cid) ?? null;
-  }, [claims, nodeInfo, selectedNode]);
+    if (!selectedClaimId) return null;
+    return claims.find((c) => c.id === selectedClaimId) ?? null;
+  }, [claims, selectedClaimId]);
+
+  const isDanglingClaim = selectedClaimId !== null && boundClaim === null;
 
   const filteredClaims = useMemo(() => {
     const q = claimQuery.trim().toLowerCase();
@@ -176,7 +181,7 @@ export function FloatingNodeToolbar({
     };
     refs.setReference(virtualEl);
     update();
-  }, [iframeRef, selectedNode, refs, update]);
+  }, [iframeRef, selectedNode, zoom, refs, update]);
 
   if (!selectedNode) return null;
 
@@ -419,14 +424,18 @@ export function FloatingNodeToolbar({
             <ShieldCheck
               className={cn(
                 "h-3 w-3",
-                boundClaim
-                  ? boundClaim.verification_status === "已确认"
-                    ? "text-emerald-600"
-                    : "text-amber-600"
-                  : "text-slate-400",
+                isDanglingClaim
+                  ? "text-rose-600"
+                  : boundClaim
+                    ? boundClaim.verification_status === "已确认"
+                      ? "text-emerald-600"
+                      : "text-amber-600"
+                    : "text-slate-400",
               )}
             />
-            <span>{boundClaim ? boundClaim.id : "绑定证据"}</span>
+            <span className={cn(isDanglingClaim && "text-rose-700")}>
+              {selectedClaimId ?? "绑定证据"}
+            </span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-96 space-y-3 p-3" align="end">
@@ -444,7 +453,26 @@ export function FloatingNodeToolbar({
             )}
           </div>
 
-          {boundClaim ? (
+          {isDanglingClaim ? (
+            <div className="space-y-2 rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
+              <p className="leading-relaxed font-medium">
+                {`引用的证据 ID "${selectedClaimId}" 在账本中不存在，正式导出将被拦截`}
+              </p>
+              {nodeInfo?.supportsClaim && (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  className="border-rose-300 bg-white text-rose-700 hover:bg-rose-50"
+                  onClick={() => {
+                    onBindClaim(null);
+                    setActivePopover(null);
+                  }}
+                >
+                  解除绑定
+                </Button>
+              )}
+            </div>
+          ) : boundClaim ? (
             <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
               <div>
                 <div className="text-[10px] font-medium text-slate-500">

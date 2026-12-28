@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 
 from app.api import claims, comments, resumes, system, templates
 from app.api.deps import WorkspaceContext, has_traversal_encoding
+from app.api.templates import _guess_media_type
 from app.config import PROJECT_ROOT, AppConfig, get_config
 
 _CORS_ORIGINS = [
@@ -79,9 +80,11 @@ def create_app(
                 if not candidate.is_relative_to(dist_root):
                     raise HTTPException(status_code=403, detail="Forbidden path")
                 if candidate.is_file():
-                    return FileResponse(candidate)
+                    return FileResponse(candidate, media_type=_guess_media_type(candidate))
 
-            return FileResponse(resolved_index)
+            return FileResponse(
+                resolved_index, media_type=_guess_media_type(resolved_index)
+            )
 
     return application
 

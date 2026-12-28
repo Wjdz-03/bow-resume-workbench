@@ -20,6 +20,10 @@ from app.services.template_registry import TemplateMeta, get_template_meta
 
 _SERVICE_DIR = Path(__file__).resolve().parent
 _SAFE_MEDIA_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SAFE_DATA_IMAGE_RE = re.compile(
+    r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$",
+    re.IGNORECASE,
+)
 _SEVERITY_RANK = {"info": 1, "warning": 2, "blocker": 3}
 
 _ASU_SECTION_TITLES: dict[str, str] = {
@@ -129,7 +133,7 @@ def _sanitize_asset_relpath(raw: str) -> Optional[str]:
         norm = norm[2:]
     if norm == "../fictional-resume-photo.png":
         norm = "fictional-resume-photo.png"
-    if norm.startswith("/") or re.match(r"^[A-Za-z]:", norm):
+    if norm.startswith("/") or ":" in norm:
         return None
     parts = norm.split("/")
     if any(part in ("", ".", "..") for part in parts):
@@ -171,7 +175,7 @@ class _AssetTracker:
         if lowered.startswith(("http://", "https://")):
             return trimmed if _is_safe_http_url(trimmed) else ""
         if lowered.startswith("data:image/"):
-            return trimmed
+            return trimmed if _SAFE_DATA_IMAGE_RE.fullmatch(trimmed) else ""
 
         safe = _sanitize_asset_relpath(trimmed)
         if not safe:

@@ -4,7 +4,11 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
 
-from app.api.deps import WorkspaceContext, get_workspace
+from app.api.deps import (
+    WorkspaceContext,
+    get_workspace,
+    resolve_effective_browser_path,
+)
 from app.db.repositories.settings import SettingsRepository
 from app.schemas.common import WorkspaceMode
 from app.services.template_registry import get_template_meta
@@ -46,7 +50,7 @@ def get_health(ws: WorkspaceContext = Depends(get_workspace)) -> dict[str, Any]:
         (scripts_dir / name).is_file()
         for name in ("build-asu-resume.mjs", "inline-template.mjs", "export-resume-pdf.mjs")
     )
-    detected = ws.config.detect_browser_path()
+    detected = resolve_effective_browser_path(ws.config, ws.active_db())
     return {
         "status": "ok",
         "mode": ws.active_mode,

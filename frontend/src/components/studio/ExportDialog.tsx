@@ -88,11 +88,15 @@ export function ExportDialog({
   const [blockedReport, setBlockedReport] = useState<GateReport | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
 
+  const clearOutcome = () => {
+    setErrorMessage(null);
+    setBlockedReport(null);
+    setResult(null);
+  };
+
   useEffect(() => {
     if (open) {
-      setErrorMessage(null);
-      setBlockedReport(null);
-      setResult(null);
+      clearOutcome();
     }
   }, [open, resume.id]);
 
@@ -175,7 +179,12 @@ export function ExportDialog({
                   <button
                     key={value}
                     type="button"
-                    onClick={() => setFormat(value)}
+                    onClick={() => {
+                      if (format !== value) {
+                        setFormat(value);
+                        clearOutcome();
+                      }
+                    }}
                     className={cn(
                       "flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-all cursor-pointer",
                       active
@@ -224,7 +233,12 @@ export function ExportDialog({
                         name="latex-template"
                         value={tpl.id}
                         checked={active}
-                        onChange={() => setLatexTemplateId(tpl.id)}
+                        onChange={() => {
+                          if (latexTemplateId !== tpl.id) {
+                            setLatexTemplateId(tpl.id);
+                            clearOutcome();
+                          }
+                        }}
                         className="mt-0.5 accent-[#2458B8]"
                       />
                       <div>
@@ -247,7 +261,12 @@ export function ExportDialog({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setMode("final")}
+                onClick={() => {
+                  if (mode !== "final") {
+                    setMode("final");
+                    clearOutcome();
+                  }
+                }}
                 className={cn(
                   "rounded-md border px-3 py-2 text-left transition-colors cursor-pointer",
                   mode === "final"
@@ -260,7 +279,12 @@ export function ExportDialog({
               </button>
               <button
                 type="button"
-                onClick={() => setMode("draft")}
+                onClick={() => {
+                  if (mode !== "draft") {
+                    setMode("draft");
+                    clearOutcome();
+                  }
+                }}
                 className={cn(
                   "rounded-md border px-3 py-2 text-left transition-colors cursor-pointer",
                   mode === "draft"

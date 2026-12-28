@@ -216,6 +216,7 @@
   }
 
   function handleMessage(event) {
+    if (event.source !== window.parent) return;
     var data = event.data;
     if (!data || data.source !== SOURCE_HOST) return;
     if (data.type === "highlight-node" && data.nodeId) {

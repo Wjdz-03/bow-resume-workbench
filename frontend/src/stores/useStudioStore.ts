@@ -198,7 +198,20 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     activeLoadAbort = controller;
     localRevision = 0;
 
+    const isDifferentResume = get().resume?.id !== resumeId;
     set({
+      ...(isDifferentResume
+        ? {
+            resume: null,
+            previewHtml: "",
+            comments: [],
+            snapshots: [],
+            gateReport: null,
+            qaPages: [],
+            selectedNode: null,
+            lastSavedAt: null,
+          }
+        : {}),
       loading: true,
       loadError: null,
       selectedNode: null,
@@ -601,10 +614,10 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   restoreSnapshot: async (snapshotId) => {
     const current = get().resume;
     if (!current) return null;
+    get().cancelPendingSaves();
     const myLoadSeq = loadSeq;
     const restored = await api.restoreSnapshot(current.id, snapshotId);
     if (myLoadSeq !== loadSeq || get().resume?.id !== current.id) return null;
-    get().cancelPendingSaves();
     const restoreSeq = loadSeq;
     localRevision = 0;
     set({

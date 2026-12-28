@@ -564,3 +564,29 @@ def test_closed_comments_do_not_show_badge_and_unsafe_photo_path_is_ignored():
     assert soup.select("[data-comment-severity]") == []
     assert "secret/file.png" not in rendered.html
     assert '<span class="photo-placeholder">证件照<br>预留位置</span>' in rendered.html
+
+
+@pytest.mark.parametrize(
+    "unsafe_photo",
+    [
+        "javascript:alert(1)",
+        "vbscript:msgbox(1)",
+        "file:///etc/passwd",
+        "C:/secret.png",
+        "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+",
+        "data:image/png;base64,not!valid!base64",
+        "customscheme:foo/bar.png",
+    ],
+)
+def test_unsafe_photo_schemes_and_non_raster_data_urls_are_rejected(unsafe_photo: str):
+    content = _sample_content(photo=unsafe_photo)
+    rendered = render_resume_html(content, "asu-default", mode="preview")
+    assert unsafe_photo not in rendered.html
+    assert '<span class="photo-placeholder">证件照<br>预留位置</span>' in rendered.html
+
+
+def test_safe_raster_base64_data_image_is_preserved():
+    safe_data = "data:image/png;base64,iVBORw0KGgo="
+    content = _sample_content(photo=safe_data)
+    rendered = render_resume_html(content, "asu-default", mode="preview")
+    assert safe_data in rendered.html

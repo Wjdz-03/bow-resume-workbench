@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommentSidebar } from "@/components/studio/CommentSidebar";
 import { ExportDialog } from "@/components/studio/ExportDialog";
+import { FloatingNodeToolbar } from "@/components/studio/FloatingNodeToolbar";
 import { api, ExportGateError } from "@/lib/api";
 import {
   evaluateQaPageStatus,
@@ -606,6 +607,179 @@ describe("ExportDialog", () => {
     });
     expect(
       await screen.findByText("林知行-后端开发实习生-DRAFT.html"),
+    ).toBeInTheDocument();
+  });
+
+  it("clears stale export result when changing format, latex template, or mode", async () => {
+    const user = userEvent.setup();
+    const resume = makeFictionalResume();
+    const okResult: ExportResult = {
+      snapshot_id: "snap-ok-1",
+      format: "html",
+      mode: "final",
+      filename: "林知行-后端开发实习生.html",
+      export_dir: "/tmp/exports/snap-ok-1",
+      download_url: "/api/exports/snap-ok-1/download",
+      gate_report: {
+        can_export_final: true,
+        blocker_count: 0,
+        warning_count: 0,
+        issues: [],
+      },
+    };
+    const exportSpy = vi.spyOn(api, "exportResume").mockResolvedValue(okResult);
+
+    render(
+      <ExportDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        resume={resume}
+        gateReport={null}
+        onLocateNode={vi.fn()}
+      />,
+    );
+
+    // Export HTML -> result visible
+    await user.click(screen.getByRole("button", { name: /开始导出/ }));
+    expect(await screen.findByText("林知行-后端开发实习生.html")).toBeInTheDocument();
+
+    // Switching format clears stale result
+    await user.click(screen.getByRole("button", { name: /LaTeX/ }));
+    expect(screen.queryByText("林知行-后端开发实习生.html")).not.toBeInTheDocument();
+
+    // Export LaTeX -> switching latex template clears stale result
+    await user.click(screen.getByRole("button", { name: /开始导出/ }));
+    expect(await screen.findByText("林知行-后端开发实习生.html")).toBeInTheDocument();
+    await user.click(screen.getByLabelText(/紧凑单栏色块/));
+    expect(screen.queryByText("林知行-后端开发实习生.html")).not.toBeInTheDocument();
+
+    // Export again -> switching mode clears stale result
+    await user.click(screen.getByRole("button", { name: /开始导出/ }));
+    expect(await screen.findByText("林知行-后端开发实习生.html")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /内部草稿版/ }));
+    expect(screen.queryByText("林知行-后端开发实习生.html")).not.toBeInTheDocument();
+    expect(exportSpy).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Studio store safety & FloatingNodeToolbar dangling claim", () => {
+  it("cancels pending saves before calling api.restoreSnapshot", async () => {
+    const resume = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resume);
+    const callOrder: string[] = [];
+    const origCancel = useStudioStore.getState().cancelPendingSaves;
+    vi.spyOn(useStudioStore.getState(), "cancelPendingSaves").mockImplementation(() => {
+      callOrder.push("cancelPendingSaves");
+      origCancel();
+    });
+    vi.spyOn(api, "restoreSnapshot").mockImplementation(async () => {
+      callOrder.push("api.restoreSnapshot");
+      return resume;
+    });
+    vi.spyOn(api, "getSnapshots").mockResolvedValue([]);
+    vi.spyOn(api, "getComments").mockResolvedValue([]);
+    vi.spyOn(api, "previewResume").mockResolvedValue({
+      html: "<main></main>",
+      gate_report: {
+        can_export_final: true,
+        blocker_count: 0,
+        warning_count: 0,
+        issues: [],
+      },
+      referenced_assets: [],
+      referenced_media: [],
+    });
+
+    await act(async () => {
+      await useStudioStore.getState().restoreSnapshot("snap-1");
+    });
+
+    expect(callOrder.slice(0, 2)).toEqual([
+      "cancelPendingSaves",
+      "api.restoreSnapshot",
+    ]);
+  });
+
+  it("clears stale resume immediately when loading a different resumeId", async () => {
+    const resumeA = makeFictionalResume();
+    useStudioStore.getState().loadResumeIntoState(resumeA);
+    useStudioStore.setState({
+      previewHtml: "<main>OLD</main>",
+      comments: [
+        {
+          id: "c-old",
+          resume_id: resumeA.id,
+          node_id: "skills.sk-1",
+          quote_text: "old",
+          author_type: "user",
+          severity: "info",
+          body: "old",
+          status: "open",
+        },
+      ],
+    });
+
+    let rejectResume!: (err: Error) => void;
+    vi.spyOn(api, "getResume").mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectResume = reject;
+        }),
+    );
+    vi.spyOn(api, "getComments").mockResolvedValue([]);
+    vi.spyOn(api, "getSnapshots").mockResolvedValue([]);
+    vi.spyOn(api, "previewResume").mockResolvedValue({
+      html: "",
+      gate_report: {
+        can_export_final: true,
+        blocker_count: 0,
+        warning_count: 0,
+        issues: [],
+      },
+      referenced_assets: [],
+      referenced_media: [],
+    });
+
+    const loadPromise = useStudioStore.getState().loadResume("res-other");
+    // While in flight, old resume data must already be cleared.
+    expect(useStudioStore.getState().resume).toBeNull();
+    expect(useStudioStore.getState().previewHtml).toBe("");
+    expect(useStudioStore.getState().comments).toEqual([]);
+
+    rejectResume(new Error("404 Not Found"));
+    await act(async () => {
+      await loadPromise;
+    });
+    expect(useStudioStore.getState().resume).toBeNull();
+    expect(useStudioStore.getState().loadError).toContain("404");
+  });
+
+  it("shows dangling claim warning banner in FloatingNodeToolbar when claimId is missing", async () => {
+    const user = userEvent.setup();
+    const content = makeFictionalContent();
+    const iframeRef = { current: null };
+    render(
+      <FloatingNodeToolbar
+        iframeRef={iframeRef}
+        zoom={0.9}
+        selectedNode={{
+          nodeId: "experience.exp-1.sub_projects.sub-1.bullets.sb-1",
+          claimId: "CLM-001",
+          text: "设计延迟队列与幂等键",
+          rect: { top: 10, left: 10, width: 100, height: 20, right: 110, bottom: 30 },
+        }}
+        content={content}
+        claims={[]}
+        onClose={vi.fn()}
+        onSaveText={vi.fn()}
+        onBindClaim={vi.fn()}
+        onAddComment={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /CLM-001/ }));
+    expect(
+      await screen.findByText('引用的证据 ID "CLM-001" 在账本中不存在，正式导出将被拦截'),
     ).toBeInTheDocument();
   });
 });
