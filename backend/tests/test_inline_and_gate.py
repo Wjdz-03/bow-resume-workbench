@@ -368,3 +368,39 @@ def test_gate_flags_paired_mismatch_for_dates_and_role():
     combined = "\n".join(i.message for i in mismatches)
     assert "role" in combined.lower() or "角色" in combined or "岗位" in combined
     assert "date" in combined.lower() or "时间" in combined
+
+
+def test_parse_inline_and_gate_handle_cjk_adjacent_bare_urls():
+    clean_raw = "详见https://example.com/repo。"
+    clean_links = extract_links(clean_raw)
+    assert len(clean_links) == 1
+    assert clean_links[0].url == "https://example.com/repo"
+    assert clean_links[0].is_bare is True
+    assert 'href="https://example.com/repo"' in render_inline_html(clean_raw)
+
+    assert extract_links("foohttps://example.com/repo") == []
+
+    tracked_raw = "详见https://example.com/repo?utm_source=abc，完成检索验证。"
+    tracked_links = extract_links(tracked_raw)
+    assert len(tracked_links) == 1
+    assert tracked_links[0].url == "https://example.com/repo?utm_source=abc"
+
+    resume = _make_base_resume()
+    resume.content.projects[0].bullets[0].text = tracked_raw
+    report = evaluate_resume_gates(resume, {"claim-001": _make_claim()})
+    tracking = [i for i in report.issues if i.code == "TRACKING_PARAM_URL"]
+    assert len(tracking) == 1
+    assert tracking[0].severity == "warning"
+
+
+def test_gate_numeric_drift_preserves_chinese_metrics_after_bare_url():
+    resume = _make_base_resume()
+    resume.content.projects[0].bullets[0].text = (
+        "详见 https://example.com/repo?v=9，延迟降低50%。"
+    )
+    report = evaluate_resume_gates(resume, {"claim-001": _make_claim()})
+    drift = [i for i in report.issues if i.code == "NUMERIC_DRIFT"]
+    assert len(drift) == 1
+    assert drift[0].severity == "warning"
+    assert "50%" in drift[0].message
+    assert "9" not in drift[0].message

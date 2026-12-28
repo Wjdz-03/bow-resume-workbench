@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 InlineTokenKind = Literal["text", "bold", "code", "link"]
 
-_BARE_URL_RE = re.compile(r"https?://[^\s<>'\"`\[\]，。；、！？（）《》]+")
+BARE_URL_RE = re.compile(r"https?://[^\s<>'\"`\[\]，。；、！？（）《》]+")
 _UNCLOSED_MD_LINK_RE = re.compile(r"\[[^\]\n]+\]\([^\s\n)]*")
 _TRAILING_ASCII_PUNCT = ".,;:!?"
 
@@ -139,8 +139,10 @@ def _tokenize(text: str) -> tuple[list[InlineToken], list[LinkToken]]:
             i += 1
             continue
 
-        if ch in ("h", "H") and (i == 0 or not text[i - 1].isalnum()):
-            m = _BARE_URL_RE.match(text, i)
+        if ch in ("h", "H") and (
+            i == 0 or not (text[i - 1].isascii() and text[i - 1].isalnum())
+        ):
+            m = BARE_URL_RE.match(text, i)
             if m:
                 url = _trim_bare_url(m.group(0))
                 if _is_safe_url(url):

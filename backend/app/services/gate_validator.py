@@ -5,7 +5,7 @@ from typing import Any, Optional
 from app.schemas.claims import ClaimRecord
 from app.schemas.comments import GateIssue, GateReport
 from app.schemas.resume import ExperienceItem, ProjectItem, ResumeRecord
-from app.services.inline_markup import extract_links
+from app.services.inline_markup import BARE_URL_RE, extract_links
 
 SUPPORTED_SCHEMA_VERSION = 1
 RESPONSIBILITY_LEVELS = {"参与", "负责模块", "主导方案或交付", "项目负责人"}
@@ -35,7 +35,7 @@ _WEAK_LINK_LABEL_RE = re.compile(
 )
 _TRACKING_PARAM_RE = re.compile(r"(?:utm_|spm=|fbclid=|gclid=)", re.IGNORECASE)
 _MD_LINK_STRIP_RE = re.compile(r"\[([^\]\n]+)\]\([^\s\n)]+\)")
-_BARE_URL_STRIP_RE = re.compile(r"https?://\S+")
+_BARE_URL_STRIP_RE = BARE_URL_RE
 _DATE_STRIP_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}[./-]\d{1,2}(?:[./-]\d{1,2})?(?!\d)")
 _METRIC_RE = re.compile(
     r"(?<![a-zA-Z0-9_])(\d+(?:\.\d+)?(?:\s?(?:%|ms|倍|项|万)|[swk])?)(?![a-zA-Z0-9_])",
