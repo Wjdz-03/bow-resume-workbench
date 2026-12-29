@@ -28,6 +28,10 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import {
+  AiPolishDialog,
+  type AiPolishTarget,
+} from "@/components/studio/AiPolishDialog";
 import { CanvasPreview } from "@/components/studio/CanvasPreview";
 import {
   CommentSidebar,
@@ -65,11 +69,18 @@ import { api } from "@/lib/api";
 import {
   AUDIENCE_LABELS,
   createEmptyResumeContent,
+  setNodeText,
 } from "@/lib/previewProtocol";
 import { useStudioStore } from "@/stores/useStudioStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import { cn } from "@/lib/utils";
-import type { AudienceType, CommentStatus, ResumeRecord } from "@/types/api";
+import type {
+  AiPolishCandidate,
+  AudienceType,
+  CommentStatus,
+  ResumeCommentRecord,
+  ResumeRecord,
+} from "@/types/api";
 
 type CompactPaneTab = "editor" | "canvas" | "comments";
 
@@ -155,6 +166,7 @@ export function StudioPage() {
 
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [polishTarget, setPolishTarget] = useState<AiPolishTarget | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -390,6 +402,48 @@ export function StudioPage() {
     } finally {
       setSyncingGates(false);
     }
+  };
+
+  const handleOpenPolishFromComment = (comment: ResumeCommentRecord) => {
+    handleHighlightFromSidebar(comment.node_id);
+    setPolishTarget({ nodeId: comment.node_id, comment });
+  };
+
+  const handleAdoptAiPolish = async ({
+    nodeId,
+    hasLabel,
+    candidate,
+    commentId,
+  }: {
+    nodeId: string;
+    hasLabel: boolean;
+    candidate: AiPolishCandidate;
+    commentId?: string | null;
+  }) => {
+    if (!resume) return;
+    setActionError(null);
+    // Freeze pre-AI snapshot first so user can always roll back cleanly.
+    await persistCurrentResume();
+    await createSnapshot("AI 改写前备份");
+    updateContent(
+      (prev) =>
+        setNodeText(prev, nodeId, {
+          label: hasLabel ? candidate.label : undefined,
+          text: candidate.text,
+        }),
+      { recordUndo: true, immediate: false },
+    );
+    if (commentId) {
+      const updated = await api.updateComment(resume.id, commentId, {
+        status: "resolved",
+        suggested_text: candidate.text,
+      });
+      useStudioStore.setState((state) => ({
+        comments: state.comments.map((c) => (c.id === commentId ? updated : c)),
+      }));
+    }
+    await persistCurrentResume();
+    requestHighlightNode(nodeId);
   };
 
   const blockerCount = gateReport?.blocker_count ?? 0;
@@ -930,6 +984,9 @@ export function StudioPage() {
                 onSaveNodeText={updateSelectedNodeText}
                 onBindNodeClaim={bindSelectedNodeClaim}
                 onAddComment={addComment}
+                onAiPolishNode={(node) =>
+                  setPolishTarget({ nodeId: node.nodeId, comment: null })
+                }
                 loading={loading}
               />
             )}
@@ -941,6 +998,7 @@ export function StudioPage() {
                 onHighlightNode={handleHighlightFromSidebar}
                 onUpdateStatus={handleUpdateCommentStatus}
                 onDelete={handleDeleteComment}
+                onAiPolish={handleOpenPolishFromComment}
                 onSyncGates={handleSyncGates}
                 syncing={syncingGates}
               />
@@ -990,6 +1048,9 @@ export function StudioPage() {
                   onSaveNodeText={updateSelectedNodeText}
                   onBindNodeClaim={bindSelectedNodeClaim}
                   onAddComment={addComment}
+                  onAiPolishNode={(node) =>
+                    setPolishTarget({ nodeId: node.nodeId, comment: null })
+                  }
                   loading={loading}
                 />
               </Panel>
@@ -1014,6 +1075,7 @@ export function StudioPage() {
                   onHighlightNode={handleHighlightFromSidebar}
                   onUpdateStatus={handleUpdateCommentStatus}
                   onDelete={handleDeleteComment}
+                  onAiPolish={handleOpenPolishFromComment}
                   onSyncGates={handleSyncGates}
                   syncing={syncingGates}
                 />
@@ -1091,6 +1153,17 @@ export function StudioPage() {
             snapshots={snapshots}
             onCreateSnapshot={createSnapshot}
             onRestoreSnapshot={restoreSnapshot}
+          />
+
+          <AiPolishDialog
+            open={polishTarget !== null}
+            onOpenChange={(next) => {
+              if (!next) setPolishTarget(null);
+            }}
+            resume={resume}
+            claims={claims}
+            target={polishTarget}
+            onAdopt={handleAdoptAiPolish}
           />
         </>
       )}

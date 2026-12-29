@@ -54,8 +54,14 @@ class AppConfig(BaseSettings):
     workspace_dir: Path = Field(default=_DEFAULT_WORKSPACE_DIR)
     demo_workspace_dir: Path = Field(default=_DEFAULT_DEMO_WORKSPACE_DIR)
     preferred_temp_dir: Path = Field(default=_DEFAULT_PREFERRED_TEMP_DIR)
+    env_file: Path = Field(default=PROJECT_ROOT / ".env")
     browser_path: Optional[Path] = None
     port: int = 8765
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_redact_pii: bool = True
+    llm_timeout_seconds: float = 45.0
 
     @field_validator(
         "asu_assets_dir",

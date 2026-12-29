@@ -396,3 +396,103 @@ export interface CommentFilterParams {
   status?: CommentStatus;
   author_type?: CommentAuthorType;
 }
+
+export interface AiConfigResponse {
+  base_url: string;
+  model: string;
+  has_api_key: boolean;
+  api_key_masked: string;
+  redact_pii: boolean;
+  configured: boolean;
+  env_file: string;
+}
+
+export interface AiConfigUpdateRequest {
+  base_url?: string;
+  api_key?: string;
+  clear_api_key?: boolean;
+  model?: string;
+  redact_pii?: boolean;
+}
+
+export interface AiProbeRequest {
+  base_url?: string;
+  api_key?: string;
+  clear_api_key?: boolean;
+  model?: string;
+}
+
+export interface AiModelsResponse {
+  base_url: string;
+  models: string[];
+}
+
+export interface AiTestResponse {
+  ok: boolean;
+  latency_ms: number;
+  base_url: string;
+  model: string;
+  reply_preview: string;
+  available_models: string[];
+  error?: string | null;
+}
+
+export interface AiPolishRequest {
+  resume_id: string;
+  node_id: string;
+  comment_id?: string | null;
+  instruction?: string | null;
+  current_label?: string | null;
+  current_text?: string | null;
+  claim_id?: string | null;
+}
+
+export interface AiPolishCandidate {
+  variant: "conservative" | "impactful";
+  title: string;
+  label: string;
+  text: string;
+  rationale: string;
+  drifted_metrics: string[];
+  passed_audit: boolean;
+}
+
+export interface AiPolishResult {
+  node_id: string;
+  original_label: string;
+  original_text: string;
+  has_label: boolean;
+  claim_id?: string | null;
+  redacted_pii: boolean;
+  retries_used: number;
+  model: string;
+  candidates: AiPolishCandidate[];
+}
+
+export type AiPolishSseEvent =
+  | {
+      event: "stage";
+      data: { stage: string; label: string; attempt?: number };
+    }
+  | {
+      event: "warning";
+      data: {
+        code: string;
+        message: string;
+        drifted_metrics?: string[];
+        attempt?: number;
+        max_retries?: number;
+      };
+    }
+  | {
+      event: "result";
+      data: AiPolishResult;
+    }
+  | {
+      event: "done";
+      data: { ok: boolean };
+    }
+  | {
+      event: "error";
+      data: { message: string; status?: number };
+    };

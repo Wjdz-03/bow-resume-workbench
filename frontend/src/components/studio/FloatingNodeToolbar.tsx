@@ -13,6 +13,7 @@ import {
   MessageSquarePlus,
   Pencil,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -44,6 +45,7 @@ interface FloatingNodeToolbarProps {
   onSaveText: (label: string | undefined, text: string) => void;
   onBindClaim: (claimId: string | null) => void;
   onAddComment: (req: CommentCreateRequest) => Promise<unknown>;
+  onAiPolish?: (node: SelectedNodeInfo) => void;
 }
 
 const CLAIM_STATUS_VARIANT: Record<VerificationStatus, BadgeProps["variant"]> = {
@@ -82,6 +84,7 @@ export function FloatingNodeToolbar({
   onSaveText,
   onBindClaim,
   onAddComment,
+  onAiPolish,
 }: FloatingNodeToolbarProps) {
   const [activePopover, setActivePopover] = useState<
     "edit" | "comment" | "claim" | null
@@ -416,6 +419,25 @@ export function FloatingNodeToolbar({
       </Popover>
 
       <div className="h-4 w-px bg-border-control" />
+
+      {/* 2.5 AI Polish */}
+      {onAiPolish && nodeInfo?.editable && (
+        <>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="gap-1.5 text-ink hover:bg-brand-soft hover:text-brand"
+            onClick={() => {
+              setActivePopover(null);
+              onAiPolish(selectedNode);
+            }}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <span>AI 润色</span>
+          </Button>
+          <div className="h-4 w-px bg-border-control" />
+        </>
+      )}
 
       {/* 3. Claim Evidence */}
       <Popover

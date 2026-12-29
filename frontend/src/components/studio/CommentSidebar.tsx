@@ -7,6 +7,7 @@ import {
   MessageSquare,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ interface CommentSidebarProps {
     status: CommentStatus,
   ) => void | Promise<void>;
   onDelete: (commentId: string) => void | Promise<void>;
+  onAiPolish?: (comment: ResumeCommentRecord) => void;
   onSyncGates: () => void | Promise<void>;
   syncing?: boolean;
 }
@@ -71,6 +73,7 @@ export function CommentSidebar({
   onHighlightNode,
   onUpdateStatus,
   onDelete,
+  onAiPolish,
   onSyncGates,
   syncing = false,
 }: CommentSidebarProps) {
@@ -278,12 +281,24 @@ export function CommentSidebar({
                 </div>
 
                 <div
-                  className="mt-3 flex items-center justify-between gap-2 border-t border-border-hairline/70 pt-2.5"
+                  className="mt-3 flex items-center justify-between gap-1.5 border-t border-border-hairline/70 pt-2.5"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {comment.status === "open" ? (
                       <>
+                        {onAiPolish && (
+                          <button
+                            type="button"
+                            title="AI 按此意见改写"
+                            aria-label="AI 按此意见改写"
+                            onClick={() => onAiPolish(comment)}
+                            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] bg-gradient-to-r from-[#6366f1] to-[#ec4899] px-2 text-[11px] font-medium text-white shadow-[0_2px_10px_-3px_rgba(236,72,153,0.55)] transition-opacity hover:opacity-90 cursor-pointer"
+                          >
+                            <Sparkles className="h-3 w-3 shrink-0" />
+                            <span>AI 改写</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           title="标记已解决"
@@ -291,10 +306,10 @@ export function CommentSidebar({
                           onClick={() =>
                             void handleUpdateStatus(comment.id, "resolved")
                           }
-                          className="inline-flex h-7 items-center gap-1 rounded-[6px] bg-[#10b981] px-2.5 text-xs font-medium text-white transition-colors hover:bg-[#059669] cursor-pointer"
+                          className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] bg-[#10b981] px-2 text-[11px] font-medium text-white transition-colors hover:bg-[#059669] cursor-pointer"
                         >
-                          <Check className="h-3 w-3" />
-                          <span>标记解决</span>
+                          <Check className="h-3 w-3 shrink-0" />
+                          <span>已解决</span>
                         </button>
                         <button
                           type="button"
@@ -303,7 +318,7 @@ export function CommentSidebar({
                           onClick={() =>
                             void handleUpdateStatus(comment.id, "dismissed")
                           }
-                          className="inline-flex h-7 items-center rounded-[6px] border border-border-control bg-surface-raised px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-active hover:text-ink cursor-pointer"
+                          className="inline-flex h-7 items-center whitespace-nowrap rounded-[6px] border border-border-control bg-surface-raised px-2 text-[11px] font-medium text-ink-secondary transition-colors hover:bg-surface-active hover:text-ink cursor-pointer"
                         >
                           忽略
                         </button>
@@ -316,7 +331,7 @@ export function CommentSidebar({
                         onClick={() =>
                           void handleUpdateStatus(comment.id, "open")
                         }
-                        className="inline-flex h-7 items-center gap-1 rounded-[6px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-brand transition-colors hover:bg-brand/25 cursor-pointer"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-brand transition-colors hover:bg-brand/25 cursor-pointer"
                       >
                         <RotateCcw className="h-3 w-3" />
                         <span>重新打开</span>
@@ -328,7 +343,7 @@ export function CommentSidebar({
                     title="删除"
                     aria-label="删除"
                     onClick={() => void handleDelete(comment.id)}
-                    className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative/30 cursor-pointer"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative/30 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -34,6 +34,7 @@ interface CanvasPreviewProps {
   onSaveNodeText: (label: string | undefined, text: string) => void;
   onBindNodeClaim: (claimId: string | null) => void;
   onAddComment: (req: CommentCreateRequest) => Promise<unknown>;
+  onAiPolishNode?: (node: SelectedNodeInfo) => void;
   loading?: boolean;
 }
 
@@ -61,6 +62,7 @@ export function CanvasPreview({
   onSaveNodeText,
   onBindNodeClaim,
   onAddComment,
+  onAiPolishNode,
   loading = false,
 }: CanvasPreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -344,6 +346,7 @@ export function CanvasPreview({
         onSaveText={onSaveNodeText}
         onBindClaim={onBindNodeClaim}
         onAddComment={onAddComment}
+        onAiPolish={onAiPolishNode}
       />
     </div>
   );

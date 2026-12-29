@@ -1,0 +1,214 @@
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
+
+from app.api.deps import WorkspaceContext, get_resume_or_404, get_workspace
+from app.db.repositories.claims import ClaimRepository
+from app.db.repositories.comments import CommentRepository
+from app.services.ai_polish import extract_node_context, stream_polish_comment
+from app.services.env_store import (
+    LlmRuntimeConfig,
+    load_llm_config,
+    mask_api_key,
+    save_llm_config,
+)
+from app.services.llm_client import (
+    LlmClientError,
+    LlmTestResult,
+    fetch_models,
+    normalize_base_url,
+    test_connection,
+)
+
+router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+
+class AiConfigResponse(BaseModel):
+    base_url: str
+    model: str
+    has_api_key: bool
+    api_key_masked: str
+    redact_pii: bool
+    configured: bool
+    env_file: str
+
+
+class AiConfigUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: Optional[StrictStr] = None
+    api_key: Optional[StrictStr] = None
+    clear_api_key: Optional[StrictBool] = None
+    model: Optional[StrictStr] = None
+    redact_pii: Optional[StrictBool] = None
+
+
+class AiProbeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_url: Optional[StrictStr] = None
+    api_key: Optional[StrictStr] = None
+    clear_api_key: Optional[StrictBool] = None
+    model: Optional[StrictStr] = None
+
+
+class AiModelsResponse(BaseModel):
+    base_url: str
+    models: list[str]
+
+
+class AiPolishRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    resume_id: StrictStr
+    node_id: StrictStr
+    comment_id: Optional[StrictStr] = None
+    instruction: Optional[StrictStr] = None
+    current_label: Optional[StrictStr] = None
+    current_text: Optional[StrictStr] = None
+    claim_id: Optional[StrictStr] = None
+
+
+def _to_config_response(cfg: LlmRuntimeConfig, ws: WorkspaceContext) -> AiConfigResponse:
+    return AiConfigResponse(
+        base_url=cfg.base_url,
+        model=cfg.model,
+        has_api_key=bool(cfg.api_key),
+        api_key_masked=mask_api_key(cfg.api_key),
+        redact_pii=cfg.redact_pii,
+        configured=bool(cfg.base_url.strip() and cfg.model.strip()),
+        env_file=str(ws.config.env_file),
+    )
+
+
+def _merge_probe_config(
+    base_cfg: LlmRuntimeConfig, req: AiProbeRequest
+) -> LlmRuntimeConfig:
+    next_url = base_cfg.base_url
+    if req.base_url is not None:
+        try:
+            next_url = normalize_base_url(req.base_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    next_key = base_cfg.api_key
+    if req.clear_api_key:
+        next_key = ""
+    elif req.api_key is not None and req.api_key.strip():
+        next_key = req.api_key.strip()
+
+    next_model = base_cfg.model
+    if req.model is not None:
+        next_model = req.model.strip()
+
+    return base_cfg.model_copy(
+        update={
+            "base_url": next_url,
+            "api_key": next_key,
+            "model": next_model,
+        }
+    )
+
+
+@router.get("/config", response_model=AiConfigResponse)
+def get_ai_config(ws: WorkspaceContext = Depends(get_workspace)) -> AiConfigResponse:
+    cfg = load_llm_config(ws.config)
+    return _to_config_response(cfg, ws)
+
+
+@router.put("/config", response_model=AiConfigResponse)
+def update_ai_config(
+    req: AiConfigUpdateRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> AiConfigResponse:
+    normalized_url: Optional[str] = None
+    if req.base_url is not None:
+        try:
+            normalized_url = normalize_base_url(req.base_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    try:
+        updated = save_llm_config(
+            ws.config,
+            base_url=normalized_url,
+            api_key=req.api_key,
+            clear_api_key=bool(req.clear_api_key),
+            model=req.model,
+            redact_pii=req.redact_pii,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return _to_config_response(updated, ws)
+
+
+@router.post("/models", response_model=AiModelsResponse)
+async def list_ai_models(
+    req: AiProbeRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> AiModelsResponse:
+    effective = _merge_probe_config(load_llm_config(ws.config), req)
+    try:
+        models = await fetch_models(effective)
+    except LlmClientError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
+    return AiModelsResponse(base_url=effective.base_url, models=models)
+
+
+@router.post("/test", response_model=LlmTestResult)
+async def test_ai_connection(
+    req: AiProbeRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> LlmTestResult:
+    effective = _merge_probe_config(load_llm_config(ws.config), req)
+    return await test_connection(effective)
+
+
+@router.post("/polish-comment")
+async def polish_comment_sse(
+    req: AiPolishRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> StreamingResponse:
+    db = ws.active_db()
+    resume = get_resume_or_404(db, req.resume_id)
+
+    comment = None
+    if req.comment_id:
+        found = CommentRepository(db).get(req.comment_id)
+        if found is None or found.resume_id != resume.id:
+            raise HTTPException(status_code=404, detail="Comment not found")
+        comment = found
+
+    node_preview = extract_node_context(resume.content, req.node_id)
+    effective_claim_id = (
+        req.claim_id
+        or (comment.claim_id if comment else None)
+        or (node_preview.claim_id if node_preview else None)
+    )
+    claim = ClaimRepository(db).get(effective_claim_id) if effective_claim_id else None
+
+    llm_cfg = load_llm_config(ws.config)
+    generator = stream_polish_comment(
+        llm_config=llm_cfg,
+        resume=resume,
+        node_id=req.node_id,
+        claim=claim,
+        comment=comment,
+        instruction=req.instruction or "",
+        override_label=req.current_label,
+        override_text=req.current_text,
+    )
+    return StreamingResponse(
+        generator,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
