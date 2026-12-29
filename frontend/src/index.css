@@ -81,6 +81,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Corner logo ornaments are retired: the new square app-icon logo is used only as brand mark */
+.bow-desk-ornament {
+  display: none;
+}
+
 /* Adaptive scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
