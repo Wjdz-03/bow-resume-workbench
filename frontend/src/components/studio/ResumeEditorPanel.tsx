@@ -918,14 +918,14 @@ export function ResumeEditorPanel({
   ];
 
   const pillTabCls =
-    "bow-editor-tab inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-[8px] border-0 px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink";
+    "bow-editor-tab inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-[8px] border-0 px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-[background-color,color,box-shadow] duration-150 hover:text-ink";
 
   return (
-    <aside className="flex h-full flex-col overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
+    <aside className="bow-grouped-card flex h-full flex-col overflow-hidden">
       <Tabs defaultValue="basic" className="flex h-full flex-col">
-        {/* Vibrant Pill Tab Header matching ui/1.jpeg */}
-        <div className="shrink-0 border-b border-border-hairline px-2.5 py-2.5">
-          <TabsList className="grid w-full grid-cols-4 gap-1 border-b-0">
+        {/* Apple Segmented Editor Tab Header */}
+        <div className="shrink-0 border-b border-border-hairline px-3 py-2.5">
+          <TabsList className="grid w-full grid-cols-4 gap-0.5 rounded-[10px] border-b-0 bg-surface-muted p-0.5">
             <TabsTrigger value="basic" className={pillTabCls}>
               <UserRound className="hidden h-3 w-3 2xl:inline" />
               <span>基础信息</span>
@@ -1988,9 +1988,9 @@ export function ResumeEditorPanel({
                         )
                       }
                       className={cn(
-                        "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         templateSettings.fit.spacing === val
-                          ? "bow-rose-pill text-white"
+                          ? "bg-surface-active text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                           : "text-ink-muted hover:text-ink",
                       )}
                     >
@@ -2020,9 +2020,9 @@ export function ResumeEditorPanel({
                         )
                       }
                       className={cn(
-                        "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         templateSettings.fit.line_height === val
-                          ? "bow-rose-pill text-white"
+                          ? "bg-surface-active text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
                           : "text-ink-muted hover:text-ink",
                       )}
                     >

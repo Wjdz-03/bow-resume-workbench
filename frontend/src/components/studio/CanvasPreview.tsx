@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { FloatingNodeToolbar } from "@/components/studio/FloatingNodeToolbar";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import {
   evaluateQaPageStatus,
   parsePreviewMessage,
@@ -194,12 +193,8 @@ export function CanvasPreview({
   const scaledHeight = Math.round(frameHeight * effectiveZoom);
 
   return (
-    <div className="bow-blueprint-desk relative flex h-full flex-col overflow-hidden rounded-[14px] border border-desk-border">
-      {/* Subtle decorative corner ribbon accents on outer drafting mat (hidden in minimalist themes) */}
-      <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute right-3 top-3 z-10 h-6 w-6 rotate-12 opacity-65" />
-      <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute bottom-16 left-3 z-10 h-5 w-5 -rotate-12 opacity-50" />
-
-      {/* Scrollable blueprint drafting desk holding the pure white physical A4 sheet */}
+    <div className="bow-blueprint-desk relative flex h-full flex-col overflow-hidden rounded-[16px] border border-desk-border">
+      {/* Scrollable drafting desk holding the pure white physical A4 sheet */}
       <div
         ref={scrollContainerRef}
         className="relative min-h-0 flex-1 overflow-auto px-6 pb-20 pt-5"
@@ -242,9 +237,9 @@ export function CanvasPreview({
         </div>
       </div>
 
-      {/* Bottom floating utility capsule matching ui/1.jpeg */}
+      {/* Bottom Liquid Glass floating QA + Zoom capsule (functional layer only) */}
       <div
-        className="elevation-float absolute bottom-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[11px] border border-border-control bg-surface/95 px-3 py-1.5"
+        className="bow-glass-pill absolute bottom-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full px-3.5 py-1.5"
         aria-label="画布分页平衡与缩放控制"
       >
         {qaPages.length > 0 && (
@@ -292,7 +287,7 @@ export function CanvasPreview({
         )}
 
         <div
-          className="flex items-center gap-0.5"
+          className="flex items-center gap-0.5 rounded-full bg-surface-muted/85 p-0.5"
           role="group"
           aria-label="画布缩放比例"
         >
@@ -305,10 +300,10 @@ export function CanvasPreview({
                 aria-pressed={active}
                 onClick={() => onZoomChange(opt.value)}
                 className={cn(
-                  "whitespace-nowrap rounded-[6px] px-2 py-1 text-xs font-medium tabular-nums transition-colors cursor-pointer",
+                  "whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium tabular-nums transition-colors cursor-pointer",
                   active
-                    ? "bg-surface-active text-ink"
-                    : "text-ink-muted hover:bg-surface-raised hover:text-ink",
+                    ? "bg-surface-active text-ink shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+                    : "text-ink-muted hover:text-ink",
                 )}
               >
                 {opt.label}

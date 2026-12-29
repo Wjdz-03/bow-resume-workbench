@@ -131,7 +131,7 @@ export function CommentSidebar({
   }, [comments, tab]);
 
   return (
-    <aside className="flex h-full flex-col overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
+    <aside className="bow-grouped-card flex h-full flex-col overflow-hidden">
       {/* Header matching ui/1.jpeg */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -295,7 +295,7 @@ export function CommentSidebar({
                             title="AI 按此意见改写"
                             aria-label="AI 按此意见改写"
                             onClick={() => onAiPolish(comment)}
-                            className="bow-ai-action-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-opacity cursor-pointer"
+                            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-brand-border bg-brand-soft px-2.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-brand-soft/80 cursor-pointer"
                           >
                             <Sparkles className="h-3 w-3 shrink-0" />
                             <span>AI 改写</span>
@@ -308,7 +308,7 @@ export function CommentSidebar({
                           onClick={() =>
                             void handleUpdateStatus(comment.id, "resolved")
                           }
-                          className="bow-resolve-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-colors cursor-pointer"
+                          className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-positive-border bg-positive-soft px-2.5 text-[11px] font-medium text-positive transition-colors hover:brightness-95 cursor-pointer"
                         >
                           <Check className="h-3 w-3 shrink-0" />
                           <span>已解决</span>

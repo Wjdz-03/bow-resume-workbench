@@ -611,8 +611,8 @@ export function StudioPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Studio Action Toolbar matching ui/1.jpeg */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-subbar/95 px-3 lg:px-4">
+      {/* Slim macOS Document Subbar */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-surface/95 px-3 lg:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {!isCompactViewport && (
             <Button
@@ -890,10 +890,10 @@ export function StudioPage() {
             </button>
           )}
 
-          {/* Luminous Gradient Export CTA matching ui/1.jpeg */}
+          {/* Single Prominent Export CTA */}
           <Button
             size="sm"
-            className="h-8 px-3.5 font-semibold"
+            className="h-8 px-3.5 font-medium"
             disabled={!resume}
             onClick={() => setExportOpen(true)}
           >
