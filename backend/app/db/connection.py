@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 CREATE INDEX IF NOT EXISTS idx_snapshots_resume_id ON resume_snapshots(resume_id);
 CREATE INDEX IF NOT EXISTS idx_snapshots_content_hash ON resume_snapshots(content_hash);
 CREATE INDEX IF NOT EXISTS idx_comments_resume_status ON resume_comments(resume_id, status);
+CREATE INDEX IF NOT EXISTS idx_interviews_resume_id ON interview_sessions(resume_id);
 """
 
 
@@ -156,6 +157,10 @@ class DatabaseManager:
     @property
     def db_path(self) -> Path:
         return self.base_dir / "workbench.db"
+
+    @property
+    def checkpoints_db_path(self) -> Path:
+        return self.base_dir / "checkpoints.db"
 
     @property
     def media_dir(self) -> Path:

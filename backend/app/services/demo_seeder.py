@@ -1,10 +1,21 @@
 from app.db.connection import DatabaseManager
 from app.db.repositories.claims import ClaimRepository
 from app.db.repositories.comments import CommentRepository
+from app.db.repositories.interviews import InterviewSessionRepository
 from app.db.repositories.matches import JobMatchRepository
 from app.db.repositories.resumes import ResumeRepository
 from app.schemas.claims import ClaimRecord, ClaimSource, InterviewDetails
 from app.schemas.comments import CommentCreateRequest, GateIssue
+from app.schemas.interviews import (
+    ClaimAssessment,
+    InterviewContract,
+    InterviewReviewReport,
+    InterviewSessionRecord,
+    InterviewTurn,
+    JdCapabilityItem,
+    RetryQueueItem,
+    ReviewClaimItem,
+)
 from app.schemas.matches import HardRequirementItem, JobMatchRecord, MatchMatrixItem
 from app.schemas.resume import (
     BulletItem,
@@ -725,3 +736,162 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
             )
         ],
     )
+
+    interviews_repo = InterviewSessionRepository(db)
+    if interviews_repo.get("demo-interview-001") is None:
+        interviews_repo.create(
+            InterviewSessionRecord(
+                id="demo-interview-001",
+                resume_id=tech_resume.id,
+                match_id="demo-match-001",
+                thread_id="thread-demo-interview-001",
+                mode="grill",
+                status="completed",
+                contract=InterviewContract(
+                    role="AI 应用开发工程师",
+                    round="技术面",
+                    duration_minutes=30,
+                    question_budget=6,
+                    max_followups_per_claim=3,
+                    feedback_policy="immediate",
+                    hint_policy="on_request",
+                    claim_queue=["demo-claim-001", "demo-claim-002", "demo-claim-003"],
+                ),
+                jd_matrix=[
+                    JdCapabilityItem(
+                        capability="RAG 混合检索与离线评测",
+                        resume_evidence="demo-claim-001（120 条样本，P95 1.8s → 650ms）",
+                        status="有证据",
+                        interview_action="深挖基线口径、长表格切分取舍与个人边界",
+                    ),
+                    JdCapabilityItem(
+                        capability="异步任务状态机与故障容错",
+                        resume_evidence="demo-claim-002（3 次退避重试，12 组故障注入）",
+                        status="部分证据",
+                        interview_action="追问幂等键设计与回调超时补偿路径",
+                    ),
+                ],
+                turns=[
+                    InterviewTurn(
+                        turn_index=1,
+                        question_id="demo-claim-001-01",
+                        claim_id="demo-claim-001",
+                        claim_type="Metric",
+                        angle="指标口径",
+                        question="简历中提到混合检索把 P95 延迟从 1.8s 降到 650ms、Top-5 命中率 91%，请说明优化前后的评测口径、样本量以及你亲自负责的范围。",
+                        answer="基线与优化后都跑在同一套 3 项回归评测集共 120 条样本上；我把耗时的离线文档解析和在线检索拆成独立 FastAPI 入口，先粗排再做 BGE 重排，个人负责检索与重排链路，不涉及底层模型训练。",
+                        assessment_status="verified",
+                        evidence_found=[
+                            "明确了 120 条离线回归样本集与前后同口径对比",
+                            "清晰划清个人负责检索与重排链路，不越界认领模型训练",
+                        ],
+                        missing=[],
+                        contradictions=[],
+                        next_action="next_claim",
+                        feedback="指标口径、拆分动作与个人边界都很扎实，该 Claim 已通过验证。",
+                    ),
+                    InterviewTurn(
+                        turn_index=2,
+                        question_id="demo-claim-002-02",
+                        claim_id="demo-claim-002",
+                        claim_type="Architecture",
+                        angle="故障与幂等",
+                        question="你在异步任务调度状态机中做了 3 次指数退避重试，如果 Worker 写库后发 ACK 前崩溃，怎么保证重复执行率为 0？",
+                        answer="我们在任务表里记录了状态字段，重试的时候会检查是不是已经完成了，然后用 12 组故障注入脚本跑了一遍。",
+                        assessment_status="partial",
+                        evidence_found=[
+                            "说明了借助任务状态表做幂等检查与 12 组故障注入演练",
+                        ],
+                        missing=[
+                            "未说明唯一幂等键构造与并发竞争下的数据库 CAS / 唯一索引约束",
+                            "未说明假死/超长任务的租约回收机制",
+                        ],
+                        contradictions=[],
+                        next_action="review",
+                        feedback="方向正确，但高并发下仅靠先查后改会有竞态，建议补齐唯一幂等键与状态流转原子约束细节。",
+                    ),
+                ],
+                claim_assessments={
+                    "demo-claim-001": ClaimAssessment(
+                        claim_id="demo-claim-001",
+                        claim_type="Metric",
+                        source_label="示例智能检索平台 · 混合检索 P95 1.8s → 650ms",
+                        node_id="projects.proj-1.bullets.pb-1",
+                        status="verified",
+                        evidence_found=[
+                            "明确 120 条离线回归集同口径评测",
+                            "清晰划分个人职责边界（检索与重排链路）",
+                        ],
+                        followup_depth=1,
+                        last_question_id="demo-claim-001-01",
+                    ),
+                    "demo-claim-002": ClaimAssessment(
+                        claim_id="demo-claim-002",
+                        claim_type="Architecture",
+                        source_label="示例云研发 · 异步任务状态机与 3 次退避重试",
+                        node_id="experience.exp-1.sub_projects.sub-1.bullets.sb-1",
+                        status="partial",
+                        evidence_found=["说明了任务状态表幂等思路与 12 组故障注入演练"],
+                        missing=[
+                            "缺少并发场景下的唯一幂等键与状态转移原子性（CAS/唯一约束）说明",
+                            "缺少 Worker 失联后的超时租约回收细节",
+                        ],
+                        followup_depth=1,
+                        last_question_id="demo-claim-002-02",
+                    ),
+                    "demo-claim-003": ClaimAssessment(
+                        claim_id="demo-claim-003",
+                        claim_type="Technical",
+                        source_label="示例智能检索平台 · SSE 4 类事件协议与引用溯源",
+                        node_id="projects.proj-1.bullets.pb-3",
+                        status="not_covered",
+                    ),
+                },
+                review_report=InterviewReviewReport(
+                    scope_summary="本轮示例技术面完成了 2 轮问答：覆盖 2 条核心 Claim（1 条已验证、1 条部分验证），另有 demo-claim-003 未覆盖。",
+                    covered_claim_ids=["demo-claim-001", "demo-claim-002"],
+                    uncovered_claim_ids=["demo-claim-003"],
+                    verified_items=[
+                        ReviewClaimItem(
+                            claim_id="demo-claim-001",
+                            source_label="示例智能检索平台 · 混合检索 P95 1.8s → 650ms",
+                            status="verified",
+                            evidence_summary="说清 120 条同口径评测样本、读写拆分动作与个人边界。",
+                            action_advice="保留",
+                            next_step="可进一步准备 60 秒精炼口述版，应对快节奏初面。",
+                        )
+                    ],
+                    partial_items=[
+                        ReviewClaimItem(
+                            claim_id="demo-claim-002",
+                            source_label="示例云研发 · 异步任务状态机与 3 次退避重试",
+                            status="partial",
+                            evidence_summary="说明了状态表思路与故障注入演练，但并发原子约束细节不足。",
+                            missing=[
+                                "唯一幂等键构造与数据库 CAS 条件更新",
+                                "Worker 失联后的超时租约回收流程",
+                            ],
+                            action_advice="补知识",
+                            next_step="复盘状态机 SQL 原子转移条件，并用「弱项复练」验证变体故障题。",
+                        )
+                    ],
+                    risk_items=[],
+                    next_layer_traps=[
+                        "如果 RAG 并发翻倍到 20 QPS，BGE 重排阶段成为瓶颈时如何做降级？",
+                        "如果异步任务回调乱序到达，状态机如何避免终态被旧消息覆盖？",
+                    ],
+                    priority_actions=[
+                        "[补知识] demo-claim-002：补齐状态机唯一幂等键与 CAS 转移条件，避免被二面深挖并发竞态。",
+                        "[待覆盖] demo-claim-003：下轮补充演练 SSE 断连重连与前端增量状态清理。",
+                    ],
+                    retry_queue=[
+                        RetryQueueItem(
+                            claim_id="demo-claim-002",
+                            source_label="示例云研发 · 异步任务状态机与 3 次退避重试",
+                            reason="并发原子约束与超时租约回收细节未展开",
+                            recommended_angle="故障/竞态变体",
+                        )
+                    ],
+                ),
+            )
+        )
