@@ -46,36 +46,41 @@ class ResumeRepository:
             ).fetchone()
         return _row_to_resume(row) if row is not None else None
 
-    def create(self, resume: ResumeRecord) -> ResumeRecord:
+    def create_in_conn(
+        self, conn: sqlite3.Connection, resume: ResumeRecord
+    ) -> ResumeRecord:
         now = _utc_now_iso()
         created_at = resume.created_at or now
         updated_at = resume.updated_at or now
-        with self.db.connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO resumes (
-                    id, title, target_role, audience, paired_resume_id,
-                    match_id, template_family, template_id, content_json,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    resume.id,
-                    resume.title,
-                    resume.target_role,
-                    resume.audience,
-                    resume.paired_resume_id,
-                    resume.match_id,
-                    resume.template_family,
-                    resume.template_id,
-                    resume.content.model_dump_json(),
-                    created_at,
-                    updated_at,
-                ),
-            )
+        conn.execute(
+            """
+            INSERT INTO resumes (
+                id, title, target_role, audience, paired_resume_id,
+                match_id, template_family, template_id, content_json,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                resume.id,
+                resume.title,
+                resume.target_role,
+                resume.audience,
+                resume.paired_resume_id,
+                resume.match_id,
+                resume.template_family,
+                resume.template_id,
+                resume.content.model_dump_json(),
+                created_at,
+                updated_at,
+            ),
+        )
         return resume.model_copy(
             update={"created_at": created_at, "updated_at": updated_at}
         )
+
+    def create(self, resume: ResumeRecord) -> ResumeRecord:
+        with self.db.connect() as conn:
+            return self.create_in_conn(conn, resume)
 
     def update(self, resume: ResumeRecord) -> ResumeRecord:
         updated_at = _utc_now_iso()

@@ -511,3 +511,249 @@ def test_commit_ledger_and_resume_binds_created_updated_and_skipped_claims_and_c
     assert len(snapshots) == 1
     assert snapshots[0]["trigger_type"] == "auto"
     assert snapshots[0]["label"] == "AI 导入初始版本"
+
+
+def test_commit_resume_import_is_atomic_on_snapshot_failure(tmp_path: Path, monkeypatch):
+    db = DatabaseManager(tmp_path / "ws")
+    db.init_db()
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated snapshot write failure")
+
+    monkeypatch.setattr(SnapshotRepository, "create_in_conn", boom, raising=False)
+    monkeypatch.setattr(SnapshotRepository, "create", boom)
+
+    req = ResumeImportCommitRequest(
+        mode="ledger_and_resume",
+        source_label="atomic.pdf",
+        resume_title="原子性测试简历",
+        target_role="后端工程师",
+        claims=[
+            ImportedClaimCommitItem(
+                temp_id="imp-1",
+                selected=True,
+                category="项目",
+                source_fact="原子性测试经历",
+                candidate_wording="原子性测试表述",
+                responsibility_level="负责模块",
+                verification_status="待确认",
+                duplicate_action="create",
+            )
+        ],
+        resume_draft=CanonicalResumeContent(
+            profile=ProfileInfo(name="原子测试", target_role="旧岗位")
+        ),
+    )
+
+    try:
+        commit_resume_import(db=db, req=req)
+        assert False, "Expected RuntimeError from simulated snapshot failure"
+    except RuntimeError:
+        pass
+
+    # Neither claims nor resumes should remain committed after rollback!
+    assert ClaimRepository(db).list_all() == []
+    assert ResumeRepository(db).list_all() == []
+
+
+def test_stream_parse_handles_non_list_draft_fields_category_clamping_and_retry_invalid_json_fallback(
+    monkeypatch,
+):
+    calls = 0
+
+    async def fake_chat(cfg, messages, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return json.dumps(
+                {
+                    "suggested_title": "鲁棒性测试",
+                    "suggested_target_role": "后端开发",
+                    "profile": {"name": "王五"},
+                    "claims": [
+                        {
+                            "temp_id": "imp-1",
+                            "category": "开源贡献",  # unclamped -> should normalize
+                            "tags": ["Python"],
+                            "source_fact": "维护开源 SDK，吞吐提升 888%。",  # drifted metric -> triggers retry
+                            "candidate_wording": "维护开源 SDK，吞吐提升 888%。",
+                            "responsibility_level": "负责模块",
+                            "boundary": "负责 SDK 模块",
+                            "risk_notes": [],
+                        }
+                    ],
+                    "resume_draft": {
+                        "education": 123,  # malformed non-list
+                        "experience": [
+                            {
+                                "organization": "某公司",
+                                "role": "开发",
+                                "sub_projects": 456,  # malformed non-list
+                            }
+                        ],
+                        "projects": True,  # malformed non-list
+                    },
+                },
+                ensure_ascii=False,
+            )
+        # Attempt 2 (drift-repair retry) returns truncated invalid JSON
+        return '{"claims": [{"temp_id": "imp-1"'
+
+    monkeypatch.setattr("app.services.resume_importer.chat_completion", fake_chat)
+
+    extracted = ExtractedResumeText(
+        source_format="text",
+        source_label="直接粘贴文本",
+        text="王五 后端开发 负责维护公司开源 Python SDK 与接口性能调优。",
+        char_count=34,
+    )
+
+    raw_chunks = asyncio.run(
+        _collect_async(
+            stream_resume_import_parse(
+                llm_config=_sample_llm_cfg(redact_pii=False),
+                extracted=extracted,
+                existing_claims=[],
+            )
+        )
+    )
+    events = _parse_sse_chunks(raw_chunks)
+    finals = [data for ev, data in events if ev == "final"]
+    assert len(finals) == 1
+    preview = finals[0]
+
+    assert preview["claims"][0]["category"] in {
+        "实习",
+        "工作",
+        "项目",
+        "技能",
+        "竞赛与荣誉",
+        "教育",
+    }
+    assert "888%" in preview["claims"][0]["drifted_metrics"]
+    assert any("重试" in w for w in preview["warnings"])
+
+
+def test_duplicate_ignores_rejected_claims_and_commit_syncs_target_role_and_clears_stale_last_verified(
+    tmp_path: Path, monkeypatch
+):
+    db = DatabaseManager(tmp_path / "ws")
+    db.init_db()
+    repo = ClaimRepository(db)
+
+    # Rejected claim should NOT be auto-reused via skip
+    rejected = repo.upsert(
+        ClaimRecord(
+            id="claim-rejected-01",
+            category="项目",
+            source_fact="负责 FastAPI 与 Milvus 检索链路重构，实现混合检索与重排。",
+            candidate_wording="重构 FastAPI + Milvus 检索链路，落地混合检索与重排。",
+            responsibility_level="负责模块",
+            verification_status="不采用",
+            allowed_uses=[],
+        )
+    )
+    # Confirmed claim with last_verified set
+    confirmed = repo.upsert(
+        ClaimRecord(
+            id="claim-confirmed-01",
+            category="实习",
+            source_fact="主导订单缓存体系改造与热点治理。",
+            candidate_wording="主导订单缓存体系改造与热点治理。",
+            responsibility_level="主导方案或交付",
+            verification_status="已确认",
+            allowed_uses=["简历", "面试"],
+            last_verified="2026-10-01",
+        )
+    )
+
+    async def fake_chat(cfg, messages, **kwargs):
+        return json.dumps(
+            {
+                "suggested_title": "测试",
+                "suggested_target_role": "旧AI识别岗位",
+                "profile": {"name": "林知远", "target_role": "旧AI识别岗位"},
+                "claims": [
+                    {
+                        "temp_id": "imp-rej",
+                        "category": "项目",
+                        "source_fact": rejected.source_fact,
+                        "candidate_wording": rejected.candidate_wording,
+                        "responsibility_level": "负责模块",
+                        "boundary": "检索模块",
+                    },
+                    {
+                        "temp_id": "imp-conf",
+                        "category": "实习",
+                        "source_fact": confirmed.source_fact,
+                        "candidate_wording": confirmed.candidate_wording,
+                        "responsibility_level": "主导方案或交付",
+                        "boundary": "缓存治理",
+                    },
+                ],
+                "resume_draft": {},
+            },
+            ensure_ascii=False,
+        )
+
+    monkeypatch.setattr("app.services.resume_importer.chat_completion", fake_chat)
+
+    extracted = ExtractedResumeText(
+        source_format="text",
+        source_label="直接粘贴文本",
+        text=f"{rejected.source_fact} {confirmed.source_fact}",
+        char_count=80,
+    )
+    raw_chunks = asyncio.run(
+        _collect_async(
+            stream_resume_import_parse(
+                llm_config=_sample_llm_cfg(redact_pii=False),
+                extracted=extracted,
+                existing_claims=[rejected, confirmed],
+            )
+        )
+    )
+    preview = [data for ev, data in _parse_sse_chunks(raw_chunks) if ev == "final"][0]
+    by_temp = {c["temp_id"]: c for c in preview["claims"]}
+
+    # Rejected claim must NOT be auto-skipped for reuse!
+    assert by_temp["imp-rej"]["duplicate_action"] == "create"
+    # Confirmed duplicate carries duplicate_of_status so UI can warn before overwrite
+    assert by_temp["imp-conf"]["duplicate_of_claim_id"] == "claim-confirmed-01"
+    assert by_temp["imp-conf"]["duplicate_of_status"] == "已确认"
+
+    # Commit overwriting confirmed claim with status=待确认 must clear stale last_verified,
+    # and user-edited target_role must update resume.content.profile.target_role!
+    res = commit_resume_import(
+        db=db,
+        req=ResumeImportCommitRequest(
+            mode="ledger_and_resume",
+            source_label="updated.pdf",
+            resume_title="林知远主简历",
+            target_role="用户修改后的目标岗位",
+            template_id="asu-default",
+            claims=[
+                ImportedClaimCommitItem(
+                    temp_id="imp-conf",
+                    selected=True,
+                    category="实习",
+                    source_fact="更新后的缓存事实",
+                    candidate_wording="更新后的缓存表述",
+                    responsibility_level="主导方案或交付",
+                    verification_status="待确认",
+                    duplicate_of_claim_id="claim-confirmed-01",
+                    duplicate_action="overwrite",
+                )
+            ],
+            resume_draft=CanonicalResumeContent(
+                profile=ProfileInfo(name="林知远", target_role="旧AI识别岗位")
+            ),
+        ),
+    )
+    updated_claim = repo.get("claim-confirmed-01")
+    assert updated_claim is not None
+    assert updated_claim.verification_status == "待确认"
+    assert updated_claim.last_verified is None
+    assert res.resume is not None
+    assert res.resume.target_role == "用户修改后的目标岗位"
+    assert res.resume.content.profile.target_role == "用户修改后的目标岗位"

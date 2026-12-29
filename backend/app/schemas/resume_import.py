@@ -26,6 +26,7 @@ class ImportedClaimDraft(BaseModel):
     risk_notes: list[str] = Field(default_factory=list)
     drifted_metrics: list[str] = Field(default_factory=list)
     duplicate_of_claim_id: Optional[str] = None
+    duplicate_of_status: Optional[VerificationStatus] = None
     duplicate_similarity: float = 0.0
     duplicate_action: DuplicateAction = "create"
 

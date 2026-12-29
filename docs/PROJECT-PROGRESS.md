@@ -3,7 +3,7 @@
 - **更新日期**：2026-12-29
 - **当前基线**：`main` + `feat/ai-resume-import`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench` 与 **AI 导入既有简历并拆解入库**）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md) · [2026-12-29-ai-resume-import-design.md](./superpowers/specs/2026-12-29-ai-resume-import-design.md)
-- **当前验证基线**：后端 `pytest` **144 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **56 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **149 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **59 passed**、`vite build` 构建成功。
 
 ---
 

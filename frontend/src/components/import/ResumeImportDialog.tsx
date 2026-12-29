@@ -89,6 +89,7 @@ export function ResumeImportDialog({
   const abortRef = useRef<AbortController | null>(null);
 
   const [configLoading, setConfigLoading] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
   const [aiConfig, setAiConfig] = useState<AiConfigResponse | null>(null);
   const [templates, setTemplates] = useState<TemplateMeta[]>([]);
 
@@ -111,6 +112,15 @@ export function ResumeImportDialog({
   const [templateId, setTemplateId] = useState("asu-default");
   const [committing, setCommitting] = useState(false);
 
+  const loadInitialConfig = () => {
+    setConfigLoading(true);
+    setConfigError(null);
+    return Promise.all([
+      api.getAiConfig(),
+      api.getTemplates().catch(() => ({ html: [], latex: [] })),
+    ]);
+  };
+
   // Reset transient state and load AI config + template list whenever opened
   useEffect(() => {
     if (!open) {
@@ -122,6 +132,7 @@ export function ResumeImportDialog({
 
     setCommitMode(defaultMode);
     setErrorMsg(null);
+    setConfigError(null);
     setPreview(null);
     setDraftClaims([]);
     setSelectedFile(null);
@@ -130,16 +141,21 @@ export function ResumeImportDialog({
     setStageMessage("");
 
     let cancelled = false;
-    setConfigLoading(true);
-    Promise.all([
-      api.getAiConfig().catch(() => null),
-      api.getTemplates().catch(() => ({ html: [], latex: [] })),
-    ]).then(([cfg, tpl]) => {
-      if (cancelled) return;
-      setAiConfig(cfg);
-      setTemplates(tpl.html ?? []);
-      setConfigLoading(false);
-    });
+    loadInitialConfig()
+      .then(([cfg, tpl]) => {
+        if (cancelled) return;
+        setAiConfig(cfg);
+        setTemplates(tpl.html ?? []);
+        setConfigLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setAiConfig(null);
+        setConfigError(
+          err instanceof Error ? err.message : "无法读取大模型配置，请确认后端服务正常运行。",
+        );
+        setConfigLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -147,6 +163,22 @@ export function ResumeImportDialog({
       abortRef.current = null;
     };
   }, [open, defaultMode]);
+
+  const handleRetryConfig = () => {
+    loadInitialConfig()
+      .then(([cfg, tpl]) => {
+        setAiConfig(cfg);
+        setTemplates(tpl.html ?? []);
+        setConfigLoading(false);
+      })
+      .catch((err) => {
+        setAiConfig(null);
+        setConfigError(
+          err instanceof Error ? err.message : "无法读取大模型配置，请确认后端服务正常运行。",
+        );
+        setConfigLoading(false);
+      });
+  };
 
   const selectedCount = useMemo(
     () => draftClaims.filter((c) => c.selected).length,
@@ -202,6 +234,8 @@ export function ResumeImportDialog({
     setActiveStage("extract");
     setStageMessage("正在读取简历内容...");
 
+    let receivedTerminal = false;
+
     try {
       await api.streamResumeImportParse(
         inputTab === "file"
@@ -212,6 +246,7 @@ export function ResumeImportDialog({
             setActiveStage(evt.data.stage);
             setStageMessage(evt.data.message);
           } else if (evt.event === "final") {
+            receivedTerminal = true;
             const data = evt.data;
             setPreview(data);
             setDraftClaims(data.claims.map((c) => ({ ...c })));
@@ -222,6 +257,7 @@ export function ResumeImportDialog({
             setParsing(false);
             setActiveStage(null);
           } else if (evt.event === "error") {
+            receivedTerminal = true;
             setErrorMsg(evt.data.message || "AI 拆解失败，请稍后重试。");
             setParsing(false);
             setActiveStage(null);
@@ -229,6 +265,11 @@ export function ResumeImportDialog({
         },
         controller.signal,
       );
+      if (!receivedTerminal && !controller.signal.aborted) {
+        setErrorMsg("AI 拆解连接意外中断（未收到完整结果），请重新点击「开始 AI 拆解」。");
+        setParsing(false);
+        setActiveStage(null);
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         // User explicitly cancelled; keep form clean and responsive
@@ -346,6 +387,26 @@ export function ResumeImportDialog({
             <div className="flex h-48 items-center justify-center gap-2 text-[13px] text-ink-muted">
               <Loader2 className="h-4 w-4 animate-spin text-accent-text" />
               <span>正在检查大模型 API 配置...</span>
+            </div>
+          ) : configError ? (
+            <div className="bow-grouped-card mx-auto my-6 max-w-xl p-6 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-negative-soft text-negative">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <h3 className="text-[15px] font-semibold text-ink">
+                检查大模型配置失败
+              </h3>
+              <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">
+                {configError}
+              </p>
+              <div className="mt-5 flex items-center justify-center gap-2.5">
+                <Button variant="outline" onClick={() => onOpenChange(false)}>
+                  关闭
+                </Button>
+                <Button variant="default" onClick={handleRetryConfig}>
+                  重试检测
+                </Button>
+              </div>
             </div>
           ) : !isConfigured ? (
             /* Prerequisite Gate: LLM API Required */
@@ -755,34 +816,46 @@ export function ResumeImportDialog({
                         )}
 
                         {claim.duplicate_of_claim_id && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11px] text-ink">
-                            <span>
-                              疑似重复（匹配 {claim.duplicate_of_claim_id}，相似度{" "}
-                              {Math.round(claim.duplicate_similarity * 100)}%）
-                            </span>
-                            <Select
-                              value={claim.duplicate_action}
-                              onValueChange={(val) =>
-                                updateClaim(claim.temp_id, {
-                                  duplicate_action: val as DuplicateAction,
-                                })
-                              }
-                            >
-                              <SelectTrigger className="h-7 w-[176px] text-[11px]">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="skip">
-                                  跳过并复用现有 Claim
-                                </SelectItem>
-                                <SelectItem value="overwrite">
-                                  覆盖更新现有 Claim
-                                </SelectItem>
-                                <SelectItem value="create">
-                                  仍新建为独立 Claim
-                                </SelectItem>
-                              </SelectContent>
-                            </Select>
+                          <div className="space-y-1.5 rounded-[8px] bg-warning-soft px-2.5 py-1.5 text-[11px] text-ink">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span>
+                                疑似重复（匹配 {claim.duplicate_of_claim_id}
+                                {claim.duplicate_of_status
+                                  ? ` · 当前状态：${claim.duplicate_of_status}`
+                                  : ""}
+                                ，相似度 {Math.round(claim.duplicate_similarity * 100)}%）
+                              </span>
+                              <Select
+                                value={claim.duplicate_action}
+                                onValueChange={(val) =>
+                                  updateClaim(claim.temp_id, {
+                                    duplicate_action: val as DuplicateAction,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="h-7 w-[176px] text-[11px]">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="skip">
+                                    跳过并复用现有 Claim
+                                  </SelectItem>
+                                  <SelectItem value="overwrite">
+                                    覆盖更新现有 Claim
+                                  </SelectItem>
+                                  <SelectItem value="create">
+                                    仍新建为独立 Claim
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            {claim.duplicate_action === "overwrite" &&
+                              claim.duplicate_of_status === "已确认" &&
+                              claim.verification_status !== "已确认" && (
+                                <div className="text-[11px] text-negative">
+                                  注意：覆盖会将原「已确认」Claim 降级为「{claim.verification_status}」并清空上次核验日期，需重新核验后才能通过终稿导出门禁。
+                                </div>
+                              )}
                           </div>
                         )}
 
@@ -804,7 +877,7 @@ export function ResumeImportDialog({
                           </div>
                           <div className="space-y-1">
                             <label className="block text-[11px] font-medium text-ink-muted">
-                              源事实与个人职责边界
+                              源事实记录（用于面试核验）
                             </label>
                             <Textarea
                               rows={2}
@@ -817,6 +890,23 @@ export function ResumeImportDialog({
                               className="text-[12px]"
                             />
                           </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-medium text-ink-muted">
+                            个人职责边界（区分主导、负责与参与范围）
+                          </label>
+                          <Input
+                            aria-label="个人职责边界"
+                            value={claim.boundary}
+                            onChange={(e) =>
+                              updateClaim(claim.temp_id, {
+                                boundary: e.target.value,
+                              })
+                            }
+                            placeholder="例如：负责后端检索接口设计与实现，不含底层模型训练"
+                            className="h-8 text-[12px]"
+                          />
                         </div>
                       </div>
                     ))}

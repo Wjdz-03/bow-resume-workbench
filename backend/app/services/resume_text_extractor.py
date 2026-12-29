@@ -111,6 +111,38 @@ def _extract_pdf(raw_bytes: bytes) -> tuple[str, int]:
     return combined, len(reader.pages)
 
 
+def _extract_docx_table(table: Table, doc: Document) -> list[str]:
+    blocks: list[str] = []
+    seen_tcs: set[object] = set()
+    for row in table.rows:
+        row_cells: list[str] = []
+        for cell in row.cells:
+            # Keep lxml element object reference itself alive in set; never store id()
+            if cell._tc in seen_tcs:
+                continue
+            seen_tcs.add(cell._tc)
+            cell_parts = _extract_docx_container(cell._tc, doc)
+            cell_text = " / ".join(part for part in cell_parts if part)
+            if cell_text:
+                row_cells.append(cell_text)
+        if row_cells:
+            blocks.append(" | ".join(row_cells))
+    return blocks
+
+
+def _extract_docx_container(parent_elm: object, doc: Document) -> list[str]:
+    blocks: list[str] = []
+    for child in parent_elm.iterchildren():  # type: ignore[attr-defined]
+        if isinstance(child, CT_P):
+            para = Paragraph(child, doc)
+            text = _MULTI_SPACE_RE.sub(" ", para.text).strip()
+            if text:
+                blocks.append(text)
+        elif isinstance(child, CT_Tbl):
+            blocks.extend(_extract_docx_table(Table(child, doc), doc))
+    return blocks
+
+
 def _extract_docx(raw_bytes: bytes) -> str:
     try:
         doc = Document(BytesIO(raw_bytes))
@@ -121,29 +153,7 @@ def _extract_docx(raw_bytes: bytes) -> str:
             status_code=422,
         ) from exc
 
-    blocks: list[str] = []
-    for child in doc.element.body.iterchildren():
-        if isinstance(child, CT_P):
-            para = Paragraph(child, doc)
-            text = _MULTI_SPACE_RE.sub(" ", para.text).strip()
-            if text:
-                blocks.append(text)
-        elif isinstance(child, CT_Tbl):
-            table = Table(child, doc)
-            seen_tcs: set[int] = set()
-            for row in table.rows:
-                row_cells: list[str] = []
-                for cell in row.cells:
-                    tc_id = id(cell._tc)
-                    if tc_id in seen_tcs:
-                        continue
-                    seen_tcs.add(tc_id)
-                    cell_text = _normalize_text(cell.text).replace("\n", " / ")
-                    if cell_text:
-                        row_cells.append(cell_text)
-                if row_cells:
-                    blocks.append(" | ".join(row_cells))
-
+    blocks = _extract_docx_container(doc.element.body, doc)
     return _normalize_text("\n".join(blocks))
 
 

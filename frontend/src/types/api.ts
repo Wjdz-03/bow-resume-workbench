@@ -1006,6 +1006,7 @@ export interface ImportedClaimDraft {
   risk_notes: string[];
   drifted_metrics: string[];
   duplicate_of_claim_id: string | null;
+  duplicate_of_status?: VerificationStatus | null;
   duplicate_similarity: number;
   duplicate_action: DuplicateAction;
 }

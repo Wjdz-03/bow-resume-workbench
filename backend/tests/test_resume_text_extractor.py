@@ -161,3 +161,59 @@ def test_reject_oversized_and_unsupported_extension():
         extract_resume_text(filename="photo.png", raw_bytes=b"\x89PNG\r\n\x1a\n1234567890")
     assert ext_exc.value.status_code == 422
     assert ext_exc.value.code == "UNSUPPORTED_FORMAT"
+
+
+def test_extract_docx_handles_vertical_merges_large_tables_and_nested_tables():
+    doc = Document()
+    # 20x3 table with 10 vertical merges (exposes id(cell._tc) proxy GC reuse bug)
+    tbl = doc.add_table(rows=20, cols=3)
+    for row_idx in range(0, 20, 2):
+        merged = tbl.cell(row_idx, 0).merge(tbl.cell(row_idx + 1, 0))
+        merged.text = f"VM_{row_idx}"
+        tbl.cell(row_idx, 1).text = f"R{row_idx}C1"
+        tbl.cell(row_idx, 2).text = f"R{row_idx}C2"
+        tbl.cell(row_idx + 1, 1).text = f"R{row_idx + 1}C1"
+        tbl.cell(row_idx + 1, 2).text = f"R{row_idx + 1}C2"
+
+    # Outer table with a nested table inside cell (0, 1)
+    outer = doc.add_table(rows=1, cols=2)
+    outer.cell(0, 0).text = "OUTER_LEFT"
+    nested = outer.cell(0, 1).add_table(rows=1, cols=2)
+    nested.cell(0, 0).text = "NESTED_A"
+    nested.cell(0, 1).text = "NESTED_B"
+
+    buf = BytesIO()
+    doc.save(buf)
+
+    result = extract_resume_text(filename="complex_table.docx", raw_bytes=buf.getvalue())
+    for row_idx in range(0, 20, 2):
+        assert result.text.count(f"VM_{row_idx}") == 1
+        assert f"R{row_idx}C1" in result.text
+        assert f"R{row_idx + 1}C1" in result.text
+        assert f"R{row_idx + 1}C2" in result.text
+    assert "OUTER_LEFT" in result.text
+    assert "NESTED_A" in result.text
+    assert "NESTED_B" in result.text
+
+
+def test_reject_encrypted_pdf_corrupted_docx_and_exe():
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    writer.encrypt("secret-pass")
+    enc_buf = BytesIO()
+    writer.write(enc_buf)
+
+    with pytest.raises(ResumeExtractError) as enc_exc:
+        extract_resume_text(filename="locked.pdf", raw_bytes=enc_buf.getvalue())
+    assert enc_exc.value.status_code == 422
+    assert enc_exc.value.code == "ENCRYPTED_PDF"
+
+    with pytest.raises(ResumeExtractError) as bad_docx:
+        extract_resume_text(filename="broken.docx", raw_bytes=b"not-a-valid-zip-docx-content")
+    assert bad_docx.value.status_code == 422
+    assert bad_docx.value.code == "CORRUPTED_FILE"
+
+    with pytest.raises(ResumeExtractError) as exe_exc:
+        extract_resume_text(filename="malware.exe", raw_bytes=b"MZ\x90\x00" * 20)
+    assert exe_exc.value.status_code == 422
+    assert exe_exc.value.code == "UNSUPPORTED_FORMAT"

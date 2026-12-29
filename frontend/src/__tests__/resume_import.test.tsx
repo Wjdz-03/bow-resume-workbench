@@ -510,4 +510,133 @@ describe("ResumeImportDialog", () => {
       expect(bothRadio).toHaveAttribute("aria-checked", "true");
     });
   });
+
+  it("recovers cleanly from premature SSE EOF without leaving dialog stuck in parsing state", async () => {
+    vi.spyOn(api, "getAiConfig").mockResolvedValue(CONFIGURED_AI);
+    vi.spyOn(api, "getTemplates").mockResolvedValue(SAMPLE_TEMPLATES);
+    vi.spyOn(api, "streamResumeImportParse").mockImplementation(
+      async (_input, onEvent) => {
+        onEvent({
+          event: "stage",
+          data: { stage: "parse", message: "正在拆解..." },
+        });
+        // Stream resolves cleanly with EOF without emitting final or error
+      },
+    );
+
+    render(
+      <MemoryRouter>
+        <ResumeImportDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          defaultMode="ledger_only"
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "粘贴文本" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "粘贴文本" }));
+    fireEvent.change(screen.getByLabelText("粘贴简历全文"), {
+      target: {
+        value:
+          "林知远 AI 全栈工程师 负责基于 FastAPI 与 LangGraph 构建私有知识库与检索链路。",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /开始 AI 拆解/ }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/中断|未收到/);
+      expect(screen.getByRole("button", { name: /开始 AI 拆解/ })).toBeEnabled();
+    });
+  });
+
+  it("shows retryable error when getAiConfig fails instead of falsely claiming API unconfigured", async () => {
+    const cfgSpy = vi
+      .spyOn(api, "getAiConfig")
+      .mockRejectedValueOnce(new Error("后端暂不可用"))
+      .mockResolvedValueOnce(CONFIGURED_AI);
+    vi.spyOn(api, "getTemplates").mockResolvedValue(SAMPLE_TEMPLATES);
+
+    render(
+      <MemoryRouter>
+        <ResumeImportDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          defaultMode="ledger_only"
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/检查大模型配置失败/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText("请先配置大模型 API")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /重试检测/ }));
+
+    await waitFor(() => {
+      expect(cfgSpy).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("button", { name: "粘贴文本" })).toBeInTheDocument();
+    });
+  });
+
+  it("allows inline editing of claim.boundary and sends edited boundary on commit", async () => {
+    vi.spyOn(api, "getAiConfig").mockResolvedValue(CONFIGURED_AI);
+    vi.spyOn(api, "getTemplates").mockResolvedValue(SAMPLE_TEMPLATES);
+    vi.spyOn(api, "streamResumeImportParse").mockImplementation(
+      async (_input, onEvent) => {
+        onEvent({ event: "final", data: SAMPLE_PREVIEW });
+      },
+    );
+    const commitSpy = vi.spyOn(api, "commitResumeImport").mockResolvedValue({
+      mode: "ledger_only",
+      created_claims_count: 1,
+      updated_claims_count: 0,
+      skipped_claims_count: 1,
+      claims: [],
+      resume: null,
+      bound_nodes_count: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <ResumeImportDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          defaultMode="ledger_only"
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "粘贴文本" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "粘贴文本" }));
+    fireEvent.change(screen.getByLabelText("粘贴简历全文"), {
+      target: {
+        value:
+          "林知远 AI 全栈工程师 负责基于 FastAPI 与 LangGraph 构建私有知识库与检索链路。",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /开始 AI 拆解/ }));
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("后端检索与 API")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByDisplayValue("后端检索与 API"), {
+      target: { value: "仅负责 FastAPI 检索与接口层，不含底层模型训练" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /确认仅写入事实账本/ }));
+
+    await waitFor(() => {
+      expect(commitSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(commitSpy.mock.calls[0][0].claims[0].boundary).toBe(
+      "仅负责 FastAPI 检索与接口层，不含底层模型训练",
+    );
+  });
 });

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import sqlite3
 from typing import Any, Optional
 from uuid import uuid4
 
@@ -50,8 +51,9 @@ class SnapshotRepository:
             row = conn.execute(sql, params).fetchone()
         return dict(row) if row is not None else None
 
-    def create(
+    def create_in_conn(
         self,
+        conn: sqlite3.Connection,
         resume_id: str,
         trigger_type: SnapshotTriggerType,
         label: str,
@@ -64,33 +66,58 @@ class SnapshotRepository:
     ) -> dict[str, Any]:
         snapshot_id = f"snap-{uuid4().hex[:12]}"
         created_at = _utc_now_iso()
-        with self.db.connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO resume_snapshots (
-                    id, resume_id, trigger_type, label, content_hash,
-                    content_json, artifact_format, primary_artifact_path,
-                    export_dir, pdf_path, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    snapshot_id,
-                    resume_id,
-                    trigger_type,
-                    label,
-                    content_hash,
-                    content_json,
-                    artifact_format,
-                    primary_artifact_path,
-                    export_dir,
-                    pdf_path,
-                    created_at,
-                ),
-            )
-            row = conn.execute(
-                "SELECT * FROM resume_snapshots WHERE id = ?", (snapshot_id,)
-            ).fetchone()
+        conn.execute(
+            """
+            INSERT INTO resume_snapshots (
+                id, resume_id, trigger_type, label, content_hash,
+                content_json, artifact_format, primary_artifact_path,
+                export_dir, pdf_path, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                snapshot_id,
+                resume_id,
+                trigger_type,
+                label,
+                content_hash,
+                content_json,
+                artifact_format,
+                primary_artifact_path,
+                export_dir,
+                pdf_path,
+                created_at,
+            ),
+        )
+        row = conn.execute(
+            "SELECT * FROM resume_snapshots WHERE id = ?", (snapshot_id,)
+        ).fetchone()
         return dict(row)
+
+    def create(
+        self,
+        resume_id: str,
+        trigger_type: SnapshotTriggerType,
+        label: str,
+        content_json: str,
+        content_hash: str,
+        export_dir: Optional[str] = None,
+        pdf_path: Optional[str] = None,
+        artifact_format: Optional[str] = None,
+        primary_artifact_path: Optional[str] = None,
+    ) -> dict[str, Any]:
+        with self.db.connect() as conn:
+            return self.create_in_conn(
+                conn,
+                resume_id=resume_id,
+                trigger_type=trigger_type,
+                label=label,
+                content_json=content_json,
+                content_hash=content_hash,
+                export_dir=export_dir,
+                pdf_path=pdf_path,
+                artifact_format=artifact_format,
+                primary_artifact_path=primary_artifact_path,
+            )
 
     def update_artifacts(
         self,

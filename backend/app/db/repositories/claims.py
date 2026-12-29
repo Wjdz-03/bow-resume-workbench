@@ -69,12 +69,17 @@ class ClaimRepository:
             rows = conn.execute(sql, params).fetchall()
         return [_row_to_claim(row) for row in rows]
 
+    def get_in_conn(
+        self, conn: sqlite3.Connection, claim_id: str
+    ) -> Optional[ClaimRecord]:
+        row = conn.execute(
+            "SELECT * FROM claims WHERE id = ?", (claim_id,)
+        ).fetchone()
+        return _row_to_claim(row) if row is not None else None
+
     def get(self, claim_id: str) -> Optional[ClaimRecord]:
         with self.db.connect() as conn:
-            row = conn.execute(
-                "SELECT * FROM claims WHERE id = ?", (claim_id,)
-            ).fetchone()
-        return _row_to_claim(row) if row is not None else None
+            return self.get_in_conn(conn, claim_id)
 
     def _upsert_in_conn(
         self, conn: sqlite3.Connection, claim: ClaimRecord, now: str

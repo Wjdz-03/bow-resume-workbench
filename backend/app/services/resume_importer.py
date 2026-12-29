@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from datetime import date
+from datetime import date, datetime, timezone
 from difflib import SequenceMatcher
 import json
 import re
@@ -42,6 +42,7 @@ from app.services.template_registry import get_template_meta
 
 _MAX_REPAIR_RETRIES = 1
 _DUPLICATE_THRESHOLD = 0.72
+_VALID_CATEGORIES = ("实习", "工作", "项目", "技能", "竞赛与荣誉", "教育")
 _FENCED_JSON_RE = re.compile(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", re.IGNORECASE)
 _MOBILE_RE = re.compile(r"(?<!\d)1[3-9]\d[-\s]?\d{4}[-\s]?\d{4}(?!\d)")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -157,19 +158,39 @@ def _clamp_responsibility(raw: Any) -> ResponsibilityLevel:
     return "负责模块"
 
 
+def _clamp_category(raw: Any) -> str:
+    text = _as_str(raw)
+    if text in _VALID_CATEGORIES:
+        return text
+    if "实习" in text:
+        return "实习"
+    if "工作" in text or "全职" in text:
+        return "工作"
+    if "教育" in text or "学历" in text or "学术" in text:
+        return "教育"
+    if "技能" in text or "技术" in text:
+        return "技能"
+    if any(k in text for k in ("竞赛", "奖", "荣誉", "证书", "校园")):
+        return "竞赛与荣誉"
+    return "项目"
+
+
 def _normalize_for_sim(text: str) -> str:
     return _NORM_STRIP_RE.sub("", (text or "").lower())
 
 
 def _find_best_duplicate(
     claim: ImportedClaimDraft, existing_claims: list[ClaimRecord]
-) -> tuple[Optional[str], float]:
-    best_id: Optional[str] = None
+) -> tuple[Optional[ClaimRecord], float]:
+    best_claim: Optional[ClaimRecord] = None
     best_sim = 0.0
     norm_fact = _normalize_for_sim(claim.source_fact)
     norm_wording = _normalize_for_sim(claim.candidate_wording)
 
     for existing in existing_claims:
+        # Never auto-match rejected claims for duplicate reuse
+        if existing.verification_status == "不采用":
+            continue
         ex_fact = _normalize_for_sim(existing.source_fact)
         ex_wording = _normalize_for_sim(existing.candidate_wording)
         sims: list[float] = []
@@ -182,10 +203,10 @@ def _find_best_duplicate(
         score = max(sims) if sims else 0.0
         if score > best_sim:
             best_sim = score
-            best_id = existing.id
+            best_claim = existing
 
-    if best_sim >= _DUPLICATE_THRESHOLD and best_id is not None:
-        return best_id, round(best_sim, 2)
+    if best_sim >= _DUPLICATE_THRESHOLD and best_claim is not None:
+        return best_claim, round(best_sim, 2)
     return None, 0.0
 
 
@@ -242,13 +263,17 @@ def _sanitize_profile(raw_profile: Any) -> ProfileInfo:
     )
 
 
+def _as_list(val: Any) -> list[Any]:
+    return val if isinstance(val, list) else []
+
+
 def _sanitize_resume_draft(
     raw_draft: Any, profile: ProfileInfo, valid_temp_ids: set[str]
 ) -> CanonicalResumeContent:
     draft_dict = raw_draft if isinstance(raw_draft, dict) else {}
 
     education: list[EducationItem] = []
-    for idx, item in enumerate(draft_dict.get("education") or [], start=1):
+    for idx, item in enumerate(_as_list(draft_dict.get("education")), start=1):
         if not isinstance(item, dict):
             continue
         school = _as_str(item.get("school"))
@@ -267,7 +292,7 @@ def _sanitize_resume_draft(
             )
 
     experience: list[ExperienceItem] = []
-    for idx, item in enumerate(draft_dict.get("experience") or [], start=1):
+    for idx, item in enumerate(_as_list(draft_dict.get("experience")), start=1):
         if not isinstance(item, dict):
             continue
         org = _as_str(item.get("organization"))
@@ -275,7 +300,7 @@ def _sanitize_resume_draft(
         dates = _as_str(item.get("dates"))
         bullets = _sanitize_bullets(item.get("bullets"), f"exp-{idx}", valid_temp_ids)
         sub_projects: list[SubProjectItem] = []
-        for s_idx, sub in enumerate(item.get("sub_projects") or [], start=1):
+        for s_idx, sub in enumerate(_as_list(item.get("sub_projects")), start=1):
             if not isinstance(sub, dict):
                 continue
             s_name = _as_str(sub.get("name"))
@@ -305,7 +330,7 @@ def _sanitize_resume_draft(
             )
 
     projects: list[ProjectItem] = []
-    for idx, item in enumerate(draft_dict.get("projects") or [], start=1):
+    for idx, item in enumerate(_as_list(draft_dict.get("projects")), start=1):
         if not isinstance(item, dict):
             continue
         name = _as_str(item.get("name"))
@@ -441,7 +466,7 @@ def _sanitize_parsed_payload(
             draft = ImportedClaimDraft(
                 temp_id=temp_id,
                 selected=True,
-                category=_as_str(item.get("category")) or "项目",
+                category=_clamp_category(item.get("category")),
                 tags=_as_str_list(item.get("tags")),
                 source_fact=source_fact,
                 candidate_wording=candidate_wording,
@@ -456,11 +481,17 @@ def _sanitize_parsed_payload(
                 drifted_metrics=drifted,
             )
 
-            dup_id, dup_sim = _find_best_duplicate(draft, existing_claims)
-            if dup_id is not None:
-                draft.duplicate_of_claim_id = dup_id
+            dup_claim, dup_sim = _find_best_duplicate(draft, existing_claims)
+            if dup_claim is not None:
+                draft.duplicate_of_claim_id = dup_claim.id
+                draft.duplicate_of_status = dup_claim.verification_status
                 draft.duplicate_similarity = dup_sim
-                draft.duplicate_action = "skip"
+                # Only auto-skip active claims; expired matches default to create
+                draft.duplicate_action = (
+                    "skip"
+                    if dup_claim.verification_status in ("已确认", "待确认")
+                    else "create"
+                )
 
             claims_list.append(draft)
 
@@ -602,9 +633,14 @@ async def stream_resume_import_parse(
                 llm_config,
                 messages,
                 temperature=0.15,
-                max_tokens=3600,
+                max_tokens=6000,
             )
         except LlmClientError as exc:
+            if last_sanitized is not None:
+                last_sanitized[5].append(
+                    f"自动纠偏重试调用失败（{exc.message}），已保留首轮拆解预览，请人工核对标红项。"
+                )
+                break
             yield _sse(
                 "error",
                 {"code": "LLM_CALL_FAILED", "message": exc.message},
@@ -627,6 +663,11 @@ async def stream_resume_import_parse(
                     },
                 )
                 continue
+            if last_sanitized is not None:
+                last_sanitized[5].append(
+                    "纠偏重试返回的 JSON 不完整，已保留首轮拆解预览，请人工核对标红的数字指标。"
+                )
+                break
             yield _sse(
                 "error",
                 {
@@ -778,126 +819,127 @@ def commit_resume_import(
         note="AI 导入既有简历拆解",
     )
     today_iso = date.today().isoformat()
-
-    for item in req.claims:
-        if not item.selected:
-            continue
-
-        existing = (
-            claim_repo.get(item.duplicate_of_claim_id)
-            if item.duplicate_of_claim_id
-            else None
-        )
-
-        if item.duplicate_action == "skip" and existing is not None:
-            temp_to_real[item.temp_id] = existing.id
-            skipped_count += 1
-            continue
-
-        if item.duplicate_action == "overwrite" and existing is not None:
-            merged_sources = list(existing.sources)
-            if not any(
-                s.type == import_source.type and s.location == import_source.location
-                for s in merged_sources
-            ):
-                merged_sources.append(import_source)
-            record = ClaimRecord(
-                id=existing.id,
-                category=item.category.strip() or existing.category or "项目",
-                tags=item.tags,
-                source_fact=item.source_fact.strip(),
-                candidate_wording=item.candidate_wording.strip() or item.source_fact.strip(),
-                sources=merged_sources,
-                responsibility_level=item.responsibility_level,
-                verification_status=item.verification_status,
-                allowed_uses=item.allowed_uses or ["简历", "面试"],
-                interview_details=existing.interview_details,
-                boundary=item.boundary.strip(),
-                risk_notes=item.risk_notes,
-                last_verified=(
-                    today_iso
-                    if item.verification_status == "已确认"
-                    else existing.last_verified
-                ),
-            )
-            saved = claim_repo.upsert(record)
-            temp_to_real[item.temp_id] = saved.id
-            affected_claims.append(saved)
-            updated_count += 1
-            continue
-
-        # Create a brand new claim with collision-free ID
-        new_id = f"claim-imp-{uuid4().hex[:8]}"
-        record = ClaimRecord(
-            id=new_id,
-            category=item.category.strip() or "项目",
-            tags=item.tags,
-            source_fact=item.source_fact.strip(),
-            candidate_wording=item.candidate_wording.strip() or item.source_fact.strip(),
-            sources=[import_source],
-            responsibility_level=item.responsibility_level,
-            verification_status=item.verification_status,
-            allowed_uses=item.allowed_uses or ["简历", "面试"],
-            boundary=item.boundary.strip(),
-            risk_notes=item.risk_notes,
-            last_verified=today_iso if item.verification_status == "已确认" else None,
-        )
-        saved = claim_repo.upsert(record)
-        temp_to_real[item.temp_id] = saved.id
-        affected_claims.append(saved)
-        created_count += 1
-
+    now_iso = datetime.now(timezone.utc).isoformat()
     created_resume: Optional[ResumeRecord] = None
     bound_nodes_count = 0
 
-    if req.mode == "ledger_and_resume":
-        base_draft = req.resume_draft or CanonicalResumeContent()
-        rewritten_content, bound_nodes_count = _rewrite_resume_claim_ids(
-            base_draft, temp_to_real
-        )
-        try:
-            meta = get_template_meta(req.template_id)
-        except KeyError:
-            meta = get_template_meta("asu-default")
+    with db.connect() as conn:
+        for item in req.claims:
+            if not item.selected:
+                continue
 
-        synced_content = rewritten_content.model_copy(
-            update={
-                "template": rewritten_content.template.model_copy(
-                    update={"family": meta.family, "template_id": meta.id}
+            existing = (
+                claim_repo.get_in_conn(conn, item.duplicate_of_claim_id)
+                if item.duplicate_of_claim_id
+                else None
+            )
+
+            if item.duplicate_action == "skip" and existing is not None:
+                temp_to_real[item.temp_id] = existing.id
+                skipped_count += 1
+                continue
+
+            if item.duplicate_action == "overwrite" and existing is not None:
+                merged_sources = list(existing.sources)
+                if not any(
+                    s.type == import_source.type and s.location == import_source.location
+                    for s in merged_sources
+                ):
+                    merged_sources.append(import_source)
+                record = ClaimRecord(
+                    id=existing.id,
+                    category=_clamp_category(item.category) if item.category.strip() else (existing.category or "项目"),
+                    tags=item.tags,
+                    source_fact=item.source_fact.strip(),
+                    candidate_wording=item.candidate_wording.strip() or item.source_fact.strip(),
+                    sources=merged_sources,
+                    responsibility_level=item.responsibility_level,
+                    verification_status=item.verification_status,
+                    allowed_uses=item.allowed_uses or ["简历", "面试"],
+                    interview_details=existing.interview_details,
+                    boundary=item.boundary.strip(),
+                    risk_notes=item.risk_notes,
+                    # Clear stale last_verified when status transitions away from 已确认
+                    last_verified=(
+                        today_iso if item.verification_status == "已确认" else None
+                    ),
                 )
-            }
-        )
-        if req.target_role.strip() and not synced_content.profile.target_role:
-            synced_content = synced_content.model_copy(
+                saved = claim_repo._upsert_in_conn(conn, record, now_iso)
+                temp_to_real[item.temp_id] = saved.id
+                affected_claims.append(saved)
+                updated_count += 1
+                continue
+
+            # Create a brand new claim with collision-free ID
+            new_id = f"claim-imp-{uuid4().hex[:8]}"
+            record = ClaimRecord(
+                id=new_id,
+                category=_clamp_category(item.category),
+                tags=item.tags,
+                source_fact=item.source_fact.strip(),
+                candidate_wording=item.candidate_wording.strip() or item.source_fact.strip(),
+                sources=[import_source],
+                responsibility_level=item.responsibility_level,
+                verification_status=item.verification_status,
+                allowed_uses=item.allowed_uses or ["简历", "面试"],
+                boundary=item.boundary.strip(),
+                risk_notes=item.risk_notes,
+                last_verified=today_iso if item.verification_status == "已确认" else None,
+            )
+            saved = claim_repo._upsert_in_conn(conn, record, now_iso)
+            temp_to_real[item.temp_id] = saved.id
+            affected_claims.append(saved)
+            created_count += 1
+
+        if req.mode == "ledger_and_resume":
+            base_draft = req.resume_draft or CanonicalResumeContent()
+            rewritten_content, bound_nodes_count = _rewrite_resume_claim_ids(
+                base_draft, temp_to_real
+            )
+            try:
+                meta = get_template_meta(req.template_id)
+            except KeyError:
+                meta = get_template_meta("asu-default")
+
+            synced_content = rewritten_content.model_copy(
                 update={
-                    "profile": synced_content.profile.model_copy(
-                        update={"target_role": req.target_role.strip()}
+                    "template": rewritten_content.template.model_copy(
+                        update={"family": meta.family, "template_id": meta.id}
                     )
                 }
             )
+            if req.target_role.strip():
+                synced_content = synced_content.model_copy(
+                    update={
+                        "profile": synced_content.profile.model_copy(
+                            update={"target_role": req.target_role.strip()}
+                        )
+                    }
+                )
 
-        resume_record = ResumeRecord(
-            id=f"resume-{uuid4().hex[:10]}",
-            title=req.resume_title.strip() or "导入主简历",
-            target_role=req.target_role.strip() or synced_content.profile.target_role,
-            audience="general",
-            template_family=meta.family,
-            template_id=meta.id,
-            content=synced_content,
-        )
-        created_resume = resume_repo.create(resume_record)
-        canonical_json, content_hash = serialize_content_and_hash(
-            created_resume.content,
-            created_resume.template_id,
-            created_resume.audience,
-        )
-        snapshot_repo.create(
-            resume_id=created_resume.id,
-            trigger_type="auto",
-            label="AI 导入初始版本",
-            content_json=canonical_json,
-            content_hash=content_hash,
-        )
+            resume_record = ResumeRecord(
+                id=f"resume-{uuid4().hex[:10]}",
+                title=req.resume_title.strip() or "导入主简历",
+                target_role=req.target_role.strip() or synced_content.profile.target_role,
+                audience="general",
+                template_family=meta.family,
+                template_id=meta.id,
+                content=synced_content,
+            )
+            created_resume = resume_repo.create_in_conn(conn, resume_record)
+            canonical_json, content_hash = serialize_content_and_hash(
+                created_resume.content,
+                created_resume.template_id,
+                created_resume.audience,
+            )
+            snapshot_repo.create_in_conn(
+                conn,
+                resume_id=created_resume.id,
+                trigger_type="auto",
+                label="AI 导入初始版本",
+                content_json=canonical_json,
+                content_hash=content_hash,
+            )
 
     return ResumeImportCommitResponse(
         mode=req.mode,
