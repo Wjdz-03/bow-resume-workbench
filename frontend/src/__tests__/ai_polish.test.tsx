@@ -183,18 +183,29 @@ describe("SettingsPage Magpie LLM API configuration", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Magpie 本地网关" }));
-    expect(
-      (screen.getByLabelText("Base URL（填写至 /v1）") as HTMLInputElement).value,
-    ).toBe("http://127.0.0.1:3425/v1");
+    // Open Endpoint Dropdown and pick Magpie 本地网关
+    const endpointTrigger = screen.getByLabelText("模型链接（快捷下拉选择）");
+    fireEvent.keyDown(endpointTrigger, { key: "ArrowDown" });
+    const magpieOption = await screen.findByRole("option", {
+      name: /Magpie 本地网关/,
+    });
+    fireEvent.click(magpieOption);
+
+    const baseUrlInput = screen.getByLabelText(
+      "Base URL（填写至 /v1，支持自定义端口或中转站）",
+    ) as HTMLInputElement;
+    expect(baseUrlInput.value).toBe("http://127.0.0.1:3425/v1");
 
     fireEvent.click(screen.getByRole("button", { name: "拉取模型列表" }));
     await waitFor(() => expect(fetchModelsSpy).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "claude-sonnet-4-5" })).toBeTruthy(),
-    );
 
-    fireEvent.click(screen.getByRole("button", { name: "claude-sonnet-4-5" }));
+    // Select model from the fetched model dropdown
+    const modelDropdown = await screen.findByLabelText("已拉取模型下拉列表");
+    expect(modelDropdown).toBeTruthy();
+    expect(
+      (screen.getByLabelText("模型名称（Model ID）") as HTMLInputElement).value,
+    ).toBe("claude-sonnet-4-5");
+
     fireEvent.click(screen.getByRole("button", { name: "测试连通性" }));
     await waitFor(() => expect(testSpy).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByText(/连通成功/)).toBeTruthy());

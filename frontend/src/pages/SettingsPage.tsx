@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Eye,
@@ -24,7 +24,10 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -36,49 +39,120 @@ import type { AiConfigResponse, AiTestResponse } from "@/types/api";
 
 interface ProviderPreset {
   id: string;
+  group: "local" | "cloud";
   label: string;
   baseUrl: string;
   hint: string;
   sampleModel: string;
 }
 
+const CUSTOM_ENDPOINT_VALUE = "__custom__";
+const RECENT_URLS_STORAGE_KEY = "bow-ai-recent-base-urls-v1";
+
 const PROVIDER_PRESETS: ProviderPreset[] = [
   {
     id: "magpie-local",
+    group: "local",
     label: "Magpie 本地网关",
     baseUrl: "http://127.0.0.1:3425/v1",
-    hint: "Magpie 本地 OpenAI 兼容网关（默认端口 3425，API Key 可按 Magpie 面板填写或留空）",
-    sampleModel: "gpt-4o-mini",
+    hint: "Magpie 本地 OpenAI 兼容网关（默认端口 3425，API Key 可按 Magpie 面板填写或留空）。",
+    sampleModel: "",
   },
   {
-    id: "custom-openai",
-    label: "自定义 / 中转站",
-    baseUrl: "",
-    hint: "任意 OpenAI 兼容中转站或云端接口，Base URL 填写至 /v1（如 https://api.example.com/v1）",
+    id: "ollama",
+    group: "local",
+    label: "Ollama 本地",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    hint: "本机 Ollama OpenAI 兼容端点，无需 API Key，点击「拉取模型列表」即可选用本地模型。",
+    sampleModel: "qwen2.5:7b",
+  },
+  {
+    id: "lmstudio",
+    group: "local",
+    label: "LM Studio 本地",
+    baseUrl: "http://127.0.0.1:1234/v1",
+    hint: "LM Studio Local Server 端点（默认端口 1234），API Key 可留空。",
     sampleModel: "",
   },
   {
     id: "deepseek",
-    label: "DeepSeek",
+    group: "cloud",
+    label: "DeepSeek 官方",
     baseUrl: "https://api.deepseek.com/v1",
-    hint: "DeepSeek 官方接口，常用模型 deepseek-chat / deepseek-reasoner",
+    hint: "DeepSeek 官方 OpenAI 兼容接口，常用模型 deepseek-chat / deepseek-reasoner。",
     sampleModel: "deepseek-chat",
   },
   {
     id: "qwen",
-    label: "通义千问",
+    group: "cloud",
+    label: "通义千问（百炼）",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    hint: "阿里云百炼 OpenAI 兼容端点，常用模型 qwen-plus / qwen-max",
+    hint: "阿里云百炼 OpenAI 兼容端点，常用模型 qwen-plus / qwen-max。",
     sampleModel: "qwen-plus",
   },
   {
-    id: "ollama",
-    label: "Ollama 本地",
-    baseUrl: "http://127.0.0.1:11434/v1",
-    hint: "本机 Ollama OpenAI 兼容端点，无需 API Key",
-    sampleModel: "qwen2.5:7b",
+    id: "openai",
+    group: "cloud",
+    label: "OpenAI 官方",
+    baseUrl: "https://api.openai.com/v1",
+    hint: "OpenAI 官方接口，支持 gpt-4o-mini / gpt-4.1 等模型。",
+    sampleModel: "gpt-4o-mini",
+  },
+  {
+    id: "zhipu",
+    group: "cloud",
+    label: "智谱 BigModel",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    hint: "智谱开放平台 OpenAI 兼容接口，常用模型 glm-4-plus / glm-4-air。",
+    sampleModel: "glm-4-plus",
+  },
+  {
+    id: "siliconflow",
+    group: "cloud",
+    label: "硅基流动 SiliconFlow",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    hint: "SiliconFlow OpenAI 兼容接口，支持 DeepSeek / Qwen 等托管模型。",
+    sampleModel: "Qwen/Qwen2.5-72B-Instruct",
+  },
+  {
+    id: "openrouter",
+    group: "cloud",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    hint: "OpenRouter 聚合网关，支持多厂商模型统一调用。",
+    sampleModel: "openai/gpt-4o-mini",
   },
 ];
+
+const PRESET_URL_SET = new Set(PROVIDER_PRESETS.map((p) => p.baseUrl));
+
+function loadRecentUrls(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_URLS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .filter((url) => !PRESET_URL_SET.has(url))
+      .slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentUrl(url: string, current: string[]): string[] {
+  const trimmed = url.trim().replace(/\/+$/, "");
+  if (!trimmed || PRESET_URL_SET.has(trimmed)) return current;
+  const next = [trimmed, ...current.filter((u) => u !== trimmed)].slice(0, 6);
+  try {
+    window.localStorage.setItem(RECENT_URLS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors safely.
+  }
+  return next;
+}
 
 export function SettingsPage() {
   const mode = useWorkspaceStore((s) => s.mode);
@@ -102,15 +176,13 @@ export function SettingsPage() {
   // LLM / Magpie API Configuration State (stored safely in local .env, shared across real & demo)
   const [aiConfig, setAiConfig] = useState<AiConfigResponse | null>(null);
   const [aiBaseUrl, setAiBaseUrl] = useState("");
+  const [aiRecentUrls, setAiRecentUrls] = useState<string[]>(() => loadRecentUrls());
   const [aiApiKey, setAiApiKey] = useState("");
   const [aiClearKey, setAiClearKey] = useState(false);
   const [aiShowKey, setAiShowKey] = useState(false);
   const [aiModel, setAiModel] = useState("");
   const [aiRedactPii, setAiRedactPii] = useState(true);
   const [aiModels, setAiModels] = useState<string[]>([]);
-  const [aiPresetHint, setAiPresetHint] = useState<string>(
-    "兼容 Magpie 本地网关、第三方 OpenAI 中转站、DeepSeek、通义千问与 Ollama。",
-  );
   const [aiFetchingModels, setAiFetchingModels] = useState(false);
   const [aiTesting, setAiTesting] = useState(false);
   const [aiSaving, setAiSaving] = useState(false);
@@ -118,6 +190,7 @@ export function SettingsPage() {
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiTestResult, setAiTestResult] = useState<AiTestResponse | null>(null);
   const aiDirtyRef = useRef(false);
+  const baseUrlInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -138,6 +211,9 @@ export function SettingsPage() {
           setAiModel(cfg.model);
           setAiRedactPii(cfg.redact_pii);
         }
+        if (cfg.base_url) {
+          setAiRecentUrls((prev) => saveRecentUrl(cfg.base_url, prev));
+        }
       })
       .catch((err) => {
         if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
@@ -148,6 +224,28 @@ export function SettingsPage() {
       });
     return () => controller.abort();
   }, []);
+
+  const normalizedCurrentUrl = aiBaseUrl.trim().replace(/\/+$/, "");
+
+  const matchedPreset = useMemo(
+    () => PROVIDER_PRESETS.find((p) => p.baseUrl === normalizedCurrentUrl) ?? null,
+    [normalizedCurrentUrl],
+  );
+
+  const selectedEndpointDropdownValue = useMemo(() => {
+    if (!normalizedCurrentUrl) return "";
+    if (matchedPreset) return matchedPreset.baseUrl;
+    if (aiRecentUrls.includes(normalizedCurrentUrl)) return normalizedCurrentUrl;
+    return CUSTOM_ENDPOINT_VALUE;
+  }, [normalizedCurrentUrl, matchedPreset, aiRecentUrls]);
+
+  const activeEndpointHint = useMemo(() => {
+    if (matchedPreset) return matchedPreset.hint;
+    if (normalizedCurrentUrl) {
+      return `当前使用自定义模型链接：${normalizedCurrentUrl}（请确保兼容 OpenAI /v1 协议）。`;
+    }
+    return "从左侧下拉列表选择 Magpie 本地网关或常见云端接口，也可以直接手动填写任意 OpenAI 兼容中转站地址（至 /v1）。";
+  }, [matchedPreset, normalizedCurrentUrl]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -167,18 +265,25 @@ export function SettingsPage() {
     }
   };
 
-  const handleApplyPreset = (preset: ProviderPreset) => {
+  const handleSelectEndpoint = (value: string) => {
     aiDirtyRef.current = true;
-    if (preset.baseUrl) {
-      setAiBaseUrl(preset.baseUrl);
-    }
-    if (preset.sampleModel && !aiModel.trim()) {
-      setAiModel(preset.sampleModel);
-    }
-    setAiPresetHint(preset.hint);
     setAiError(null);
     setAiNotice(null);
     setAiTestResult(null);
+
+    if (value === CUSTOM_ENDPOINT_VALUE) {
+      if (matchedPreset) {
+        setAiBaseUrl("");
+      }
+      requestAnimationFrame(() => baseUrlInputRef.current?.focus());
+      return;
+    }
+
+    setAiBaseUrl(value);
+    const preset = PROVIDER_PRESETS.find((p) => p.baseUrl === value);
+    if (preset?.sampleModel && !aiModel.trim()) {
+      setAiModel(preset.sampleModel);
+    }
   };
 
   const buildProbePayload = () => ({
@@ -212,6 +317,9 @@ export function SettingsPage() {
         aiDirtyRef.current = true;
         setAiBaseUrl(res.base_url);
       }
+      if (res.base_url) {
+        setAiRecentUrls((prev) => saveRecentUrl(res.base_url, prev));
+      }
       setAiModels(res.models);
       if (res.models.length === 0) {
         setAiNotice("接口连接正常，但未返回模型列表，请手动填写模型名称。");
@@ -219,7 +327,7 @@ export function SettingsPage() {
         if (!aiModel.trim()) {
           setAiModel(res.models[0]);
         }
-        setAiNotice(`已从网关拉取 ${res.models.length} 个可用模型，点击下方标签即可选用。`);
+        setAiNotice(`已从网关拉取 ${res.models.length} 个可用模型，可在下拉列表中直接选择。`);
       }
     } catch (err) {
       setAiError(formatAiError(err, "拉取模型列表失败"));
@@ -238,6 +346,9 @@ export function SettingsPage() {
       setAiTestResult(res);
       if (res.available_models.length > 0) {
         setAiModels(res.available_models);
+      }
+      if (res.ok && res.base_url) {
+        setAiRecentUrls((prev) => saveRecentUrl(res.base_url, prev));
       }
       if (!res.ok && res.error) {
         setAiError(res.error);
@@ -270,6 +381,9 @@ export function SettingsPage() {
       setAiRedactPii(updated.redact_pii);
       setAiApiKey("");
       setAiClearKey(false);
+      if (updated.base_url) {
+        setAiRecentUrls((prev) => saveRecentUrl(updated.base_url, prev));
+      }
       setAiNotice("大模型 API 配置已安全保存至本地 .env（真实模式与演示沙盒通用）。");
     } catch (err) {
       setAiError(formatAiError(err, "保存模型配置失败"));
@@ -294,6 +408,8 @@ export function SettingsPage() {
   };
 
   const htmlTemplates = templates.html;
+  const localPresets = PROVIDER_PRESETS.filter((p) => p.group === "local");
+  const cloudPresets = PROVIDER_PRESETS.filter((p) => p.group === "cloud");
   const checks = [
     {
       label: "ASu 模板资源目录",
@@ -386,44 +502,79 @@ export function SettingsPage() {
           </span>
         </div>
 
-        {/* Provider Quick Presets */}
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-ink-muted">快捷预设：</span>
-          {PROVIDER_PRESETS.map((preset) => {
-            const isSelected =
-              preset.baseUrl !== "" && aiBaseUrl.trim() === preset.baseUrl;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleApplyPreset(preset)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
-                  isSelected
-                    ? "border-brand-border bg-brand-soft text-brand"
-                    : "border-border-control bg-surface-raised text-ink-secondary hover:border-[#38bdf8]/60 hover:text-ink",
-                )}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-
         <p className="mb-4 rounded-[9px] border border-border-hairline bg-surface-muted/70 px-3.5 py-2 text-xs leading-relaxed text-ink-secondary">
-          {aiPresetHint}
+          {activeEndpointHint}
         </p>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Base URL */}
+        {/* Row 1: Endpoint Dropdown + Editable Base URL */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="ai-endpoint-select"
+                className="text-[13px] font-medium text-ink"
+              >
+                模型链接（快捷下拉选择）
+              </label>
+              <Badge variant="outline" className="text-[11px]">
+                {PROVIDER_PRESETS.length + aiRecentUrls.length} 个预设
+              </Badge>
+            </div>
+            <Select
+              value={selectedEndpointDropdownValue}
+              onValueChange={handleSelectEndpoint}
+            >
+              <SelectTrigger id="ai-endpoint-select" className="h-10">
+                <SelectValue placeholder="选择模型链接预设（Magpie / DeepSeek / 通义千问等）" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel>本地网关（直连回环，自动绕过系统代理）</SelectLabel>
+                  {localPresets.map((preset) => (
+                    <SelectItem key={preset.id} value={preset.baseUrl}>
+                      {preset.label} · {preset.baseUrl}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectSeparator />
+                <SelectGroup>
+                  <SelectLabel>云端 OpenAI 兼容接口</SelectLabel>
+                  {cloudPresets.map((preset) => (
+                    <SelectItem key={preset.id} value={preset.baseUrl}>
+                      {preset.label} · {preset.baseUrl}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                {aiRecentUrls.length > 0 && (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>已保存 / 最近使用的自定义链接</SelectLabel>
+                      {aiRecentUrls.map((url) => (
+                        <SelectItem key={url} value={url}>
+                          自定义 · {url}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </>
+                )}
+                <SelectSeparator />
+                <SelectItem value={CUSTOM_ENDPOINT_VALUE}>
+                  自定义模型链接（在右侧手动填写）
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="space-y-1.5">
             <label
               htmlFor="ai-base-url-input"
               className="block text-[13px] font-medium text-ink"
             >
-              Base URL（填写至 /v1）
+              Base URL（填写至 /v1，支持自定义端口或中转站）
             </label>
             <Input
+              ref={baseUrlInputRef}
               id="ai-base-url-input"
               value={aiBaseUrl}
               onChange={(e) => {
@@ -434,7 +585,10 @@ export function SettingsPage() {
               className="h-10 font-mono text-[13px]"
             />
           </div>
+        </div>
 
+        {/* Row 2: API Key + Model Dropdown/Input */}
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* API Key */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -500,7 +654,7 @@ export function SettingsPage() {
             </div>
           </div>
 
-          {/* Model Name + Fetch Models */}
+          {/* Model Name + Fetched Model Dropdown */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label
@@ -520,60 +674,55 @@ export function SettingsPage() {
                 ) : (
                   <RefreshCw className="h-3 w-3" />
                 )}
-                <span>拉取模型列表</span>
+                <span>
+                  {aiModels.length > 0
+                    ? `刷新模型列表（${aiModels.length}）`
+                    : "拉取模型列表"}
+                </span>
               </button>
             </div>
-            <Input
-              id="ai-model-input"
-              value={aiModel}
-              onChange={(e) => {
-                aiDirtyRef.current = true;
-                setAiModel(e.target.value);
-              }}
-              placeholder="例如 gpt-4o-mini / claude-sonnet-4-5 / deepseek-chat"
-              className="h-10 font-mono text-[13px]"
-            />
+            <div
+              className={cn(
+                "grid gap-2",
+                aiModels.length > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+              )}
+            >
+              {aiModels.length > 0 && (
+                <Select
+                  value={aiModels.includes(aiModel.trim()) ? aiModel.trim() : ""}
+                  onValueChange={(val) => {
+                    aiDirtyRef.current = true;
+                    setAiModel(val);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="已拉取模型下拉列表"
+                    className="h-10 font-mono text-[13px]"
+                  >
+                    <SelectValue placeholder={`从列表选择（${aiModels.length} 个）`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {aiModels.map((m) => (
+                      <SelectItem key={m} value={m} className="font-mono text-xs">
+                        {m}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Input
+                id="ai-model-input"
+                value={aiModel}
+                onChange={(e) => {
+                  aiDirtyRef.current = true;
+                  setAiModel(e.target.value);
+                }}
+                placeholder="例如 gpt-4o-mini / claude-sonnet-4-5 / deepseek-chat"
+                className="h-10 font-mono text-[13px]"
+              />
+            </div>
           </div>
         </div>
-
-        {/* Discovered Models Selector */}
-        {aiModels.length > 0 && (
-          <div className="mt-3 space-y-1.5 rounded-[10px] border border-border-hairline bg-surface-raised/60 p-3">
-            <div className="flex items-center justify-between text-xs text-ink-muted">
-              <span>网关返回的可用模型（{aiModels.length} 个，点击快速填入）：</span>
-              <button
-                type="button"
-                onClick={() => setAiModels([])}
-                className="text-xs hover:text-ink cursor-pointer"
-              >
-                收起
-              </button>
-            </div>
-            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-              {aiModels.map((m) => {
-                const active = aiModel.trim() === m;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      aiDirtyRef.current = true;
-                      setAiModel(m);
-                    }}
-                    className={cn(
-                      "rounded-[6px] border px-2.5 py-1 font-mono text-xs transition-colors cursor-pointer",
-                      active
-                        ? "border-brand-border bg-brand-soft font-semibold text-brand"
-                        : "border-border-control bg-surface-muted text-ink-secondary hover:border-[#38bdf8]/60 hover:text-ink",
-                    )}
-                  >
-                    {m}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {/* Privacy Redaction + Action Row */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-border-hairline bg-surface-raised/60 px-4 py-3">
