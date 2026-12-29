@@ -340,12 +340,12 @@ export function AiPolishDialog({
                         ? "success"
                         : "warning"
                     }
-                    className="px-1.5 py-0 text-[10px]"
+                    className="px-1.5 py-0 text-[11px]"
                   >
                     {boundClaim.id} · {boundClaim.verification_status}
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                  <Badge variant="outline" className="px-1.5 py-0 text-[11px]">
                     未绑定 Claim（严格限原文）
                   </Badge>
                 )}

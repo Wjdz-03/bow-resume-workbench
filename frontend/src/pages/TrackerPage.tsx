@@ -878,7 +878,7 @@ export function TrackerPage() {
                           </span>
                           <Badge
                             variant={STATUS_BADGE[item.status]}
-                            className="px-1.5 py-0 text-[10px]"
+                            className="px-1.5 py-0 text-[11px]"
                           >
                             {item.status}
                           </Badge>
@@ -927,7 +927,7 @@ export function TrackerPage() {
                       >
                         {dim.label}
                       </label>
-                      <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-ink-muted">
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-muted">
                         {dim.hint}
                       </p>
                     </div>
@@ -1034,7 +1034,7 @@ export function TrackerPage() {
                                 ? off.weighted_score.toFixed(2)
                                 : "待评分"}
                             </span>
-                            <Badge variant="secondary" className="text-[10px]">
+                            <Badge variant="secondary" className="text-[11px]">
                               权重覆盖 {off.covered_weight_pct.toFixed(0)}%
                             </Badge>
                           </div>
@@ -1075,7 +1075,7 @@ export function TrackerPage() {
                                       {cell.score} / 5 分
                                     </Badge>
                                     {cell.warning && (
-                                      <span className="text-[10px] text-warning">
+                                      <span className="text-[11px] text-warning">
                                         需补依据
                                       </span>
                                     )}
@@ -1461,7 +1461,7 @@ export function TrackerPage() {
                 <span className="text-xs font-semibold text-ink">
                   Offer 详情与五维度证据评分（进入 Offer 对比时使用）
                 </span>
-                <Badge variant="info" className="text-[10px]">
+                <Badge variant="info" className="text-[11px]">
                   留空即「待确认」
                 </Badge>
               </div>

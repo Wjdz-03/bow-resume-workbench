@@ -624,7 +624,7 @@ export function InterviewPage() {
                                   ? "info"
                                   : "brand"
                             }
-                            className="px-1.5 py-0 text-[10px]"
+                            className="px-1.5 py-0 text-[11px]"
                           >
                             {MODE_LABELS[item.mode]}
                           </Badge>
@@ -632,7 +632,7 @@ export function InterviewPage() {
                             variant={
                               item.status === "active" ? "success" : "secondary"
                             }
-                            className="px-1.5 py-0 text-[10px]"
+                            className="px-1.5 py-0 text-[11px]"
                           >
                             {item.status === "active" ? "进行中" : "已完成"}
                           </Badge>
@@ -787,7 +787,7 @@ export function InterviewPage() {
                         className={cn(
                           "rounded-[8px] border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                           formRound === r
-                            ? "border-brand-border bg-brand-soft text-brand"
+                            ? "border-brand-border bg-brand-soft text-accent-text"
                             : "border-border-control bg-surface-raised text-ink-secondary hover:bg-surface-active",
                         )}
                       >
@@ -856,7 +856,7 @@ export function InterviewPage() {
                             className={cn(
                               "h-9 flex-1 rounded-[8px] border text-xs font-semibold tabular-nums transition-colors cursor-pointer",
                               formBudget === n
-                                ? "border-brand-border bg-brand-soft text-brand"
+                                ? "border-brand-border bg-brand-soft text-accent-text"
                                 : "border-border-control bg-surface-raised text-ink-secondary hover:bg-surface-active",
                             )}
                           >
@@ -967,6 +967,7 @@ export function InterviewPage() {
 
                   {weakCount > 0 && activeSession.status === "completed" && (
                     <Button
+                      variant="tinted"
                       size="xs"
                       disabled={streaming}
                       onClick={() => void handleLaunchRetryFromSession(activeSession)}
@@ -1339,7 +1340,7 @@ export function InterviewPage() {
                                         <span className="font-mono font-semibold text-brand">
                                           {rq.claim_id}
                                         </span>
-                                        <Badge variant="warning" className="text-[10px]">
+                                        <Badge variant="warning" className="text-[11px]">
                                           {rq.recommended_angle}
                                         </Badge>
                                       </div>
@@ -1641,7 +1642,7 @@ export function InterviewPage() {
                           {item.source_label}
                         </p>
                       </div>
-                      <Badge variant={meta.badge} className="shrink-0 text-[10px]">
+                      <Badge variant={meta.badge} className="shrink-0 text-[11px]">
                         {meta.label}
                       </Badge>
                     </button>

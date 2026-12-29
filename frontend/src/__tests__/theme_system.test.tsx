@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell, SIDEBAR_STORAGE_KEY } from "@/components/layout/AppShell";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
@@ -293,6 +293,8 @@ describe("Modular two-theme CSS packages, Liquid Glass degradation, & WCAG AA co
         ["ink-secondary on surface", vars["--bow-ink-secondary"], vars["--bow-surface"]],
         ["ink-muted on ground", vars["--bow-ink-muted"], vars["--bow-ground"]],
         ["ink-muted on surface", vars["--bow-ink-muted"], vars["--bow-surface"]],
+        ["ink-muted on surface-muted over ground", vars["--bow-ink-muted"], vars["--bow-surface-muted"]],
+        ["ink-muted on glass-bg over ground", vars["--bow-ink-muted"], vars["--bow-glass-bg"]],
         ["ink-faint on surface", vars["--bow-ink-faint"], vars["--bow-surface"]],
         ["ink-faint on input-bg", vars["--bow-ink-faint"], vars["--bow-input-bg"]],
         ["ink-muted on surface-active", vars["--bow-ink-muted"], vars["--bow-surface-active"]],
@@ -308,7 +310,10 @@ describe("Modular two-theme CSS packages, Liquid Glass degradation, & WCAG AA co
       ];
 
       for (const [label, fg, bg] of pairs) {
-        const ratio = contrastRatio(fg, bg, spec.baseSurface);
+        const opaqueBase = label.includes("over ground")
+          ? vars["--bow-ground"]
+          : spec.baseSurface;
+        const ratio = contrastRatio(fg, bg, opaqueBase);
         expect(
           ratio,
           `[${spec.id}] ${label} (${fg} on ${bg}) contrast ${ratio.toFixed(2)}:1`,
@@ -438,28 +443,64 @@ describe("ThemeSwitcher & AppShell integration", () => {
     expect(screen.getByLabelText("主导航侧边栏")).toBeInTheDocument();
   });
 
-  it("hides docked sidebar on /studio, opens ephemeral Liquid Glass overlay on toggle, closes on Escape, and never overwrites docked preference", () => {
+  it("hides docked sidebar on /studio, opens Radix modal Liquid Glass overlay with focus trap/restore, auto-closes below 1024px, and never overwrites docked preference", () => {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, "false");
+    const mediaListeners: Array<(ev: MediaQueryListEvent) => void> = [];
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addEventListener: (_type: string, cb: (ev: MediaQueryListEvent) => void) => {
+        mediaListeners.push(cb);
+      },
+      removeEventListener: (_type: string, cb: (ev: MediaQueryListEvent) => void) => {
+        const idx = mediaListeners.indexOf(cb);
+        if (idx >= 0) mediaListeners.splice(idx, 1);
+      },
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+    }));
 
-    render(
-      <MemoryRouter initialEntries={["/studio"]}>
-        <TooltipProvider>
-          <AppShell />
-        </TooltipProvider>
-      </MemoryRouter>,
-    );
+    try {
+      render(
+        <MemoryRouter initialEntries={["/studio"]}>
+          <TooltipProvider>
+            <AppShell />
+          </TooltipProvider>
+        </MemoryRouter>,
+      );
 
-    expect(screen.queryByLabelText("主导航侧边栏")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("主导航侧边栏")).not.toBeInTheDocument();
 
-    const toggleBtn = screen.getByRole("button", { name: "切换导航侧边栏" });
-    fireEvent.click(toggleBtn);
+      const toggleBtn = screen.getByRole("button", { name: "切换导航侧边栏" });
+      toggleBtn.focus();
+      fireEvent.click(toggleBtn);
 
-    const overlay = screen.getByRole("dialog", { name: "工作台导航" });
-    expect(overlay.className).toContain("bow-glass");
+      const overlay = screen.getByRole("dialog", { name: "工作台导航" });
+      expect(overlay.className).toContain("bow-glass");
+      // Radix Sheet sets data-state="open" and moves focus inside modal
+      expect(overlay.getAttribute("data-state")).toBe("open");
+      expect(overlay.contains(document.activeElement)).toBe(true);
 
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "工作台导航" })).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("false");
+      // Escape dismisses modal and preserves docked preference
+      fireEvent.keyDown(overlay, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "工作台导航" })).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("false");
+
+      // Re-open and shrink viewport below 1024px -> must auto-close
+      fireEvent.click(toggleBtn);
+      expect(screen.getByRole("dialog", { name: "工作台导航" })).toBeInTheDocument();
+      act(() => {
+        for (const cb of [...mediaListeners]) {
+          cb({ matches: false } as MediaQueryListEvent);
+        }
+      });
+      expect(screen.queryByRole("dialog", { name: "工作台导航" })).not.toBeInTheDocument();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });
 
@@ -595,5 +636,35 @@ describe("De-hardcoding hygiene & SettingsPage appearance selector", () => {
         );
       }
     }
+  });
+
+  it("enforces >= 11px minimum type floor and zero low-contrast text-brand/hover-alpha combos across all pages and components", () => {
+    const collectTsx = (dir: string): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) results.push(...collectTsx(full));
+        else if (entry.name.endsWith(".tsx")) results.push(full);
+      }
+      return results;
+    };
+
+    const allFiles = [
+      ...collectTsx(path.join(srcDir, "pages")),
+      ...collectTsx(path.join(srcDir, "components")),
+    ];
+
+    const violations: string[] = [];
+    for (const filePath of allFiles) {
+      const rel = path.relative(srcDir, filePath).replace(/\\/g, "/");
+      const src = fs.readFileSync(filePath, "utf8");
+      if (src.includes("text-[10px]")) violations.push(`${rel}: contains text-[10px] (< 11px floor)`);
+      if (src.includes("hover:bg-brand/25")) violations.push(`${rel}: contains hover:bg-brand/25`);
+      if (src.includes("hover:bg-negative/30")) violations.push(`${rel}: contains hover:bg-negative/30`);
+      if (/bg-brand-soft[^\n"]*text-brand\b/.test(src) || /text-brand[^\n"]*bg-brand-soft/.test(src)) {
+        violations.push(`${rel}: pairs text-brand with bg-brand-soft (use text-accent-text)`);
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });

@@ -356,7 +356,7 @@ function BulletListEditor({
                           ),
                         )
                       }
-                      className="rounded-[6px] border border-border-control bg-surface-muted px-1.5 py-1 font-mono text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand cursor-pointer"
+                      className="rounded-[6px] border border-border-control bg-surface-muted px-1.5 py-1 font-mono text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand hover:text-accent-text cursor-pointer"
                     >
                       L{bullet.level}
                     </button>
@@ -418,7 +418,7 @@ function BulletListEditor({
         type="button"
         variant="ghost"
         size="xs"
-        className="text-brand hover:bg-brand-soft"
+        className="text-accent-text hover:bg-brand-soft"
         onClick={() =>
           onChange([
             ...bullets,
@@ -994,7 +994,7 @@ export function ResumeEditorPanel({
                 </span>
               </div>
               {linkedMatch && (
-                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-brand-border/60 bg-brand-soft px-3 py-2 text-xs text-brand">
+                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-brand-border/60 bg-brand-soft px-3 py-2 text-xs text-accent-text">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <Target className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate font-medium">
@@ -1236,7 +1236,7 @@ export function ResumeEditorPanel({
                     <Target className="h-3.5 w-3.5 shrink-0" />
                     <span>JD 推荐待插入 Claim 池</span>
                   </div>
-                  <Badge variant="info" className="px-1.5 py-0 text-[10px]">
+                  <Badge variant="info" className="px-1.5 py-0 text-[11px]">
                     {recommendedClaims.length} 条可补入
                   </Badge>
                 </div>
@@ -1253,7 +1253,7 @@ export function ResumeEditorPanel({
                         <span className="font-mono font-semibold text-brand">
                           {claim.id}
                         </span>
-                        <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                        <Badge variant="success" className="px-1.5 py-0 text-[11px]">
                           已确认
                         </Badge>
                       </div>
@@ -1543,7 +1543,7 @@ export function ResumeEditorPanel({
                                   type="button"
                                   variant="ghost"
                                   size="xs"
-                                  className="text-brand hover:bg-brand-soft"
+                                  className="text-accent-text hover:bg-brand-soft"
                                   onClick={() =>
                                     updateExp(exp.id, {
                                       sub_projects: [
@@ -1948,7 +1948,7 @@ export function ResumeEditorPanel({
                           className={cn(
                             "rounded-[8px] border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer",
                             active
-                              ? "border-brand-border bg-brand-soft text-brand"
+                              ? "border-brand-border bg-brand-soft text-accent-text"
                               : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                           )}
                         >
@@ -2149,7 +2149,7 @@ export function ResumeEditorPanel({
                       className={cn(
                         "rounded-[7px] border px-2.5 py-1 text-xs transition-colors cursor-pointer",
                         active
-                          ? "border-brand-border bg-brand-soft font-medium text-brand"
+                          ? "border-brand-border bg-brand-soft font-medium text-accent-text"
                           : "border-border-hairline bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                       )}
                     >

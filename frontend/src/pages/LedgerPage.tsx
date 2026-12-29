@@ -659,11 +659,13 @@ export function LedgerPage() {
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div
+            <button
               key={card.label}
+              type="button"
+              aria-pressed={card.active}
               onClick={() => setStatusFilter(card.targetFilter)}
               className={cn(
-                "bow-grouped-card flex cursor-pointer flex-col justify-between p-4 text-left transition-colors",
+                "bow-grouped-card flex cursor-pointer flex-col justify-between p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
                 card.active
                   ? "border-brand-border bg-brand-soft/45"
                   : "hover:border-border-control",
@@ -691,7 +693,7 @@ export function LedgerPage() {
                 {card.value}
               </div>
               <div className="mt-2 text-xs text-ink-muted">{card.sub}</div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -1011,7 +1013,7 @@ export function LedgerPage() {
                       className={cn(
                         "rounded-[7px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         active
-                          ? "border-brand-border bg-brand-soft text-brand"
+                          ? "border-brand-border bg-brand-soft text-accent-text"
                           : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                       )}
                     >

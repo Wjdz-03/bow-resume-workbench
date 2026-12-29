@@ -180,15 +180,18 @@ export function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!studioOverlayOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) {
         setStudioOverlayOpen(false);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [studioOverlayOpen]);
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }, []);
 
   const envReady =
     health !== null &&
@@ -399,47 +402,33 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Ephemeral Liquid Glass Floating Sidebar Overlay on /studio (never squeezes PanelGroup) */}
-      {isStudioRoute && studioOverlayOpen && (
-        <div className="fixed inset-0 z-40 hidden lg:block">
-          <div
-            aria-hidden="true"
-            onClick={() => setStudioOverlayOpen(false)}
-            className="fixed inset-0 bg-[var(--bow-overlay)]"
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="工作台导航"
-            className="bow-glass bow-glass-float elevation-float fixed inset-y-2.5 left-2.5 z-50 flex w-[248px] flex-col rounded-[16px] border"
-          >
-            <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border-hairline px-4">
-              <NavLink
-                to="/studio"
-                onClick={() => setStudioOverlayOpen(false)}
-                className="flex items-center gap-2.5"
-              >
-                <BowRibbonIcon className="h-7 w-7" />
-                <span className="text-[15px] font-semibold tracking-tight text-ink">
-                  Bow简历工作台
-                </span>
-              </NavLink>
-              <button
-                type="button"
-                aria-label="关闭导航"
-                onClick={() => setStudioOverlayOpen(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-muted/80 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+      {/* Ephemeral Radix Modal Liquid Glass Sidebar Overlay on /studio (focus-trapped, never squeezes PanelGroup) */}
+      <Sheet
+        open={isStudioRoute && studioOverlayOpen}
+        onOpenChange={setStudioOverlayOpen}
+      >
+        <SheetContent
+          side="left"
+          className="bow-glass-float w-[256px] p-0"
+        >
+          <SheetHeader className="border-b border-border-hairline px-4 py-3.5">
+            <div className="flex items-center gap-2.5">
+              <BowRibbonIcon className="h-7 w-7" />
+              <span className="text-[15px] font-semibold tracking-tight text-ink">
+                Bow简历工作台
+              </span>
             </div>
-            <SidebarNavGroups
-              pathname={location.pathname}
-              onNavigate={() => setStudioOverlayOpen(false)}
-            />
-          </div>
-        </div>
-      )}
+            <SheetTitle className="sr-only">工作台导航</SheetTitle>
+            <SheetDescription className="sr-only">
+              工作台主导航菜单
+            </SheetDescription>
+          </SheetHeader>
+          <SidebarNavGroups
+            pathname={location.pathname}
+            onNavigate={() => setStudioOverlayOpen(false)}
+          />
+        </SheetContent>
+      </Sheet>
 
       {/* Narrow Screen Navigation Drawer */}
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>

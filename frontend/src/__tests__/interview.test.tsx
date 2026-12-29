@@ -290,6 +290,12 @@ describe("InterviewPage Grill, Checkpoint Resume, Review & Push-to-Canvas", () =
     expect(await screen.findByText("模拟面试追问室")).toBeInTheDocument();
     expect(await screen.findByText(/完成 1 轮示例问答/)).toBeInTheDocument();
 
+    // Ensure <= 2 prominent solid bg-brand buttons render simultaneously in completed review state
+    const prominentButtons = screen
+      .getAllByRole("button")
+      .filter((btn) => btn.className.split(/\s+/).includes("bg-brand"));
+    expect(prominentButtons.length).toBeLessThanOrEqual(2);
+
     // Push weak claim back to resume canvas comments
     const pushBtn = screen.getAllByRole("button", { name: /推回简历批注/ })[0];
     fireEvent.click(pushBtn);

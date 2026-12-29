@@ -3,7 +3,7 @@
 - **更新日期**：2026-12-29
 - **当前基线**：`main` + `feat/apple-hig-ui-refactor`（已完成基于 `dickwu/apple-design-skill` 的全站 Apple HIG UI 重构与双主题极简体系）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md)
-- **当前验证基线**：后端 `pytest` **128 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **49 passed**（含 Alpha 混合 WCAG ≥ 4.5:1 双主题门禁、侧边栏双轨状态机与全站 HIG 审计）、`vite build` 构建成功，双主题 × 双分辨率（1440×900 & 1024×768）× 6 页实机截图零溢出、零控制台报错。
+- **当前验证基线**：后端 `pytest` **128 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **50 passed**（含 Alpha 混合 WCAG ≥ 4.5:1 双主题门禁、侧边栏双轨状态机、Radix 焦点陷阱覆盖层与全站 HIG 审计）、`vite build` 构建成功，双主题 × 双分辨率（1440×900 & 1024×768）× 6 页实机截图零溢出、零控制台报错。
 
 ---
 

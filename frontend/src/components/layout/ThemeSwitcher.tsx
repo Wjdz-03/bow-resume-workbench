@@ -109,7 +109,7 @@ export function ThemeSwitcher({
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <span className="truncate">{item.name}</span>
                     {item.badge && (
-                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
+                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-muted">
                         {item.badge}
                       </span>
                     )}
@@ -200,7 +200,7 @@ export function ThemeSwitcher({
                       {item.name}
                     </span>
                     {item.badge && (
-                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
+                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[11px] font-medium leading-none text-ink-muted">
                         {item.badge}
                       </span>
                     )}

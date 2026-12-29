@@ -481,7 +481,7 @@ export function StudioPage() {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <div className="max-w-md space-y-4 rounded-[16px] border border-border-hairline bg-surface p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-brand">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-accent-text">
             <FileText className="h-5 w-5" />
           </div>
           <div className="space-y-1.5">

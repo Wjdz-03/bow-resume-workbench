@@ -334,7 +334,7 @@ export function CommentSidebar({
                         onClick={() =>
                           void handleUpdateStatus(comment.id, "open")
                         }
-                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-brand transition-colors hover:bg-brand/25 cursor-pointer"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-accent-text transition-colors hover:bg-brand-soft/80 cursor-pointer"
                       >
                         <RotateCcw className="h-3 w-3" />
                         <span>重新打开</span>
@@ -346,7 +346,7 @@ export function CommentSidebar({
                     title="删除"
                     aria-label="删除"
                     onClick={() => void handleDelete(comment.id)}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative/30 cursor-pointer"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative-soft hover:brightness-95 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -277,7 +277,7 @@ function ClaimMultiSelect({
                           ? "success"
                           : "warning"
                       }
-                      className="px-1.5 py-0 text-[10px]"
+                      className="px-1.5 py-0 text-[11px]"
                     >
                       {claim.verification_status}
                     </Badge>
@@ -747,7 +747,7 @@ export function MatchesPage() {
                       </div>
                       <Badge
                         variant={VERDICT_BADGE[item.verdict]}
-                        className="shrink-0 text-[10px]"
+                        className="shrink-0 text-[11px]"
                       >
                         {item.verdict}
                       </Badge>
@@ -761,7 +761,7 @@ export function MatchesPage() {
                         )}
                       </div>
                       {item.captured_at && (
-                        <span className="font-mono text-[10px]">
+                        <span className="font-mono text-[11px]">
                           {item.captured_at}
                         </span>
                       )}
@@ -777,7 +777,7 @@ export function MatchesPage() {
         <div className="min-w-0 space-y-5">
           {!draft ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center rounded-[16px] border border-dashed border-border-control bg-surface p-10 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-brand">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-accent-text">
                 <Target className="h-5 w-5" />
               </div>
               <h2 className="text-base font-semibold text-ink">
@@ -1487,11 +1487,11 @@ export function MatchesPage() {
                             {r.title}
                           </div>
                           <div className="mt-1 flex items-center gap-1.5">
-                            <Badge variant="brand" className="text-[10px]">
+                            <Badge variant="brand" className="text-[11px]">
                               {AUDIENCE_LABELS[r.audience]}
                             </Badge>
                             {r.paired_resume_id && (
-                              <Badge variant="info" className="text-[10px]">
+                              <Badge variant="info" className="text-[11px]">
                                 双版配对
                               </Badge>
                             )}
@@ -1661,7 +1661,7 @@ export function MatchesPage() {
                           {card.title}
                         </span>
                         {card.badge && (
-                          <Badge variant="brand" className="px-1.5 py-0 text-[10px]">
+                          <Badge variant="brand" className="px-1.5 py-0 text-[11px]">
                             {card.badge}
                           </Badge>
                         )}

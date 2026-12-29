@@ -546,7 +546,7 @@ export function SettingsPage() {
                         {item.badge && (
                           <Badge
                             variant={active ? "brand" : "secondary"}
-                            className="px-1.5 py-0 text-[10px]"
+                            className="px-1.5 py-0 text-[11px]"
                           >
                             {item.badge}
                           </Badge>
