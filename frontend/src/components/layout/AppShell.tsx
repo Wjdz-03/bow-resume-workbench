@@ -5,14 +5,13 @@ import {
   BookOpenText,
   FlaskConical,
   Menu,
-  Moon,
   RotateCcw,
   Settings,
   Sparkles,
-  Sun,
   Target,
   X,
 } from "lucide-react";
+import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,16 +36,9 @@ const NAV_ITEMS = [
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];
 
-const THEME_STORAGE_KEY = "bow-workbench-theme";
-
 export function AppShell() {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">(() => {
-    if (typeof window === "undefined") return "dark";
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === "light" ? "light" : "dark";
-  });
 
   const mode = useWorkspaceStore((s) => s.mode);
   const health = useWorkspaceStore((s) => s.health);
@@ -64,15 +56,6 @@ export function AppShell() {
       void init();
     }
   }, [initialized, init]);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // ignore storage failure
-    }
-  }, [theme]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -129,14 +112,14 @@ export function AppShell() {
                     className={cn(
                       "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-semibold transition-colors",
                       isActive
-                        ? "bow-nav-active text-white"
+                        ? "bow-nav-active"
                         : "text-ink-secondary hover:bg-surface-raised hover:text-ink",
                     )}
                   >
                     <Icon
                       className={cn(
                         "h-4 w-4",
-                        isActive ? "text-white" : "text-brand",
+                        isActive ? "text-current" : "text-brand",
                       )}
                     />
                     <span>{label}</span>
@@ -239,19 +222,19 @@ export function AppShell() {
                   "正在读取后端健康状态"
                 ) : (
                   <div className="space-y-1 text-xs">
-                    <div className="font-semibold text-white">
+                    <div className="font-semibold text-tooltip-ink">
                       {envReady ? "本地导出环境已就绪" : "部分导出依赖需检查"}
                     </div>
-                    <div className="text-[#cbd5e1]">
+                    <div className="text-tooltip-muted">
                       ASu 模板资源：{health.asu_assets_ok ? "已就绪" : "缺失"}
                     </div>
-                    <div className="text-[#cbd5e1]">
+                    <div className="text-tooltip-muted">
                       导出脚本：{health.asu_scripts_ok ? "已就绪" : "缺失"}
                     </div>
-                    <div className="text-[#cbd5e1]">
+                    <div className="text-tooltip-muted">
                       Node 运行时：{health.node_ok ? "已就绪" : "缺失"}
                     </div>
-                    <div className="text-[#cbd5e1]">
+                    <div className="text-tooltip-muted">
                       无头浏览器：{health.browser_path ? "已检测到" : "未检测到"}
                     </div>
                   </div>
@@ -259,46 +242,13 @@ export function AppShell() {
               </TooltipContent>
             </Tooltip>
 
-            {/* Dark / Light Theme Switcher */}
-            <div
-              className="hidden items-center rounded-[8px] border border-border-hairline bg-surface-muted p-0.5 sm:inline-flex"
-              role="group"
-              aria-label="界面明暗主题切换"
-            >
-              <button
-                type="button"
-                aria-label="切换浅色模式"
-                aria-pressed={theme === "light"}
-                onClick={() => setTheme("light")}
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-[6px] transition-colors cursor-pointer",
-                  theme === "light"
-                    ? "bg-surface-active text-warning"
-                    : "text-ink-muted hover:text-ink",
-                )}
-              >
-                <Sun className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                aria-label="切换暗夜模式"
-                aria-pressed={theme === "dark"}
-                onClick={() => setTheme("dark")}
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-[6px] transition-colors cursor-pointer",
-                  theme === "dark"
-                    ? "bg-surface-active text-brand"
-                    : "text-ink-muted hover:text-ink",
-                )}
-              >
-                <Moon className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            {/* Extensible Multi-Theme Menu Switcher */}
+            <ThemeSwitcher variant="popover" />
           </div>
         </div>
 
-        {/* Signature 2px luminous gradient ribbon divider */}
-        <div className="bow-ribbon-line h-[2px] w-full" aria-hidden="true" />
+        {/* Theme divider (2px neon ribbon in midnight-ribbon, 1px hairline in warm-paper) */}
+        <div className="bow-ribbon-line w-full" aria-hidden="true" />
       </header>
 
       {/* Global Error Alert Banner */}
@@ -354,7 +304,7 @@ export function AppShell() {
                     className={cn(
                       "flex h-10 items-center gap-2.5 rounded-[10px] px-3.5 text-sm font-semibold transition-colors",
                       isActive
-                        ? "bow-nav-active text-white"
+                        ? "bow-nav-active"
                         : "text-ink-secondary hover:bg-surface-raised hover:text-ink",
                     )}
                   >
@@ -397,25 +347,12 @@ export function AppShell() {
                   <span>重置演示数据</span>
                 </Button>
               )}
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-ink-muted">界面主题</span>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-                >
-                  {theme === "dark" ? (
-                    <>
-                      <Sun className="h-3.5 w-3.5 text-warning" />
-                      <span>切至浅色</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="h-3.5 w-3.5 text-brand" />
-                      <span>切至暗夜</span>
-                    </>
-                  )}
-                </Button>
+              <div className="space-y-2 pt-1">
+                <div className="text-xs font-medium text-ink-muted">界面主题</div>
+                <ThemeSwitcher
+                  variant="list"
+                  onSelectAfter={() => setMobileNavOpen(false)}
+                />
               </div>
             </div>
           </div>

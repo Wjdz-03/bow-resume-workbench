@@ -3,7 +3,7 @@ workspace/
 workspace_demo/
 .env
 .env.local
-ui/
+/ui/
 
 # SDD orchestration scratch
 .superpowers/

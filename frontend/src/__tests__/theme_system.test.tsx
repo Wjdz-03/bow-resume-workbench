@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { MemoryRouter } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppShell } from "@/components/layout/AppShell";
+import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import {
   DEFAULT_THEME_ID,
   LEGACY_THEME_ALIASES,
@@ -212,5 +218,66 @@ describe("Modular theme CSS packages & warm-paper WCAG AA contrast", () => {
       const ratio = contrastRatio(fg, bg);
       expect(ratio, `${label} (${fg} on ${bg}) contrast ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("ThemeSwitcher & AppShell integration", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useThemeStore.getState().setTheme("midnight-ribbon");
+    useWorkspaceStore.setState({
+      initialized: true,
+      mode: "demo",
+      switchingMode: false,
+      loading: false,
+      error: null,
+      health: {
+        status: "ok",
+        mode: "demo",
+        asu_assets_ok: true,
+        asu_scripts_ok: true,
+        node_ok: true,
+        browser_path: "C:/edge.exe",
+        workspace_dir: "E:/demo",
+      },
+    });
+  });
+
+  it("opens extensible theme popover in AppShell and switches to warm-paper with DOM and localStorage persistence", () => {
+    render(
+      <MemoryRouter initialEntries={["/studio"]}>
+        <TooltipProvider>
+          <AppShell />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "切换界面主题" });
+    fireEvent.click(trigger);
+
+    for (const theme of THEME_REGISTRY) {
+      expect(screen.getByText(theme.name)).toBeInTheDocument();
+      expect(screen.getByText(theme.description)).toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: /护眼简约/ }));
+
+    expect(useThemeStore.getState().themeId).toBe("warm-paper");
+    expect(document.documentElement.dataset.theme).toBe("warm-paper");
+    expect(document.documentElement.dataset.colorScheme).toBe("light");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("warm-paper");
+  });
+
+  it("renders all registered themes in compact list variant and fires onSelectAfter", () => {
+    const onSelectAfter = vi.fn();
+    render(<ThemeSwitcher variant="list" onSelectAfter={onSelectAfter} />);
+
+    const warmBtn = screen.getByRole("button", { name: /护眼简约/ });
+    expect(warmBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(warmBtn);
+
+    expect(useThemeStore.getState().themeId).toBe("warm-paper");
+    expect(warmBtn).toHaveAttribute("aria-pressed", "true");
+    expect(onSelectAfter).toHaveBeenCalledTimes(1);
   });
 });

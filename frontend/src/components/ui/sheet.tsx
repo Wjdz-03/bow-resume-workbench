@@ -15,7 +15,7 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-[#080c19]/65 transition-opacity", className)}
+    className={cn("fixed inset-0 z-50 bg-[var(--bow-overlay)] transition-opacity", className)}
     {...props}
   />
 ));
