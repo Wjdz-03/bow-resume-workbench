@@ -2,9 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
+  Ban,
+  Check,
   CheckCircle2,
+  Clock,
   Download,
   ExternalLink,
+  Layers,
   Plus,
   Search,
   ShieldCheck,
@@ -12,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -192,6 +197,7 @@ function formatShortDate(raw?: string | null): string {
 
 export function LedgerPage() {
   const claims = useWorkspaceStore((s) => s.claims);
+  const resumesCount = useWorkspaceStore((s) => s.resumes.length);
   const loading = useWorkspaceStore((s) => s.loading);
   const fetchClaims = useWorkspaceStore((s) => s.fetchClaims);
   const upsertClaim = useWorkspaceStore((s) => s.upsertClaim);
@@ -515,48 +521,75 @@ export function LedgerPage() {
     }));
   };
 
-  const summaryCells: Array<{
-    label: string;
-    value: number;
-    targetFilter: StatusFilter;
-    active: boolean;
-  }> = [
+  /* 4 vivid colored KPI cards matching ui/2.jpeg */
+  const kpiCards = [
     {
       label: "全部条目",
       value: counts.total,
-      targetFilter: "all",
+      sub: `关联 ${resumesCount} 份简历版本`,
+      targetFilter: "all" as StatusFilter,
       active: statusFilter === "all",
+      icon: Layers,
+      cardCls:
+        "border-[#6366f1]/45 bg-gradient-to-br from-[#232952] to-[#1a1f3d] hover:border-[#818cf8]/80",
+      activeRing: "ring-2 ring-[#818cf8]/50",
+      valueCls: "text-[#a5b4fc]",
+      iconCls: "bg-[#6366f1] text-white",
     },
     {
       label: "已确认",
       value: counts.confirmed,
-      targetFilter: "已确认",
+      sub: "证据链已核验通过",
+      targetFilter: "已确认" as StatusFilter,
       active: statusFilter === "已确认",
+      icon: Check,
+      cardCls:
+        "border-[#10b981]/45 bg-gradient-to-br from-[#143937] to-[#132933] hover:border-[#34d399]/80",
+      activeRing: "ring-2 ring-[#34d399]/50",
+      valueCls: "text-[#6ee7b7]",
+      iconCls: "bg-[#10b981] text-white",
     },
     {
       label: "待确认",
       value: counts.pending,
-      targetFilter: "待确认",
+      sub: "需补全证据或面试细节",
+      targetFilter: "待确认" as StatusFilter,
       active: statusFilter === "待确认",
+      icon: Clock,
+      cardCls:
+        "border-[#f59e0b]/45 bg-gradient-to-br from-[#3b321d] to-[#262321] hover:border-[#fbbf24]/80",
+      activeRing: "ring-2 ring-[#fbbf24]/50",
+      valueCls: "text-[#fde68a]",
+      iconCls: "bg-[#f59e0b] text-white",
     },
     {
       label: "已过期 / 不采用",
       value: counts.inactive,
-      targetFilter: "已过期",
+      sub: "历史归档或暂停展示",
+      targetFilter: "已过期" as StatusFilter,
       active: statusFilter === "已过期" || statusFilter === "不采用",
+      icon: Ban,
+      cardCls:
+        "border-[#f43f5e]/45 bg-gradient-to-br from-[#402131] to-[#281b2a] hover:border-[#fb7185]/80",
+      activeRing: "ring-2 ring-[#fb7185]/50",
+      valueCls: "text-[#fda4af]",
+      iconCls: "bg-[#f43f5e] text-white",
     },
   ];
 
   return (
-    <div className="mx-auto max-w-[1260px] space-y-6 px-5 py-6 md:px-7 md:py-7">
-      {/* Page Header Row */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-ink">
-            事实账本
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-muted">
-            简历条目的唯一事实源（Claim Ledger）：记录原始证据、责任边界与面试追问细节。
+    <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
+      {/* Page Header Row matching ui/2.jpeg */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <div className="flex items-center gap-2">
+            <BowRibbonIcon className="h-6 w-6" />
+            <h1 className="text-[24px] font-bold tracking-tight text-ink">
+              事实账本
+            </h1>
+          </div>
+          <p className="text-[13px] text-ink-muted">
+            简历唯一事实源管理 · 严格记录原始证据、责任边界与面试追问细节
           </p>
         </div>
 
@@ -564,14 +597,15 @@ export function LedgerPage() {
           <Button
             variant="outline"
             size="sm"
+            className="border-[#6366f1]/55 bg-[#202749] text-[#c7d2fe] hover:bg-[#2a3360]"
             disabled={validating}
             onClick={() => void handleValidateLedger()}
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#818cf8]" />
             <span>{validating ? "校验中..." : "校验账本"}</span>
           </Button>
           <Button
-            variant="outline"
+            variant="cyan"
             size="sm"
             onClick={() => {
               setImportErrors([]);
@@ -582,7 +616,7 @@ export function LedgerPage() {
             <span>导入 JSON</span>
           </Button>
           <Button
-            variant="outline"
+            variant="indigo"
             size="sm"
             onClick={() => void handleExportLedger()}
           >
@@ -601,7 +635,7 @@ export function LedgerPage() {
         <div
           role="status"
           className={cn(
-            "rounded-[8px] border px-4 py-3 text-[13px]",
+            "rounded-[10px] border px-4 py-3 text-[13px]",
             banner.kind === "success"
               ? "border-positive-border bg-positive-soft text-positive"
               : "border-negative-border bg-negative-soft text-negative",
@@ -636,35 +670,49 @@ export function LedgerPage() {
         </div>
       )}
 
-      {/* Unified 4-Cell Hairline-Divided Evidence Readiness Strip */}
-      <div className="grid grid-cols-2 divide-y divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        {summaryCells.map((cell) => (
-          <div
-            key={cell.label}
-            onClick={() => setStatusFilter(cell.targetFilter)}
-            className={cn(
-              "relative cursor-pointer px-5 py-4 transition-colors hover:bg-surface-raised",
-              cell.active && "bg-surface-raised/70",
-            )}
-          >
-            <div className="text-xs font-medium text-ink-muted">
-              {cell.label}
+      {/* 4 Vivid Colored KPI Cards matching ui/2.jpeg */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              onClick={() => setStatusFilter(card.targetFilter)}
+              className={cn(
+                "relative flex cursor-pointer flex-col justify-between rounded-[14px] border p-4 transition-colors",
+                card.cardCls,
+                card.active && card.activeRing,
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[13px] font-medium text-[#e2e8f0]">
+                  {card.label}
+                </span>
+                <span
+                  className={cn(
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]",
+                    card.iconCls,
+                  )}
+                >
+                  <Icon className="h-4 w-4" strokeWidth={2.2} />
+                </span>
+              </div>
+              <div
+                className={cn(
+                  "mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums",
+                  card.valueCls,
+                )}
+              >
+                {card.value}
+              </div>
+              <div className="mt-2.5 text-xs text-[#9fb0cb]">{card.sub}</div>
             </div>
-            <div className="mt-1.5 text-[28px] font-normal leading-none tracking-tight text-ink tabular-nums">
-              {cell.value}
-            </div>
-            {cell.active && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[2px] bg-brand"
-              />
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Filter & Search Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Filter & Search Toolbar Container */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border-hairline bg-surface px-3.5 py-2.5">
         <div
           className="inline-flex flex-wrap items-center gap-1"
           role="group"
@@ -680,9 +728,9 @@ export function LedgerPage() {
                 aria-pressed={active}
                 onClick={() => setStatusFilter(status)}
                 className={cn(
-                  "h-8 rounded-[6px] px-3 text-[13px] font-medium transition-colors cursor-pointer",
+                  "h-8 rounded-[8px] px-3 text-[13px] font-medium transition-colors cursor-pointer",
                   active
-                    ? "bg-surface-active text-ink"
+                    ? "bow-rose-pill text-white"
                     : "text-ink-muted hover:bg-surface-raised hover:text-ink",
                 )}
               >
@@ -692,9 +740,9 @@ export function LedgerPage() {
           })}
         </div>
 
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="按分类筛选">
+            <SelectTrigger className="h-8 w-40 text-[13px]" aria-label="按分类筛选">
               <SelectValue placeholder="全部分类" />
             </SelectTrigger>
             <SelectContent>
@@ -707,132 +755,139 @@ export function LedgerPage() {
             </SelectContent>
           </Select>
 
-          <div className="relative w-full min-w-[220px] max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+          <div className="relative w-full min-w-[230px] max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索 ID、标签、事实或边界..."
-              className="h-8 pl-8 text-[13px]"
+              placeholder="搜索编号、候选表述、证据关键词..."
+              className="h-8 pl-8.5 text-[13px]"
             />
           </div>
         </div>
       </div>
 
-      {/* Editorial Rule-Divided Claims Table (no header fill band, no zebra striping) */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border-hairline text-xs font-medium text-ink-muted">
-              <th className="w-44 py-2.5 pr-4 font-medium">编号 / 分类</th>
-              <th className="py-2.5 pr-5 font-medium">候选表述与原始事实</th>
-              <th className="w-32 py-2.5 pr-4 font-medium">责任层级</th>
-              <th className="w-24 py-2.5 pr-4 font-medium">核验状态</th>
-              <th className="w-44 py-2.5 pr-4 font-medium">标签</th>
-              <th className="w-28 py-2.5 text-right font-medium">最近核验</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-rule">
-            {loading && claims.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="py-14 text-center text-[13px] text-ink-muted"
-                >
-                  正在加载事实账本...
-                </td>
+      {/* Claims Table matching ui/2.jpeg */}
+      <div className="overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border-hairline bg-surface-raised/60 text-xs font-medium text-ink-muted">
+                <th className="w-44 px-4 py-3 font-medium">编号 / 分类</th>
+                <th className="px-4 py-3 font-medium">候选表述与原始事实</th>
+                <th className="w-32 px-4 py-3 font-medium">责任层级</th>
+                <th className="w-28 px-4 py-3 font-medium">核验状态</th>
+                <th className="w-44 px-4 py-3 font-medium">标签</th>
+                <th className="w-32 px-4 py-3 text-right font-medium">最近核验</th>
               </tr>
-            ) : filteredClaims.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={6}
-                  className="py-14 text-center text-[13px] text-ink-muted"
-                >
-                  {claims.length === 0
-                    ? "当前工作区暂无事实条目，点击右上角「新增事实」开始录入。"
-                    : "没有符合当前筛选条件的事实条目。"}
-                </td>
-              </tr>
-            ) : (
-              filteredClaims.map((claim) => (
-                <tr
-                  key={claim.id}
-                  tabIndex={0}
-                  onClick={() => openEditDrawer(claim)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openEditDrawer(claim);
-                    }
-                  }}
-                  className="group cursor-pointer transition-colors hover:bg-surface-raised focus-visible:bg-brand-soft/45 focus-visible:outline-none"
-                >
-                  <td className="py-3.5 pr-4 align-top">
-                    <div className="whitespace-nowrap font-mono text-[13px] font-medium text-brand">
-                      {claim.id}
-                    </div>
-                    <div className="mt-1 text-xs text-ink-muted">
-                      {claim.category || "未分类"}
-                    </div>
-                  </td>
-                  <td className="py-3.5 pr-5 align-top">
-                    <div className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">
-                      {claim.candidate_wording}
-                    </div>
-                    <div className="mt-1 line-clamp-1 text-[13px] text-ink-muted">
-                      {claim.source_fact}
-                    </div>
-                  </td>
-                  <td className="py-3.5 pr-4 align-top">
-                    <span className="text-[13px] text-ink-secondary">
-                      {claim.responsibility_level}
-                    </span>
-                  </td>
-                  <td className="py-3.5 pr-4 align-top">
-                    <Badge variant={STATUS_BADGE_VARIANT[claim.verification_status]}>
-                      {claim.verification_status}
-                    </Badge>
-                  </td>
-                  <td className="py-3.5 pr-4 align-top">
-                    <div className="flex flex-wrap gap-1.5">
-                      {claim.tags.length === 0 ? (
-                        <span className="text-xs text-ink-faint">—</span>
-                      ) : (
-                        claim.tags.slice(0, 3).map((tag) => (
-                          <Badge
-                            key={tag}
-                            variant="outline"
-                            className="border-border-hairline px-2 py-0.5 text-xs font-normal text-ink-secondary"
-                          >
-                            {tag}
-                          </Badge>
-                        ))
-                      )}
-                      {claim.tags.length > 3 && (
-                        <span className="self-center text-xs tabular-nums text-ink-muted">
-                          +{claim.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-3.5 text-right align-top">
-                    <span className="whitespace-nowrap tabular-nums text-[13px] text-ink-muted">
-                      {formatShortDate(claim.last_verified)}
-                    </span>
+            </thead>
+            <tbody className="divide-y divide-border-rule">
+              {loading && claims.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-4 py-14 text-center text-[13px] text-ink-muted"
+                  >
+                    正在加载事实账本...
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : filteredClaims.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-4 py-14 text-center text-[13px] text-ink-muted"
+                  >
+                    {claims.length === 0
+                      ? "当前工作区暂无事实条目，点击右上角「新增事实」开始录入。"
+                      : "没有符合当前筛选条件的事实条目。"}
+                  </td>
+                </tr>
+              ) : (
+                filteredClaims.map((claim) => (
+                  <tr
+                    key={claim.id}
+                    tabIndex={0}
+                    onClick={() => openEditDrawer(claim)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openEditDrawer(claim);
+                      }
+                    }}
+                    className={cn(
+                      "group cursor-pointer transition-colors hover:bg-brand-soft/60 focus-visible:bg-brand-soft focus-visible:outline-none",
+                      editingId === claim.id && drawerOpen && "bg-brand-soft/75",
+                    )}
+                  >
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="whitespace-nowrap font-mono text-[13px] font-semibold text-ink">
+                        {claim.id}
+                      </div>
+                      <div className="mt-1.5">
+                        <span className="inline-flex items-center rounded-[5px] border border-brand-border bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">
+                          {claim.category || "未分类"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">
+                        {claim.candidate_wording}
+                      </div>
+                      <div className="mt-1 line-clamp-1 text-xs text-ink-muted">
+                        原始：{claim.source_fact}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <span className="text-[13px] text-ink-secondary">
+                        {claim.responsibility_level}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <Badge variant={STATUS_BADGE_VARIANT[claim.verification_status]}>
+                        {claim.verification_status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-wrap gap-1.5">
+                        {claim.tags.length === 0 ? (
+                          <span className="text-xs text-ink-faint">—</span>
+                        ) : (
+                          claim.tags.slice(0, 3).map((tag) => (
+                            <Badge
+                              key={tag}
+                              variant="info"
+                              className="rounded-[5px] px-2 py-0.5 text-[11px]"
+                            >
+                              {tag}
+                            </Badge>
+                          ))
+                        )}
+                        {claim.tags.length > 3 && (
+                          <span className="self-center text-xs tabular-nums text-ink-muted">
+                            +{claim.tags.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-right align-top">
+                      <span className="whitespace-nowrap tabular-nums text-[13px] text-ink-secondary">
+                        {formatShortDate(claim.last_verified)}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      {/* Quiet table summary footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline pt-3 text-xs text-ink-muted">
-        <span className="tabular-nums">
-          当前显示 {filteredClaims.length} / {claims.length} 条事实记录
-        </span>
-        <span>点击任意一行可展开编辑原始证据、责任边界与面试追问细节</span>
+        {/* Quiet table summary footer */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-surface-muted/50 px-4 py-2.5 text-xs text-ink-muted">
+          <span className="tabular-nums">
+            当前显示 {filteredClaims.length} / {claims.length} 条事实记录
+          </span>
+          <span>点击任意一行可从右侧展开编辑原始证据、责任边界与面试追问细节</span>
+        </div>
       </div>
 
       {/* Slide-over Claim Editor Drawer */}
@@ -841,7 +896,7 @@ export function LedgerPage() {
           <SheetHeader>
             <div className="flex items-center gap-2">
               <SheetTitle>
-                {isNewClaim ? "新增事实条目" : `编辑事实 · ${draft.id}`}
+                {isNewClaim ? "新增事实条目" : `事实详情与核验 · ${draft.id}`}
               </SheetTitle>
               {!isNewClaim && (
                 <Badge variant={STATUS_BADGE_VARIANT[draft.verificationStatus]}>
@@ -858,7 +913,7 @@ export function LedgerPage() {
             {drawerError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative"
+                className="flex items-center gap-2 rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{drawerError}</span>
@@ -878,7 +933,7 @@ export function LedgerPage() {
                   placeholder="留空自动生成"
                   className={cn(
                     "font-mono text-[13px]",
-                    !isNewClaim && "bg-surface-raised text-ink-muted",
+                    !isNewClaim && "opacity-75",
                   )}
                 />
               </div>
@@ -986,10 +1041,10 @@ export function LedgerPage() {
                       type="button"
                       onClick={() => toggleAllowedUse(choice)}
                       className={cn(
-                        "rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[7px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         active
                           ? "border-brand-border bg-brand-soft text-brand"
-                          : "border-border-control bg-white text-ink-secondary hover:bg-surface-raised",
+                          : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                       )}
                     >
                       {choice}
@@ -1130,7 +1185,7 @@ export function LedgerPage() {
                 </Button>
               </div>
               {draft.sources.length === 0 ? (
-                <div className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-3 py-3 text-xs text-ink-muted">
+                <div className="rounded-[8px] border border-dashed border-border-control bg-surface-muted px-3 py-3 text-xs text-ink-muted">
                   暂未添加来源记录。
                 </div>
               ) : (
@@ -1138,7 +1193,7 @@ export function LedgerPage() {
                   {draft.sources.map((source, idx) => (
                     <div
                       key={idx}
-                      className="space-y-2 rounded-[8px] bg-surface-raised p-3"
+                      className="space-y-2 rounded-[8px] border border-border-hairline bg-surface-raised p-3"
                     >
                       <div className="grid grid-cols-[110px_1fr_auto] items-center gap-2">
                         <Input
@@ -1183,7 +1238,7 @@ export function LedgerPage() {
                             onChange={(e) =>
                               updateSource(idx, { public: e.target.checked })
                             }
-                            className="rounded border-border-control accent-[#185E70]"
+                            className="rounded border-border-control accent-[#ec4899]"
                           />
                           <span>公开</span>
                         </label>
@@ -1213,7 +1268,7 @@ export function LedgerPage() {
                 <Separator />
                 <div className="space-y-2">
                   <div className="text-[13px] font-semibold text-ink">
-                    简历引用位置
+                    简历引用跳转
                   </div>
                   {loadingRefs ? (
                     <div className="text-xs text-ink-muted">正在查询引用...</div>
@@ -1227,7 +1282,7 @@ export function LedgerPage() {
                         <Link
                           key={`${ref.resume_id}-${ref.node_id}-${idx}`}
                           to={`/studio/${ref.resume_id}`}
-                          className="flex items-start justify-between gap-3 rounded-[8px] border border-border-hairline bg-white px-3 py-2.5 text-xs transition-colors hover:border-brand-border hover:bg-brand-soft/40"
+                          className="flex items-start justify-between gap-3 rounded-[8px] border border-border-hairline bg-surface-raised px-3 py-2.5 text-xs transition-colors hover:border-brand-border hover:bg-brand-soft/60"
                         >
                           <div className="min-w-0">
                             <div className="font-medium text-ink">
@@ -1237,7 +1292,7 @@ export function LedgerPage() {
                               {ref.node_id}
                             </div>
                           </div>
-                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                         </Link>
                       ))}
                     </div>
@@ -1313,14 +1368,14 @@ export function LedgerPage() {
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 rounded-[6px] border border-border-hairline bg-surface-muted p-0.5">
+              <div className="inline-flex items-center gap-1 rounded-[8px] border border-border-hairline bg-surface-muted p-0.5">
                 <button
                   type="button"
                   onClick={() => setImportMode("merge")}
                   className={cn(
-                    "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                     importMode === "merge"
-                      ? "bg-white text-ink"
+                      ? "bg-surface-active text-ink"
                       : "text-ink-muted hover:text-ink",
                   )}
                 >
@@ -1330,9 +1385,9 @@ export function LedgerPage() {
                   type="button"
                   onClick={() => setImportMode("replace")}
                   className={cn(
-                    "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                     importMode === "replace"
-                      ? "bg-white text-negative"
+                      ? "bg-negative-soft text-negative"
                       : "text-ink-muted hover:text-ink",
                   )}
                 >
@@ -1371,7 +1426,7 @@ export function LedgerPage() {
             />
 
             {importErrors.length > 0 && (
-              <div className="max-h-36 overflow-y-auto rounded-[6px] border border-negative-border bg-negative-soft p-3 text-xs text-negative">
+              <div className="max-h-36 overflow-y-auto rounded-[8px] border border-negative-border bg-negative-soft p-3 text-xs text-negative">
                 <div className="font-medium">导入校验未通过：</div>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {importErrors.map((err, idx) => (

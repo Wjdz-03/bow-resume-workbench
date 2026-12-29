@@ -15,14 +15,14 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-[#141517]/28 transition-opacity", className)}
+    className={cn("fixed inset-0 z-50 bg-[#080c19]/65 transition-opacity", className)}
     {...props}
   />
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "elevation-float fixed z-50 flex flex-col bg-white border-border-hairline text-ink outline-none",
+  "elevation-float fixed z-50 flex flex-col bg-surface border-brand-border/60 text-ink outline-none",
   {
     variants: {
       side: {
@@ -56,7 +56,7 @@ const SheetContent = React.forwardRef<
       {children}
       <SheetPrimitive.Close
         aria-label="关闭抽屉"
-        className="absolute right-4 top-4 rounded-[6px] p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 cursor-pointer"
+        className="absolute right-4 top-4 rounded-[7px] p-1.5 text-ink-muted transition-colors hover:bg-surface-active hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
       >
         <X className="h-4 w-4" />
       </SheetPrimitive.Close>
@@ -87,7 +87,7 @@ function SheetFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-t border-border-hairline bg-surface-raised px-6 py-3.5",
+        "flex items-center justify-between gap-2 border-t border-border-hairline bg-surface-muted px-6 py-3.5",
         className,
       )}
       {...props}

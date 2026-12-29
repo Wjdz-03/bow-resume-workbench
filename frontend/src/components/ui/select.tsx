@@ -14,7 +14,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[6px] border border-border-control bg-white px-3 py-1.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-ink-muted [&>span]:truncate cursor-pointer",
+      "flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-[8px] border border-border-control bg-surface-muted px-3 py-1.5 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:opacity-55 [&>span]:truncate cursor-pointer",
       className,
     )}
     {...props}
@@ -59,7 +59,8 @@ const SelectScrollDownButton = React.forwardRef<
     <ChevronDown className="h-3.5 w-3.5" />
   </SelectPrimitive.ScrollDownButton>
 ));
-SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayName;
+SelectScrollDownButton.displayName =
+  SelectPrimitive.ScrollDownButton.displayName;
 
 const SelectContent = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Content>,
@@ -70,7 +71,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "elevation-float relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-[8px] border border-border-hairline bg-white text-ink",
+        "elevation-float relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-[10px] border border-border-control bg-surface text-ink",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
         className,
@@ -112,7 +113,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-[5px] py-1.5 pl-2.5 pr-8 text-[13px] text-ink outline-none focus:bg-surface-muted focus:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-[6px] py-1.5 pl-2.5 pr-8 text-[13px] text-ink outline-none focus:bg-surface-active focus:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}
     {...props}

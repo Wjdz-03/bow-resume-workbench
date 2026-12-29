@@ -140,9 +140,7 @@ export function ExportDialog({
           <DialogTitle className="flex items-center gap-2">
             <Download className="h-4 w-4 text-brand" />
             <span>导出简历</span>
-            <Badge variant="outline" className="font-normal">
-              {AUDIENCE_LABELS[resume.audience]}
-            </Badge>
+            <Badge variant="brand">{AUDIENCE_LABELS[resume.audience]}</Badge>
           </DialogTitle>
           <DialogDescription>
             正式投递版将执行证据与占位符门禁校验；草稿版文件名自动附加 -DRAFT 后缀。
@@ -186,10 +184,10 @@ export function ExportDialog({
                       }
                     }}
                     className={cn(
-                      "flex flex-col items-start gap-1.5 rounded-[8px] border p-3 text-left transition-colors cursor-pointer",
+                      "flex flex-col items-start gap-1.5 rounded-[10px] border p-3 text-left transition-colors cursor-pointer",
                       active
-                        ? "border-brand bg-brand-soft/45"
-                        : "border-border-hairline bg-white hover:bg-surface-raised",
+                        ? "border-brand bg-brand-soft"
+                        : "border-border-hairline bg-surface-raised/60 hover:bg-surface-raised",
                     )}
                   >
                     <Icon
@@ -211,7 +209,7 @@ export function ExportDialog({
           </div>
 
           {format === "latex" && (
-            <div className="space-y-2 rounded-[8px] bg-surface-raised p-3.5">
+            <div className="space-y-2 rounded-[10px] border border-border-hairline bg-surface-muted p-3.5">
               <div className="text-xs font-medium text-ink-secondary">
                 选择 LaTeX 母版
               </div>
@@ -222,10 +220,10 @@ export function ExportDialog({
                     <label
                       key={tpl.id}
                       className={cn(
-                        "flex cursor-pointer items-start gap-2 rounded-[6px] border p-2.5 transition-colors",
+                        "flex cursor-pointer items-start gap-2 rounded-[8px] border p-2.5 transition-colors",
                         active
-                          ? "border-brand bg-white"
-                          : "border-border-hairline bg-white/80 hover:bg-white",
+                          ? "border-brand bg-brand-soft"
+                          : "border-border-hairline bg-surface-raised hover:bg-surface-active",
                       )}
                     >
                       <input
@@ -239,7 +237,7 @@ export function ExportDialog({
                             clearOutcome();
                           }
                         }}
-                        className="mt-0.5 accent-[#185E70]"
+                        className="mt-0.5 accent-[#ec4899]"
                       />
                       <div>
                         <div className="text-xs font-medium text-ink">
@@ -268,10 +266,10 @@ export function ExportDialog({
                   }
                 }}
                 className={cn(
-                  "rounded-[8px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
+                  "rounded-[10px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                   mode === "final"
-                    ? "border-brand bg-brand-soft/45 text-ink"
-                    : "border-border-hairline bg-white text-ink-secondary hover:bg-surface-raised",
+                    ? "border-brand bg-brand-soft text-ink"
+                    : "border-border-hairline bg-surface-raised/60 text-ink-secondary hover:bg-surface-raised",
                 )}
               >
                 <div className="text-[13px] font-semibold">正式投递版</div>
@@ -288,10 +286,10 @@ export function ExportDialog({
                   }
                 }}
                 className={cn(
-                  "rounded-[8px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
+                  "rounded-[10px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                   mode === "draft"
                     ? "border-warning-border bg-warning-soft text-warning"
-                    : "border-border-hairline bg-white text-ink-secondary hover:bg-surface-raised",
+                    : "border-border-hairline bg-surface-raised/60 text-ink-secondary hover:bg-surface-raised",
                 )}
               >
                 <div className="text-[13px] font-semibold">
@@ -305,7 +303,7 @@ export function ExportDialog({
           </div>
 
           {blockedReport && (
-            <div className="space-y-2.5 rounded-[8px] border border-negative-border bg-negative-soft p-3.5">
+            <div className="space-y-2.5 rounded-[10px] border border-negative-border bg-negative-soft p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[13px] font-semibold text-negative">
                   <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -318,7 +316,7 @@ export function ExportDialog({
                   variant="outline"
                   disabled={exporting}
                   onClick={() => void executeExport("draft")}
-                  className="border-negative-border bg-white text-negative hover:bg-negative-soft"
+                  className="border-negative-border bg-surface text-negative hover:bg-negative-soft"
                 >
                   改导出草稿版
                 </Button>
@@ -327,7 +325,7 @@ export function ExportDialog({
                 {blockedReport.issues.map((issue, idx) => (
                   <li
                     key={`${issue.code}-${issue.node_id}-${idx}`}
-                    className="flex items-start justify-between gap-2 rounded-[6px] border border-negative-border bg-white px-3 py-2 text-xs"
+                    className="flex items-start justify-between gap-2 rounded-[8px] border border-negative-border/60 bg-surface px-3 py-2 text-xs"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-1.5">
@@ -363,13 +361,13 @@ export function ExportDialog({
           )}
 
           {errorMessage && !blockedReport && (
-            <div className="rounded-[6px] border border-negative-border bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
+            <div className="rounded-[8px] border border-negative-border bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
               {errorMessage}
             </div>
           )}
 
           {result && (
-            <div className="flex items-center justify-between gap-3 rounded-[8px] border border-positive-border bg-positive-soft p-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-[10px] border border-positive-border bg-positive-soft p-3.5">
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-1.5 text-[13px] font-semibold text-positive">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />

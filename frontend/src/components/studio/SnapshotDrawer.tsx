@@ -84,14 +84,14 @@ export function SnapshotDrawer({
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <History className="h-4 w-4 text-brand" />
-            <span>版本快照</span>
+            <span>历史快照</span>
           </SheetTitle>
           <SheetDescription>
             保存关键改稿节点，随时回滚历史内容或重新下载导出产物。
           </SheetDescription>
         </SheetHeader>
 
-        <div className="border-b border-border-hairline bg-surface-raised px-6 py-3.5">
+        <div className="border-b border-border-hairline bg-surface-muted px-6 py-3.5">
           <div className="flex items-center gap-2">
             <Input
               value={label}
@@ -122,7 +122,7 @@ export function SnapshotDrawer({
 
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-6 py-4">
           {snapshots.length === 0 ? (
-            <div className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-4 py-10 text-center text-[13px] text-ink-muted">
+            <div className="rounded-[10px] border border-dashed border-border-control bg-surface-muted px-4 py-10 text-center text-[13px] text-ink-muted">
               暂无历史快照。点击上方“保存快照”或在导出时会自动记录。
             </div>
           ) : (
@@ -136,7 +136,7 @@ export function SnapshotDrawer({
               return (
                 <div
                   key={snap.id}
-                  className="rounded-[8px] border border-border-hairline bg-white p-3.5 transition-colors hover:border-border-control"
+                  className="rounded-[10px] border border-border-hairline bg-surface-raised p-3.5 transition-colors hover:border-border-control"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1.5">

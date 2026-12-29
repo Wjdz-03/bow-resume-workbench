@@ -14,10 +14,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-[#141517]/35 transition-opacity",
-      className,
-    )}
+    className={cn("fixed inset-0 z-50 bg-[#080c19]/70 transition-opacity", className)}
     {...props}
   />
 ));
@@ -32,7 +29,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "elevation-float fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[12px] border border-border-hairline bg-white p-6 text-ink outline-none",
+        "elevation-float fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[14px] border border-border-control bg-surface p-6 text-ink outline-none",
         className,
       )}
       {...props}
@@ -40,7 +37,7 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="关闭"
-        className="absolute right-4 top-4 rounded-[6px] p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 cursor-pointer"
+        className="absolute right-4 top-4 rounded-[7px] p-1.5 text-ink-muted transition-colors hover:bg-surface-active hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
       >
         <X className="h-4 w-4" />
       </DialogPrimitive.Close>

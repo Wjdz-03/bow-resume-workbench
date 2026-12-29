@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Panel,
@@ -9,10 +8,10 @@ import {
 } from "react-resizable-panels";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronsUpDown,
   Copy,
   Download,
   FilePlus2,
@@ -29,7 +28,6 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useHeaderSlots } from "@/components/layout/HeaderSlotContext";
 import { CanvasPreview } from "@/components/studio/CanvasPreview";
 import {
   CommentSidebar,
@@ -78,7 +76,6 @@ type CompactPaneTab = "editor" | "canvas" | "comments";
 export function StudioPage() {
   const { resumeId } = useParams<{ resumeId?: string }>();
   const navigate = useNavigate();
-  const headerSlots = useHeaderSlots();
 
   const workspaceMode = useWorkspaceStore((s) => s.mode);
   const initialized = useWorkspaceStore((s) => s.initialized);
@@ -129,7 +126,6 @@ export function StudioPage() {
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
 
-  // Responsive breakpoint: < 1024px uses clean single-pane tab switcher instead of crushed 3-pane slivers
   const [isCompactViewport, setIsCompactViewport] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false,
   );
@@ -397,10 +393,11 @@ export function StudioPage() {
   };
 
   const blockerCount = gateReport?.blocker_count ?? 0;
+  const warningCount = gateReport?.warning_count ?? 0;
 
   if (!initialized || switchingMode) {
     return (
-      <div className="flex h-full items-center justify-center bg-desk text-[13px] text-ink-muted">
+      <div className="flex h-full items-center justify-center text-[13px] text-ink-muted">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-brand" />
         <span>{switchingMode ? "正在切换工作区..." : "正在初始化工作区..."}</span>
       </div>
@@ -409,9 +406,9 @@ export function StudioPage() {
 
   if (resumes.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center bg-desk p-6">
-        <div className="max-w-md space-y-4 rounded-[12px] border border-border-hairline bg-white p-8 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[8px] bg-brand-soft text-brand">
+      <div className="flex h-full items-center justify-center p-6">
+        <div className="max-w-md space-y-4 rounded-[16px] border border-border-hairline bg-surface p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-brand">
             <FileText className="h-5 w-5" />
           </div>
           <div className="space-y-1.5">
@@ -445,7 +442,7 @@ export function StudioPage() {
           {actionError && (
             <div
               role="alert"
-              className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
+              className="rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
             >
               {actionError}
             </div>
@@ -506,7 +503,7 @@ export function StudioPage() {
               {createError && (
                 <div
                   role="alert"
-                  className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
+                  className="rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
                 >
                   {createError}
                 </div>
@@ -539,319 +536,312 @@ export function StudioPage() {
     );
   }
 
-  /* Unified Left Header Controls — projected into AppShell's single 48px L-frame top bar */
-  const leftBarControls = (
-    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-      <div className="mx-0.5 hidden h-4 w-px shrink-0 bg-border-control lg:block" />
-
-      {!isCompactViewport && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={toggleLeftPanel}
-          title={leftCollapsed ? "展开编辑栏" : "收起编辑栏"}
-          aria-label={leftCollapsed ? "展开编辑栏" : "收起编辑栏"}
-          className={cn(
-            "h-7 w-7",
-            !leftCollapsed && "bg-surface-active text-ink",
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      {/* Studio Action Toolbar matching ui/1.jpeg */}
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-subbar/95 px-3 lg:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {!isCompactViewport && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleLeftPanel}
+              title={leftCollapsed ? "展开编辑栏" : "收起编辑栏"}
+              aria-label={leftCollapsed ? "展开编辑栏" : "收起编辑栏"}
+              className={cn(!leftCollapsed && "border-brand-border/60 text-ink")}
+            >
+              <PanelLeft className="h-3.5 w-3.5" />
+            </Button>
           )}
-        >
-          <PanelLeft className="h-3.5 w-3.5" />
-        </Button>
-      )}
 
-      {/* Active Resume Title as Screen H1 + Switcher */}
-      <Popover open={resumeSwitcherOpen} onOpenChange={setResumeSwitcherOpen}>
-        <PopoverTrigger asChild>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="切换简历"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setResumeSwitcherOpen((prev) => !prev);
-              }
-            }}
-            className="flex min-w-0 max-w-[210px] items-center gap-1.5 rounded-[6px] px-1.5 py-1 transition-colors hover:bg-surface-active sm:max-w-[260px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+          {/* Resume Title H1 + Switcher Popover + Audience Pill */}
+          <Popover
+            open={resumeSwitcherOpen}
+            onOpenChange={setResumeSwitcherOpen}
           >
-            <h1 className="truncate text-[16px] font-semibold leading-tight tracking-tight text-ink">
-              {resume?.title ?? "简历工作室"}
-            </h1>
-            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-          </div>
-        </PopoverTrigger>
-        <PopoverContent className="w-72 p-1.5" align="start">
-          <div className="px-2 py-1 text-xs font-medium text-ink-muted">
-            切换简历文档（{resumes.length}）
-          </div>
-          <div className="mt-1 max-h-64 space-y-0.5 overflow-y-auto">
-            {resumes.map((item) => {
-              const isCurrent = item.id === (resume?.id ?? resumeId);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setResumeSwitcherOpen(false);
-                    navigate(`/studio/${item.id}`);
-                  }}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer",
-                    isCurrent
-                      ? "bg-surface-active font-medium text-ink"
-                      : "text-ink-secondary hover:bg-surface-raised hover:text-ink",
-                  )}
-                >
-                  <span className="truncate">{item.title}</span>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Badge
-                      variant={
-                        item.audience === "hr"
-                          ? "brand"
-                          : item.audience === "tech"
-                            ? "secondary"
-                            : "outline"
-                      }
-                      className="px-1.5 py-0 text-[11px]"
+            <PopoverTrigger asChild>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="切换简历"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setResumeSwitcherOpen((prev) => !prev);
+                  }
+                }}
+                className="flex min-w-0 max-w-[300px] items-center gap-2 rounded-[8px] px-2 py-1 transition-colors hover:bg-surface-raised cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              >
+                <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-ink">
+                  {resume?.title ?? "简历工作室"}
+                </h1>
+                {resume && (
+                  <Badge
+                    variant={
+                      resume.audience === "hr"
+                        ? "danger"
+                        : resume.audience === "tech"
+                          ? "success"
+                          : "info"
+                    }
+                    className="hidden sm:inline-flex"
+                  >
+                    {AUDIENCE_LABELS[resume.audience]}
+                  </Badge>
+                )}
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+              </div>
+            </PopoverTrigger>
+            <PopoverContent className="w-76 p-1.5" align="start">
+              <div className="px-2 py-1 text-xs font-medium text-ink-muted">
+                切换简历文档（{resumes.length}）
+              </div>
+              <div className="mt-1 max-h-64 space-y-0.5 overflow-y-auto">
+                {resumes.map((item) => {
+                  const isCurrent = item.id === (resume?.id ?? resumeId);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setResumeSwitcherOpen(false);
+                        navigate(`/studio/${item.id}`);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] transition-colors cursor-pointer",
+                        isCurrent
+                          ? "bg-surface-active font-semibold text-ink"
+                          : "text-ink-secondary hover:bg-surface-raised hover:text-ink",
+                      )}
                     >
-                      {AUDIENCE_LABELS[item.audience]}
-                    </Badge>
-                    {isCurrent && <Check className="h-3.5 w-3.5 text-brand" />}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </PopoverContent>
-      </Popover>
+                      <span className="truncate">{item.title}</span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Badge
+                          variant={
+                            item.audience === "hr"
+                              ? "danger"
+                              : item.audience === "tech"
+                                ? "success"
+                                : "info"
+                          }
+                          className="px-2 py-0 text-[11px]"
+                        >
+                          {AUDIENCE_LABELS[item.audience]}
+                        </Badge>
+                        {isCurrent && <Check className="h-3.5 w-3.5 text-brand" />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
 
-      {/* Document Management Dropdown */}
-      <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
-        <PopoverTrigger asChild>
+          {/* Manage Resume Popover */}
+          <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="xs" className="hidden sm:inline-flex">
+                <span>管理</span>
+                <ChevronDown className="h-3 w-3 text-ink-muted" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-60 space-y-0.5 p-1.5" align="start">
+              <button
+                type="button"
+                onClick={() => {
+                  setActionsOpen(false);
+                  setCreateTitle("新简历草稿");
+                  setCreateOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-active cursor-pointer"
+              >
+                <FilePlus2 className="h-3.5 w-3.5 text-brand" />
+                <span>新建空白简历</span>
+              </button>
+              <button
+                type="button"
+                disabled={!resume}
+                onClick={() => openCloneDialog("hr")}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-active disabled:opacity-50 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-negative" />
+                <span>派生配对 HR 初筛版 (-hr)</span>
+              </button>
+              <button
+                type="button"
+                disabled={!resume}
+                onClick={() => openCloneDialog("tech")}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-active disabled:opacity-50 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-positive" />
+                <span>派生配对技术面版 (-tech)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionsOpen(false);
+                  setImportOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-active cursor-pointer"
+              >
+                <FileUp className="h-3.5 w-3.5 text-info" />
+                <span>从 ASu HTML 导入</span>
+              </button>
+            </PopoverContent>
+          </Popover>
+
+          {/* 19-Template Picker Button matching ui/1.jpeg */}
           <Button
             variant="outline"
             size="xs"
-            className="hidden h-7 gap-1 border-border-control bg-white sm:inline-flex"
+            className="hidden gap-1.5 md:inline-flex"
+            disabled={!resume}
+            onClick={() => setTemplatePickerOpen(true)}
+            title="选择简历版式（共 19 款 HTML）"
           >
-            <span>管理</span>
-            <ChevronDown className="h-3 w-3 text-ink-muted" />
+            <LayoutTemplate className="h-3.5 w-3.5 text-brand" />
+            <span className="max-w-[140px] truncate">
+              {activeTemplateMeta?.name ?? "19款 HTML 版式选择器"}
+            </span>
           </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-60 space-y-0.5 p-1.5" align="start">
-          <button
-            type="button"
-            onClick={() => {
-              setActionsOpen(false);
-              setCreateTitle("新简历草稿");
-              setCreateOpen(true);
-            }}
-            className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-raised cursor-pointer"
-          >
-            <FilePlus2 className="h-3.5 w-3.5 text-brand" />
-            <span>新建空白简历</span>
-          </button>
-          <button
-            type="button"
-            disabled={!resume}
-            onClick={() => openCloneDialog("hr")}
-            className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
-          >
-            <Copy className="h-3.5 w-3.5 text-ink-muted" />
-            <span>派生配对 HR 初筛版 (-hr)</span>
-          </button>
-          <button
-            type="button"
-            disabled={!resume}
-            onClick={() => openCloneDialog("tech")}
-            className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
-          >
-            <Copy className="h-3.5 w-3.5 text-ink-muted" />
-            <span>派生配对技术面版 (-tech)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActionsOpen(false);
-              setImportOpen(true);
-            }}
-            className="flex w-full items-center gap-2 rounded-[6px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-raised cursor-pointer"
-          >
-            <FileUp className="h-3.5 w-3.5 text-ink-muted" />
-            <span>从 ASu HTML 导入</span>
-          </button>
-        </PopoverContent>
-      </Popover>
-
-      {/* Template Picker Trigger */}
-      <Button
-        variant="outline"
-        size="xs"
-        className="hidden h-7 gap-1.5 border-border-control bg-white xl:inline-flex"
-        disabled={!resume}
-        onClick={() => setTemplatePickerOpen(true)}
-        title="切换简历版式模板（19 款 HTML）"
-      >
-        <LayoutTemplate className="h-3.5 w-3.5 text-brand" />
-        <span className="max-w-[104px] truncate">
-          {activeTemplateMeta?.name ?? resume?.template_id ?? "模板"}
-        </span>
-      </Button>
-      <Button
-        variant="outline"
-        size="icon-sm"
-        className="hidden h-7 w-7 border-border-control bg-white sm:inline-flex xl:hidden"
-        disabled={!resume}
-        onClick={() => setTemplatePickerOpen(true)}
-        title="切换简历版式模板"
-        aria-label="切换简历版式模板"
-      >
-        <LayoutTemplate className="h-3.5 w-3.5 text-brand" />
-      </Button>
-    </div>
-  );
-
-  /* Unified Right Header Controls — projected into AppShell's single 48px L-frame top bar */
-  const rightBarControls = (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <div className="mx-0.5 hidden h-4 w-px bg-border-control sm:block" />
-
-      {/* Quiet Save Status */}
-      <button
-        type="button"
-        onClick={() => {
-          if (saveStatus === "error") void persistCurrentResume();
-        }}
-        className={cn(
-          "hidden items-center gap-1 px-1.5 text-xs font-medium lg:inline-flex",
-          saveStatus === "saving" && "text-brand",
-          saveStatus === "saved" && "text-ink-muted",
-          saveStatus === "idle" && "text-ink-muted",
-          saveStatus === "error" && "text-negative cursor-pointer hover:underline",
-        )}
-        title={saveError ?? "自动保存状态"}
-      >
-        {saveStatus === "saving" && (
-          <>
-            <Loader2 className="h-3 w-3 animate-spin" />
-            <span>保存中...</span>
-          </>
-        )}
-        {saveStatus === "saved" && <span>已保存</span>}
-        {saveStatus === "idle" && <span>已就绪</span>}
-        {saveStatus === "error" && (
-          <>
-            <AlertCircle className="h-3 w-3" />
-            <span>保存失败·重试</span>
-          </>
-        )}
-      </button>
-
-      {/* Undo / Redo */}
-      <div className="hidden items-center lg:flex">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="h-7 w-7"
-          disabled={undoStack.length === 0}
-          onClick={undo}
-          title="撤销 (Ctrl+Z)"
-          aria-label="撤销"
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="h-7 w-7"
-          disabled={redoStack.length === 0}
-          onClick={redo}
-          title="重做 (Ctrl+Shift+Z)"
-          aria-label="重做"
-        >
-          <Redo2 className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-
-      {/* Snapshots */}
-      <Button
-        variant="outline"
-        size="xs"
-        className="hidden h-7 border-border-control bg-white md:inline-flex"
-        disabled={!resume}
-        onClick={() => setSnapshotsOpen(true)}
-      >
-        <History className="h-3.5 w-3.5" />
-        <span>快照</span>
-      </Button>
-
-      {/* Gate Badge */}
-      {gateReport && (
-        <button
-          type="button"
-          onClick={focusGateSidebar}
-          className="hidden sm:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 rounded-[4px]"
-          title="查看门禁校验结果"
-        >
-          {blockerCount > 0 ? (
-            <Badge variant="danger" className="h-7 px-2.5 text-xs">
-              <ShieldAlert className="h-3.5 w-3.5" />
-              <span className="tabular-nums">{blockerCount} 项阻断</span>
-            </Badge>
-          ) : (
-            <Badge variant="success" className="h-7 px-2.5 text-xs">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">门禁通过</span>
-            </Badge>
-          )}
-        </button>
-      )}
-
-      {/* Primary Near-Black Action: Export */}
-      <Button
-        size="xs"
-        className="h-7 px-3"
-        disabled={!resume}
-        onClick={() => setExportOpen(true)}
-      >
-        <Download className="h-3.5 w-3.5" />
-        <span>导出</span>
-      </Button>
-
-      {!isCompactViewport && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={toggleRightPanel}
-          title={rightCollapsed ? "展开批注栏" : "收起批注栏"}
-          aria-label={rightCollapsed ? "展开批注栏" : "收起批注栏"}
-          className={cn(
-            "h-7 w-7",
-            !rightCollapsed && "bg-surface-active text-ink",
-          )}
-        >
-          <PanelRight className="h-3.5 w-3.5" />
-        </Button>
-      )}
-    </div>
-  );
-
-  const hasHeaderSlots = Boolean(headerSlots?.leftEl && headerSlots?.rightEl);
-
-  return (
-    <div className="flex h-full flex-col overflow-hidden bg-white">
-      {/* Project Studio document controls cleanly into AppShell's single 48px L-frame top bar */}
-      {hasHeaderSlots ? (
-        <>
-          {headerSlots?.leftEl && createPortal(leftBarControls, headerSlots.leftEl)}
-          {headerSlots?.rightEl && createPortal(rightBarControls, headerSlots.rightEl)}
-        </>
-      ) : (
-        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-ground px-3">
-          {leftBarControls}
-          {rightBarControls}
         </div>
-      )}
+
+        {/* Right Controls matching ui/1.jpeg */}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Save status indicator */}
+          <button
+            type="button"
+            onClick={() => {
+              if (saveStatus === "error") void persistCurrentResume();
+            }}
+            className={cn(
+              "hidden items-center gap-1.5 text-xs font-medium xl:inline-flex",
+              saveStatus === "saving" && "text-brand",
+              saveStatus === "saved" && "text-positive",
+              saveStatus === "idle" && "text-ink-muted",
+              saveStatus === "error" &&
+                "text-negative cursor-pointer hover:underline",
+            )}
+            title={saveError ?? "自动保存状态"}
+          >
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                saveStatus === "saving" && "bg-brand",
+                saveStatus === "saved" && "bg-positive",
+                saveStatus === "idle" && "bg-positive/75",
+                saveStatus === "error" && "bg-negative",
+              )}
+            />
+            <span>
+              {saveStatus === "saving"
+                ? "正在保存..."
+                : saveStatus === "saved"
+                  ? "已自动保存"
+                  : saveStatus === "error"
+                    ? "保存失败·重试"
+                    : "已就绪"}
+            </span>
+          </button>
+
+          {/* Undo / Redo */}
+          <div className="hidden items-center gap-0.5 rounded-[8px] border border-border-hairline bg-surface-muted p-0.5 lg:flex">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="h-6 w-6"
+              disabled={undoStack.length === 0}
+              onClick={undo}
+              title="撤销 (Ctrl+Z)"
+              aria-label="撤销"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="h-6 w-6"
+              disabled={redoStack.length === 0}
+              onClick={redo}
+              title="重做 (Ctrl+Shift+Z)"
+              aria-label="重做"
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          {/* Snapshots */}
+          <Button
+            variant="outline"
+            size="xs"
+            className="hidden md:inline-flex"
+            disabled={!resume}
+            onClick={() => setSnapshotsOpen(true)}
+          >
+            <History className="h-3.5 w-3.5 text-info" />
+            <span>历史快照</span>
+          </Button>
+
+          {/* Gate Status Pill (Blockers | Warnings) matching ui/1.jpeg */}
+          {gateReport && (
+            <button
+              type="button"
+              onClick={focusGateSidebar}
+              className="hidden sm:inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+              title="查看门禁校验结果"
+            >
+              {blockerCount > 0 || warningCount > 0 ? (
+                <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-negative-border bg-negative-soft px-3 text-xs font-medium tabular-nums">
+                  {blockerCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-negative">
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      {blockerCount} 项阻断
+                    </span>
+                  )}
+                  {blockerCount > 0 && warningCount > 0 && (
+                    <span className="text-border-strong">|</span>
+                  )}
+                  {warningCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-warning">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {warningCount} 项告警
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <Badge variant="success" className="h-7 px-3 text-xs">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>门禁通过</span>
+                </Badge>
+              )}
+            </button>
+          )}
+
+          {/* Luminous Gradient Export CTA matching ui/1.jpeg */}
+          <Button
+            size="sm"
+            className="h-8 px-3.5 font-semibold"
+            disabled={!resume}
+            onClick={() => setExportOpen(true)}
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>导出</span>
+          </Button>
+
+          {!isCompactViewport && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleRightPanel}
+              title={rightCollapsed ? "展开批注栏" : "收起批注栏"}
+              aria-label={rightCollapsed ? "展开批注栏" : "收起批注栏"}
+              className={cn(!rightCollapsed && "border-brand-border/60 text-ink")}
+            >
+              <PanelRight className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      </div>
 
       {(loadError || actionError) && (
         <div
@@ -867,7 +857,7 @@ export function StudioPage() {
               type="button"
               aria-label="关闭操作错误提示"
               onClick={() => setActionError(null)}
-              className="rounded p-0.5 text-negative transition-colors hover:bg-white/60 cursor-pointer"
+              className="rounded p-0.5 text-negative transition-colors hover:bg-surface-active cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -877,7 +867,7 @@ export function StudioPage() {
 
       {/* Compact Viewport (<1024px) Single-Pane Switcher */}
       {resume && isCompactViewport && (
-        <div className="flex shrink-0 items-center gap-5 border-b border-border-hairline bg-white px-4">
+        <div className="flex shrink-0 items-center gap-4 border-b border-border-hairline bg-surface px-4">
           {(
             [
               { id: "editor", label: "内容编辑" },
@@ -900,7 +890,7 @@ export function StudioPage() {
                 className={cn(
                   "relative -mb-px border-b-2 px-1 py-2.5 text-[13px] font-medium transition-colors cursor-pointer",
                   active
-                    ? "border-brand font-semibold text-ink"
+                    ? "border-brand font-semibold text-brand"
                     : "border-transparent text-ink-muted hover:text-ink",
                 )}
               >
@@ -911,10 +901,10 @@ export function StudioPage() {
         </div>
       )}
 
-      {/* Main Studio Workspace */}
+      {/* Main 3-Pane Studio Workspace matching ui/1.jpeg */}
       {resume ? (
         isCompactViewport ? (
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-hidden p-2.5">
             {compactTab === "editor" && (
               <ResumeEditorPanel
                 resume={resume}
@@ -957,10 +947,10 @@ export function StudioPage() {
             )}
           </div>
         ) : (
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 flex-1 p-3">
             <PanelGroup
               direction="horizontal"
-              autoSaveId="resume-studio-layout-v2"
+              autoSaveId="bow-resume-studio-layout-v3"
             >
               <Panel
                 ref={leftPanelRef}
@@ -983,9 +973,9 @@ export function StudioPage() {
                 />
               </Panel>
 
-              <PanelResizeHandle className="relative w-px bg-border-hairline transition-colors after:absolute after:inset-y-0 after:-left-1 after:-right-1 after:content-[''] hover:bg-brand/60 data-[resize-handle-active]:bg-brand" />
+              <PanelResizeHandle className="relative mx-1 w-1 rounded-full bg-transparent transition-colors hover:bg-brand/60 data-[resize-handle-active]:bg-brand" />
 
-              <Panel defaultSize={54} minSize={34} className="min-w-0">
+              <Panel defaultSize={53} minSize={34} className="min-w-0">
                 <CanvasPreview
                   previewHtml={previewHtml}
                   content={resume.content}
@@ -1004,12 +994,12 @@ export function StudioPage() {
                 />
               </Panel>
 
-              <PanelResizeHandle className="relative w-px bg-border-hairline transition-colors after:absolute after:inset-y-0 after:-left-1 after:-right-1 after:content-[''] hover:bg-brand/60 data-[resize-handle-active]:bg-brand" />
+              <PanelResizeHandle className="relative mx-1 w-1 rounded-full bg-transparent transition-colors hover:bg-brand/60 data-[resize-handle-active]:bg-brand" />
 
               <Panel
                 ref={rightPanelRef}
-                defaultSize={21}
-                minSize={17}
+                defaultSize={22}
+                minSize={18}
                 maxSize={34}
                 collapsible
                 collapsedSize={0}
@@ -1032,8 +1022,8 @@ export function StudioPage() {
           </div>
         )
       ) : !loading && loadError ? (
-        <div className="flex flex-1 items-center justify-center bg-desk p-6">
-          <div className="max-w-sm space-y-3 rounded-[12px] border border-border-hairline bg-white p-6 text-center">
+        <div className="flex flex-1 items-center justify-center p-6">
+          <div className="max-w-sm space-y-3 rounded-[14px] border border-border-hairline bg-surface p-6 text-center">
             <AlertCircle className="mx-auto h-6 w-6 text-negative" />
             <div className="space-y-1">
               <p className="text-sm font-semibold text-ink">加载简历失败</p>
@@ -1055,7 +1045,7 @@ export function StudioPage() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center bg-desk text-[13px] text-ink-muted">
+        <div className="flex flex-1 items-center justify-center text-[13px] text-ink-muted">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-brand" />
           <span>正在加载Bow简历工作台...</span>
         </div>
@@ -1166,7 +1156,7 @@ export function StudioPage() {
             {createError && (
               <div
                 role="alert"
-                className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
+                className="rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
               >
                 {createError}
               </div>
@@ -1231,19 +1221,19 @@ export function StudioPage() {
                 </SelectContent>
               </Select>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 rounded-[8px] bg-surface-raised px-3 py-2.5 text-xs text-ink-secondary">
+            <label className="flex cursor-pointer items-center gap-2 rounded-[8px] border border-border-hairline bg-surface-muted px-3 py-2.5 text-xs text-ink-secondary">
               <input
                 type="checkbox"
                 checked={clonePair}
                 onChange={(e) => setClonePair(e.target.checked)}
-                className="accent-[#185E70]"
+                className="accent-[#ec4899]"
               />
               <span>与当前简历建立配对关系（双向时间/岗位一致性告警）</span>
             </label>
             {cloneError && (
               <div
                 role="alert"
-                className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
+                className="rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
               >
                 {cloneError}
               </div>

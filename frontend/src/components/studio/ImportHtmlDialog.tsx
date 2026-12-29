@@ -142,7 +142,7 @@ export function ImportHtmlDialog({
           />
 
           {error && (
-            <div className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative">
+            <div className="rounded-[8px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative">
               {error}
             </div>
           )}

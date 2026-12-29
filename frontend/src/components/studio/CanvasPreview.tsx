@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { FloatingNodeToolbar } from "@/components/studio/FloatingNodeToolbar";
+import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import {
   evaluateQaPageStatus,
   parsePreviewMessage,
@@ -65,7 +66,7 @@ export function CanvasPreview({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [frameHeight, setFrameHeight] = useState<number>(MIN_FRAME_HEIGHT);
-  const [containerWidth, setContainerWidth] = useState<number>(760);
+  const [containerWidth, setContainerWidth] = useState<number>(740);
 
   // Track drafting-mat width so "auto" zoom fits the full A4 paper with balanced margins.
   useEffect(() => {
@@ -88,8 +89,10 @@ export function CanvasPreview({
   const effectiveZoom =
     zoom === "auto"
       ? Math.round(
-          Math.min(1.0, Math.max(0.45, (containerWidth - 56) / BASE_FRAME_WIDTH)) *
-            1000,
+          Math.min(
+            1.0,
+            Math.max(0.45, (containerWidth - 88) / BASE_FRAME_WIDTH),
+          ) * 1000,
         ) / 1000
       : zoom;
 
@@ -189,11 +192,15 @@ export function CanvasPreview({
   const scaledHeight = Math.round(frameHeight * effectiveZoom);
 
   return (
-    <div className="relative flex h-full flex-col bg-desk">
-      {/* Scrollable archival drafting desk holding the physical A4 sheet */}
+    <div className="bow-blueprint-desk relative flex h-full flex-col overflow-hidden rounded-[14px] border border-[#2a4f5e]">
+      {/* Subtle decorative corner ribbon accents on outer drafting mat (never covering paper) */}
+      <BowRibbonIcon className="pointer-events-none absolute right-3 top-3 z-10 h-6 w-6 rotate-12 opacity-65" />
+      <BowRibbonIcon className="pointer-events-none absolute bottom-16 left-3 z-10 h-5 w-5 -rotate-12 opacity-50" />
+
+      {/* Scrollable blueprint drafting desk holding the pure white physical A4 sheet */}
       <div
         ref={scrollContainerRef}
-        className="relative min-h-0 flex-1 overflow-auto px-6 pb-20 pt-6"
+        className="relative min-h-0 flex-1 overflow-auto px-6 pb-20 pt-5"
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             onSelectNode(null);
@@ -223,19 +230,19 @@ export function CanvasPreview({
                 transform: `scale(${effectiveZoom})`,
                 transformOrigin: "top left",
               }}
-              className="elevation-paper block rounded-[2px] border border-border-hairline bg-white"
+              className="elevation-paper block rounded-[3px] bg-white"
             />
           ) : (
-            <div className="flex h-[560px] items-center justify-center rounded-[10px] border border-dashed border-border-control bg-white/80 text-[13px] text-ink-muted">
+            <div className="flex h-[560px] items-center justify-center rounded-[12px] border border-dashed border-[#4c7e8f] bg-surface/80 text-[13px] text-ink-secondary">
               {loading ? "正在渲染 A4 预览..." : "暂无预览内容"}
             </div>
           )}
         </div>
       </div>
 
-      {/* Bottom-right floating utility pill: A4 page balance QA + zoom controls */}
+      {/* Bottom floating utility capsule matching ui/1.jpeg */}
       <div
-        className="elevation-float absolute bottom-4 right-4 z-30 flex items-center gap-2 rounded-[10px] border border-border-hairline bg-white px-2.5 py-1.5"
+        className="elevation-float absolute bottom-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[11px] border border-border-control bg-surface/95 px-3 py-1.5"
         aria-label="画布分页平衡与缩放控制"
       >
         {qaPages.length > 0 && (
@@ -252,10 +259,13 @@ export function CanvasPreview({
                   <span
                     key={metric.page}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-xs font-medium tabular-nums",
-                      status === "ok" && "bg-positive-soft text-positive",
-                      status === "warning" && "bg-warning-soft text-warning",
-                      status === "error" && "bg-negative-soft text-negative",
+                      "inline-flex items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 py-0.5 text-xs font-medium tabular-nums",
+                      status === "ok" &&
+                        "border-positive-border bg-positive-soft text-positive",
+                      status === "warning" &&
+                        "border-warning-border bg-warning-soft text-warning",
+                      status === "error" &&
+                        "border-negative-border bg-negative-soft text-negative",
                     )}
                     title={
                       metric.overflowPx > 0
@@ -264,7 +274,7 @@ export function CanvasPreview({
                     }
                   >
                     <span>
-                      P{metric.page} {metric.fill}%
+                      P{metric.page}: {metric.fill}% 填充度
                     </span>
                     {metric.overflowPx > 0 ? (
                       <span>+{metric.overflowPx}px</span>
@@ -275,11 +285,15 @@ export function CanvasPreview({
                 );
               })}
             </div>
-            <div className="h-4 w-px bg-border-hairline" />
+            <div className="h-4 w-px bg-border-control" />
           </>
         )}
 
-        <div className="flex items-center gap-0.5" role="group" aria-label="画布缩放比例">
+        <div
+          className="flex items-center gap-0.5"
+          role="group"
+          aria-label="画布缩放比例"
+        >
           {ZOOM_OPTIONS.map((opt) => {
             const active = zoom === opt.value;
             return (
@@ -289,7 +303,7 @@ export function CanvasPreview({
                 aria-pressed={active}
                 onClick={() => onZoomChange(opt.value)}
                 className={cn(
-                  "rounded-[5px] px-2 py-1 text-xs font-medium tabular-nums transition-colors cursor-pointer",
+                  "whitespace-nowrap rounded-[6px] px-2 py-1 text-xs font-medium tabular-nums transition-colors cursor-pointer",
                   active
                     ? "bg-surface-active text-ink"
                     : "text-ink-muted hover:bg-surface-raised hover:text-ink",
@@ -301,6 +315,8 @@ export function CanvasPreview({
           })}
         </div>
 
+        <div className="h-4 w-px bg-border-control" />
+
         <button
           type="button"
           title="重新测量分页平衡度"
@@ -311,9 +327,10 @@ export function CanvasPreview({
               type: "request-qa",
             })
           }
-          className="flex h-6 w-6 items-center justify-center rounded-[5px] text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-[6px] px-2 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-active hover:text-ink cursor-pointer"
         >
           <RefreshCw className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">刷新测算</span>
         </button>
       </div>
 

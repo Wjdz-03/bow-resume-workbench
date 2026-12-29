@@ -4,28 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand/30 focus-visible:border-brand disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:border-brand disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-primary text-white hover:bg-primary-hover",
-        accent: "bg-brand text-white hover:bg-brand-hover",
+        default: "bow-cta-gradient text-white border border-white/15",
+        accent: "bow-rose-pill text-white border border-white/15",
+        cyan: "bow-cyan-btn text-white border border-white/15",
+        indigo: "bow-indigo-btn text-white border border-white/15",
         secondary:
-          "bg-surface-muted text-ink hover:bg-surface-active border border-transparent",
+          "bg-surface-raised text-ink hover:bg-surface-active border border-border-hairline",
         outline:
-          "border border-border-control bg-white text-ink hover:bg-surface-raised hover:border-border-strong",
-        ghost: "text-ink-secondary hover:bg-surface-muted hover:text-ink",
+          "border border-border-control bg-surface-raised/85 text-ink hover:bg-surface-active hover:border-border-strong",
+        ghost: "text-ink-secondary hover:bg-surface-raised hover:text-ink",
         destructive:
-          "bg-negative text-white hover:bg-[#991b23] focus-visible:ring-negative/30",
+          "bg-[#e11d48] text-white hover:bg-[#be123c] focus-visible:ring-negative/40",
         link: "text-brand underline-offset-4 hover:underline",
       },
       size: {
         default: "h-9 px-3.5 py-1.5 text-sm",
         sm: "h-8 px-3 text-[13px]",
-        xs: "h-7 px-2.5 text-xs",
+        xs: "h-7 rounded-[7px] px-2.5 text-xs",
         lg: "h-10 px-5 text-sm",
         icon: "h-8 w-8",
-        "icon-sm": "h-7 w-7",
+        "icon-sm": "h-7 w-7 rounded-[7px]",
       },
     },
     defaultVariants: {

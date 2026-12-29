@@ -232,7 +232,7 @@ export function FloatingNodeToolbar({
     <div
       ref={refs.setFloating}
       style={floatingStyles}
-      className="elevation-float z-40 flex items-center gap-1 rounded-[10px] border border-border-hairline bg-white p-1"
+      className="elevation-float z-40 flex items-center gap-1 rounded-[10px] border border-border-control bg-surface p-1 text-ink"
       role="toolbar"
       aria-label="节点浮动工具栏"
     >
@@ -253,7 +253,7 @@ export function FloatingNodeToolbar({
           </div>
 
           {!nodeInfo?.editable ? (
-            <p className="rounded-[6px] border border-border-hairline bg-surface-raised px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
+            <p className="rounded-[8px] border border-border-hairline bg-surface-muted px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
               此节点为标题组合行，请在左侧「经历与项目」中编辑机构、岗位与时间。你仍可直接添加批注。
             </p>
           ) : (
@@ -277,12 +277,12 @@ export function FloatingNodeToolbar({
                   <label className="text-xs font-medium text-ink-secondary">
                     正文内容
                   </label>
-                  <div className="flex items-center gap-0.5 rounded-[5px] border border-border-hairline bg-surface-raised p-0.5">
+                  <div className="flex items-center gap-0.5 rounded-[6px] border border-border-hairline bg-surface-muted p-0.5">
                     <button
                       type="button"
                       title="加粗 (**文本**)"
                       onClick={() => applyFormat("**", "**", "重点文案")}
-                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-surface-active hover:text-brand cursor-pointer"
                     >
                       <Bold className="h-3.5 w-3.5" />
                     </button>
@@ -290,7 +290,7 @@ export function FloatingNodeToolbar({
                       type="button"
                       title="行内代码 (`代码`)"
                       onClick={() => applyFormat("`", "`", "code")}
-                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-surface-active hover:text-brand cursor-pointer"
                     >
                       <Code2 className="h-3.5 w-3.5" />
                     </button>
@@ -298,7 +298,7 @@ export function FloatingNodeToolbar({
                       type="button"
                       title="插入链接 ([文字](https://))"
                       onClick={() => applyFormat("[", "](https://)", "链接说明")}
-                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-surface-active hover:text-brand cursor-pointer"
                     >
                       <Link2 className="h-3.5 w-3.5" />
                     </button>
@@ -329,7 +329,7 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="h-4 w-px bg-border-hairline" />
+      <div className="h-4 w-px bg-border-control" />
 
       {/* 2. Add Comment */}
       <Popover
@@ -350,7 +350,7 @@ export function FloatingNodeToolbar({
                 {
                   value: "info",
                   label: "意见",
-                  cls: "border-brand-border bg-brand-soft text-brand",
+                  cls: "border-info-border bg-info-soft text-info",
                 },
                 {
                   value: "warning",
@@ -369,10 +369,10 @@ export function FloatingNodeToolbar({
                 type="button"
                 onClick={() => setCommentSeverity(opt.value)}
                 className={cn(
-                  "rounded-[5px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                  "rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                   commentSeverity === opt.value
                     ? opt.cls
-                    : "border-border-control bg-white text-ink-secondary hover:bg-surface-raised",
+                    : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                 )}
               >
                 {opt.label}
@@ -415,7 +415,7 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="h-4 w-px bg-border-hairline" />
+      <div className="h-4 w-px bg-border-control" />
 
       {/* 3. Claim Evidence */}
       <Popover
@@ -467,7 +467,7 @@ export function FloatingNodeToolbar({
                 <Button
                   size="xs"
                   variant="outline"
-                  className="border-negative-border bg-white text-negative hover:bg-negative-soft"
+                  className="border-negative-border bg-surface text-negative hover:bg-negative-soft"
                   onClick={() => {
                     onBindClaim(null);
                     setActivePopover(null);
@@ -478,7 +478,7 @@ export function FloatingNodeToolbar({
               )}
             </div>
           ) : boundClaim ? (
-            <div className="space-y-2.5 rounded-[8px] bg-surface-raised p-3 text-xs">
+            <div className="space-y-2.5 rounded-[8px] border border-border-hairline bg-surface-muted p-3 text-xs">
               <div>
                 <div className="text-xs font-medium text-ink-muted">
                   原始事实 ({boundClaim.id})
@@ -525,7 +525,7 @@ export function FloatingNodeToolbar({
               )}
             </div>
           ) : (
-            <p className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-3 py-2.5 text-xs text-ink-muted">
+            <p className="rounded-[8px] border border-dashed border-border-control bg-surface-muted px-3 py-2.5 text-xs text-ink-muted">
               {nodeInfo?.supportsClaim
                 ? "当前要点尚未绑定证据，可从下方账本中选择一条关联。"
                 : "此节点类型不支持直接绑定 Claim 证据。"}
@@ -552,10 +552,10 @@ export function FloatingNodeToolbar({
                         setActivePopover(null);
                       }}
                       className={cn(
-                        "flex w-full items-start justify-between gap-2 rounded-[6px] border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer",
+                        "flex w-full items-start justify-between gap-2 rounded-[7px] border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer",
                         isCurrent
-                          ? "border-brand-border bg-brand-soft/60"
-                          : "border-border-hairline bg-white hover:bg-surface-raised",
+                          ? "border-brand-border bg-brand-soft"
+                          : "border-border-hairline bg-surface-raised hover:bg-surface-active",
                       )}
                     >
                       <div className="min-w-0">
@@ -586,13 +586,13 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="h-4 w-px bg-border-hairline" />
+      <div className="h-4 w-px bg-border-control" />
 
       <button
         type="button"
         aria-label="关闭节点工具栏"
         onClick={onClose}
-        className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
+        className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-surface-active hover:text-ink cursor-pointer"
       >
         <X className="h-3.5 w-3.5" />
       </button>

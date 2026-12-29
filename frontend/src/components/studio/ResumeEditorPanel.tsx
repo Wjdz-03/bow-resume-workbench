@@ -17,8 +17,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Award,
+  Briefcase,
   GripVertical,
   ImagePlus,
+  LayoutGrid,
+  Link2,
   Loader2,
   Plus,
   ShieldCheck,
@@ -164,20 +168,20 @@ function ClaimBindingButton({
           {claim ? (
             <Badge
               variant={CLAIM_BADGE_VARIANT[claim.verification_status]}
-              className="px-1.5 py-0 text-[11px]"
+              className="px-2 py-0 text-[11px]"
             >
               <ShieldCheck className="h-3 w-3" />
               <span className="font-mono">{claim.id}</span>
               <span>· {claim.verification_status}</span>
             </Badge>
           ) : claimId ? (
-            <Badge variant="danger" className="px-1.5 py-0 text-[11px]">
+            <Badge variant="danger" className="px-2 py-0 text-[11px]">
               缺失 {claimId}
             </Badge>
           ) : (
             <Badge
               variant="outline"
-              className="border-border-hairline px-1.5 py-0 text-[11px] text-ink-muted"
+              className="px-2 py-0 text-[11px] text-ink-muted"
             >
               未绑定
             </Badge>
@@ -213,10 +217,10 @@ function ClaimBindingButton({
             <div
               key={item.id}
               className={cn(
-                "rounded-[6px] border p-2.5 text-xs transition-colors",
+                "rounded-[8px] border p-2.5 text-xs transition-colors",
                 item.id === claimId
-                  ? "border-brand-border bg-brand-soft/50"
-                  : "border-border-hairline bg-white hover:bg-surface-raised",
+                  ? "border-brand-border bg-brand-soft"
+                  : "border-border-hairline bg-surface-raised hover:bg-surface-active",
               )}
             >
               <button
@@ -309,7 +313,7 @@ function BulletListEditor({
             <SortableItem
               key={bullet.id}
               id={bullet.id}
-              className="rounded-[8px] bg-surface-raised p-2.5"
+              className="rounded-[9px] border border-border-hairline bg-surface-raised/70 p-2.5"
             >
               {(handleProps) => (
                 <div className="space-y-2">
@@ -334,7 +338,7 @@ function BulletListEditor({
                         )
                       }
                       placeholder="加粗标签"
-                      className="h-8 w-28 shrink-0 bg-white px-2.5 text-xs font-medium"
+                      className="h-8 w-28 shrink-0 px-2.5 text-xs font-medium"
                     />
                     <button
                       type="button"
@@ -348,7 +352,7 @@ function BulletListEditor({
                           ),
                         )
                       }
-                      className="rounded-[5px] border border-border-control bg-white px-1.5 py-1 font-mono text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand cursor-pointer"
+                      className="rounded-[6px] border border-border-control bg-surface-muted px-1.5 py-1 font-mono text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand cursor-pointer"
                     >
                       L{bullet.level}
                     </button>
@@ -380,7 +384,7 @@ function BulletListEditor({
                       onClick={() =>
                         onChange(bullets.filter((b) => b.id !== bullet.id))
                       }
-                      className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                      className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -397,7 +401,7 @@ function BulletListEditor({
                       )
                     }
                     placeholder="支持 **加粗**、`代码`、[文案](https://链接)"
-                    className="min-h-[60px] bg-white px-2.5 py-2 text-[13px] leading-relaxed"
+                    className="min-h-[60px] px-2.5 py-2 text-[13px] leading-relaxed"
                   />
                 </div>
               )}
@@ -494,7 +498,7 @@ function SimpleItemsSectionEditor({
       </div>
 
       {items.length === 0 ? (
-        <p className="rounded-[8px] border border-dashed border-border-control bg-surface-raised py-5 text-center text-xs text-ink-muted">
+        <p className="rounded-[8px] border border-dashed border-border-control bg-surface-muted/60 py-5 text-center text-xs text-ink-muted">
           暂无条目
         </p>
       ) : (
@@ -512,7 +516,7 @@ function SimpleItemsSectionEditor({
                 <SortableItem
                   key={item.id}
                   id={item.id}
-                  className="rounded-[8px] bg-surface-raised p-2.5"
+                  className="rounded-[9px] border border-border-hairline bg-surface-raised/70 p-2.5"
                 >
                   {(handleProps) => (
                     <div className="space-y-2">
@@ -537,7 +541,7 @@ function SimpleItemsSectionEditor({
                             )
                           }
                           placeholder="分类标签（可选）"
-                          className="h-8 w-32 shrink-0 bg-white px-2.5 text-xs font-medium"
+                          className="h-8 w-32 shrink-0 px-2.5 text-xs font-medium"
                         />
                         <div className="min-w-0 flex-1 overflow-hidden">
                           <ClaimBindingButton
@@ -560,7 +564,7 @@ function SimpleItemsSectionEditor({
                           onClick={() =>
                             onChange(items.filter((x) => x.id !== item.id))
                           }
-                          className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                          className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -577,7 +581,7 @@ function SimpleItemsSectionEditor({
                           )
                         }
                         placeholder="内容描述..."
-                        className="min-h-[56px] bg-white px-2.5 py-1.5 text-[13px]"
+                        className="min-h-[56px] px-2.5 py-1.5 text-[13px]"
                       />
                     </div>
                   )}
@@ -773,34 +777,41 @@ export function ResumeEditorPanel({
     })),
   ];
 
+  const pillTabCls =
+    "inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-[8px] border-0 px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#f43f5e] data-[state=active]:to-[#fb7185] data-[state=active]:text-white data-[state=active]:shadow-[0_3px_12px_-3px_rgba(244,63,94,0.55)]";
+
   return (
-    <aside className="flex h-full flex-col bg-white">
+    <aside className="flex h-full flex-col overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
       <Tabs defaultValue="basic" className="flex h-full flex-col">
-        {/* Clean framed-sheet underline tab bar */}
-        <div className="shrink-0 overflow-x-auto px-4 pt-1.5">
-          <TabsList className="w-full justify-between gap-2">
-            <TabsTrigger value="basic" className="px-0.5 text-[13px]">
-              基础信息
+        {/* Vibrant Pill Tab Header matching ui/1.jpeg */}
+        <div className="shrink-0 border-b border-border-hairline px-2.5 py-2.5">
+          <TabsList className="grid w-full grid-cols-4 gap-1 border-b-0">
+            <TabsTrigger value="basic" className={pillTabCls}>
+              <UserRound className="hidden h-3 w-3 2xl:inline" />
+              <span>基础信息</span>
             </TabsTrigger>
-            <TabsTrigger value="experience" className="px-0.5 text-[13px]">
-              经历与项目
+            <TabsTrigger value="experience" className={pillTabCls}>
+              <Briefcase className="hidden h-3 w-3 2xl:inline" />
+              <span>经历与项目</span>
             </TabsTrigger>
-            <TabsTrigger value="skills" className="px-0.5 text-[13px]">
-              技能与荣誉
+            <TabsTrigger value="skills" className={pillTabCls}>
+              <Award className="hidden h-3 w-3 2xl:inline" />
+              <span>技能与荣誉</span>
             </TabsTrigger>
-            <TabsTrigger value="layout" className="px-0.5 text-[13px]">
-              排版与分页
+            <TabsTrigger value="layout" className={pillTabCls}>
+              <LayoutGrid className="hidden h-3 w-3 2xl:inline" />
+              <span>排版与分页</span>
             </TabsTrigger>
           </TabsList>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
-          {/* Tab 1: Basic Info — flat editorial sections separated by clean hairlines */}
-          <TabsContent value="basic" className="mt-0 space-y-6">
-            <section className="space-y-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {/* Tab 1: Basic Info matching ui/1.jpeg */}
+          <TabsContent value="basic" className="mt-0 space-y-5">
+            <section className="space-y-3">
               <h3 className="text-[14px] font-semibold text-ink">文档属性</h3>
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-ink-muted">
+                <label className="block text-xs font-medium text-ink-muted">
                   简历标题
                 </label>
                 <Input
@@ -808,44 +819,39 @@ export function ResumeEditorPanel({
                   onChange={(e) => onUpdateMeta({ title: e.target.value })}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-ink-muted">
-                    受众版本
-                  </label>
-                  <Select
-                    value={resume.audience}
-                    onValueChange={(value) =>
-                      onUpdateMeta({ audience: value as AudienceType })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(AUDIENCE_LABELS) as AudienceType[]).map(
-                        (aud) => (
-                          <SelectItem key={aud} value={aud}>
-                            {AUDIENCE_LABELS[aud]}
-                          </SelectItem>
-                        ),
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-ink-muted">
-                    配对双版
-                  </label>
-                  <div className="flex h-9 items-center rounded-[6px] border border-border-hairline bg-surface-raised px-2.5 text-[13px] text-ink-secondary">
-                    <span className="truncate">
-                      {pairedResumeTitle ||
-                        (resume.paired_resume_id
-                          ? resume.paired_resume_id
-                          : "未配对")}
-                    </span>
-                  </div>
-                </div>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-ink-muted">
+                  受众版本
+                </label>
+                <Select
+                  value={resume.audience}
+                  onValueChange={(value) =>
+                    onUpdateMeta({ audience: value as AudienceType })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(AUDIENCE_LABELS) as AudienceType[]).map(
+                      (aud) => (
+                        <SelectItem key={aud} value={aud}>
+                          {AUDIENCE_LABELS[aud]}
+                        </SelectItem>
+                      ),
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2 rounded-[8px] border border-info-border/60 bg-info-soft px-3 py-2 text-xs text-info">
+                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate font-medium">
+                  配对双版：
+                  {pairedResumeTitle ||
+                    (resume.paired_resume_id
+                      ? resume.paired_resume_id
+                      : "暂未配对（可在顶栏管理派生）")}
+                </span>
               </div>
             </section>
 
@@ -854,67 +860,35 @@ export function ResumeEditorPanel({
             <section className="space-y-3.5">
               <h3 className="text-[14px] font-semibold text-ink">个人档案</h3>
 
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-ink-muted">
-                  姓名
-                </label>
-                <Input
-                  value={profile.name}
-                  onChange={(e) =>
-                    onUpdateContent((prev) => ({
-                      ...prev,
-                      profile: { ...prev.profile, name: e.target.value },
-                    }))
-                  }
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-ink-muted">
-                  目标岗位
-                </label>
-                <Input
-                  value={profile.target_role}
-                  onChange={(e) =>
-                    onUpdateContent((prev) => ({
-                      ...prev,
-                      profile: {
-                        ...prev.profile,
-                        target_role: e.target.value,
-                      },
-                    }))
-                  }
-                />
-              </div>
-
-              {/* Phone + Email alongside compact photo card (matching studio-concept.jpg) */}
               <div className="grid grid-cols-[1fr_92px] items-start gap-3">
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <label className="block text-[13px] font-medium text-ink-muted">
-                      电话
+                    <label className="block text-xs font-medium text-ink-muted">
+                      姓名
                     </label>
                     <Input
-                      value={profile.phone}
+                      value={profile.name}
                       onChange={(e) =>
                         onUpdateContent((prev) => ({
                           ...prev,
-                          profile: { ...prev.profile, phone: e.target.value },
+                          profile: { ...prev.profile, name: e.target.value },
                         }))
                       }
-                      className="tabular-nums"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-[13px] font-medium text-ink-muted">
-                      邮箱
+                    <label className="block text-xs font-medium text-ink-muted">
+                      目标岗位
                     </label>
                     <Input
-                      value={profile.email}
+                      value={profile.target_role}
                       onChange={(e) =>
                         onUpdateContent((prev) => ({
                           ...prev,
-                          profile: { ...prev.profile, email: e.target.value },
+                          profile: {
+                            ...prev.profile,
+                            target_role: e.target.value,
+                          },
                         }))
                       }
                     />
@@ -922,7 +896,7 @@ export function ResumeEditorPanel({
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="block text-[13px] font-medium text-ink-muted">
+                  <span className="block text-xs font-medium text-ink-muted">
                     证件照
                   </span>
                   <input
@@ -937,7 +911,7 @@ export function ResumeEditorPanel({
                     disabled={uploadingPhoto}
                     onClick={() => photoInputRef.current?.click()}
                     title="点击上传或更换证件照"
-                    className="group relative flex h-[112px] w-full flex-col items-center justify-center overflow-hidden rounded-[8px] border border-border-hairline bg-surface-raised text-ink-muted transition-colors hover:border-border-control hover:bg-surface-muted cursor-pointer"
+                    className="group relative flex h-[112px] w-full flex-col items-center justify-center overflow-hidden rounded-[10px] border border-border-control bg-surface-muted text-ink-muted transition-colors hover:border-brand hover:bg-surface-raised cursor-pointer"
                   >
                     {uploadingPhoto ? (
                       <Loader2 className="h-4 w-4 animate-spin text-brand" />
@@ -949,8 +923,11 @@ export function ResumeEditorPanel({
                       />
                     ) : (
                       <>
-                        <UserRound className="h-7 w-7 text-border-strong" strokeWidth={1.5} />
-                        <span className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-ink-muted group-hover:text-ink">
+                        <UserRound
+                          className="h-7 w-7 text-ink-faint"
+                          strokeWidth={1.6}
+                        />
+                        <span className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-ink-secondary group-hover:text-brand">
                           <ImagePlus className="h-3 w-3" />
                           上传照片
                         </span>
@@ -969,7 +946,7 @@ export function ResumeEditorPanel({
                           { immediate: true },
                         )
                       }
-                      className="flex w-full items-center justify-center gap-1 rounded-[5px] py-1 text-[11px] font-medium text-negative transition-colors hover:bg-negative-soft cursor-pointer"
+                      className="flex w-full items-center justify-center gap-1 rounded-[6px] py-1 text-[11px] font-medium text-negative transition-colors hover:bg-negative-soft cursor-pointer"
                     >
                       <X className="h-3 w-3" />
                       <span>清除照片</span>
@@ -981,8 +958,40 @@ export function ResumeEditorPanel({
                 <p className="text-xs text-negative">{photoError}</p>
               )}
 
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-muted">
+                    电话
+                  </label>
+                  <Input
+                    value={profile.phone}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, phone: e.target.value },
+                      }))
+                    }
+                    className="tabular-nums"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-ink-muted">
+                    邮箱
+                  </label>
+                  <Input
+                    value={profile.email}
+                    onChange={(e) =>
+                      onUpdateContent((prev) => ({
+                        ...prev,
+                        profile: { ...prev.profile, email: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-ink-muted">
+                <label className="block text-xs font-medium text-ink-muted">
                   身份标签（用 · 分隔）
                 </label>
                 <Input
@@ -1005,7 +1014,7 @@ export function ResumeEditorPanel({
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-ink-muted">
+                  <label className="block text-xs font-medium text-ink-muted">
                     城市
                   </label>
                   <Input
@@ -1019,7 +1028,7 @@ export function ResumeEditorPanel({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-ink-muted">
+                  <label className="block text-xs font-medium text-ink-muted">
                     语言水平
                   </label>
                   <Input
@@ -1035,7 +1044,7 @@ export function ResumeEditorPanel({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-ink-muted">
+                <label className="block text-xs font-medium text-ink-muted">
                   GitHub / 主页 / 微信
                 </label>
                 <Input
@@ -1102,7 +1111,7 @@ export function ResumeEditorPanel({
                       <SortableItem
                         key={edu.id}
                         id={edu.id}
-                        className="rounded-[8px] border border-border-hairline bg-white p-3"
+                        className="rounded-[10px] border border-border-hairline bg-surface-raised/50 p-3"
                       >
                         {(handleProps) => (
                           <div className="space-y-2.5">
@@ -1134,7 +1143,7 @@ export function ResumeEditorPanel({
                                     ),
                                   }))
                                 }
-                                className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                                className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1225,7 +1234,7 @@ export function ResumeEditorPanel({
                       <SortableItem
                         key={exp.id}
                         id={exp.id}
-                        className="rounded-[8px] border border-border-hairline bg-white p-3"
+                        className="rounded-[10px] border border-border-hairline bg-surface-raised/50 p-3"
                       >
                         {(handleProps) => (
                           <div className="space-y-2.5">
@@ -1259,7 +1268,7 @@ export function ResumeEditorPanel({
                                     ),
                                   }))
                                 }
-                                className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                                className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1329,7 +1338,7 @@ export function ResumeEditorPanel({
                               {exp.sub_projects.map((sp) => (
                                 <div
                                   key={sp.id}
-                                  className="space-y-2 rounded-[8px] border border-border-hairline bg-surface-raised/65 p-2.5"
+                                  className="space-y-2 rounded-[9px] border border-border-hairline bg-surface-muted/70 p-2.5"
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <Input
@@ -1340,7 +1349,7 @@ export function ResumeEditorPanel({
                                         })
                                       }
                                       placeholder="子项目名称"
-                                      className="h-8 flex-1 bg-white px-2.5 text-xs font-medium"
+                                      className="h-8 flex-1 px-2.5 text-xs font-medium"
                                     />
                                     <button
                                       type="button"
@@ -1352,7 +1361,7 @@ export function ResumeEditorPanel({
                                           ),
                                         })
                                       }
-                                      className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                                      className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </button>
@@ -1366,7 +1375,7 @@ export function ResumeEditorPanel({
                                         })
                                       }
                                       placeholder="技术栈 / 定位"
-                                      className="h-8 bg-white px-2.5 text-xs"
+                                      className="h-8 px-2.5 text-xs"
                                     />
                                     <Input
                                       value={sp.url}
@@ -1376,7 +1385,7 @@ export function ResumeEditorPanel({
                                         })
                                       }
                                       placeholder="仓库链接（可选）"
-                                      className="h-8 bg-white px-2.5 text-xs"
+                                      className="h-8 px-2.5 text-xs"
                                     />
                                   </div>
                                   <BulletListEditor
@@ -1449,7 +1458,7 @@ export function ResumeEditorPanel({
                       <SortableItem
                         key={proj.id}
                         id={proj.id}
-                        className="rounded-[8px] border border-border-hairline bg-white p-3"
+                        className="rounded-[10px] border border-border-hairline bg-surface-raised/50 p-3"
                       >
                         {(handleProps) => (
                           <div className="space-y-2.5">
@@ -1481,7 +1490,7 @@ export function ResumeEditorPanel({
                                     ),
                                   }))
                                 }
-                                className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
+                                className="rounded-[6px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1625,7 +1634,7 @@ export function ResumeEditorPanel({
                         <SortableItem
                           key={sec}
                           id={sec}
-                          className="flex items-center justify-between rounded-[8px] bg-surface-raised px-3 py-2"
+                          className="flex items-center justify-between rounded-[9px] border border-border-hairline bg-surface-raised px-3 py-2"
                         >
                           {(handleProps) => (
                             <>
@@ -1708,10 +1717,10 @@ export function ResumeEditorPanel({
                             )
                           }
                           className={cn(
-                            "rounded-[6px] border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer",
+                            "rounded-[8px] border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer",
                             active
-                              ? "border-brand bg-brand-soft text-brand"
-                              : "border-border-control bg-white text-ink-secondary hover:bg-surface-raised",
+                              ? "border-brand-border bg-brand-soft text-brand"
+                              : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                           )}
                         >
                           {opt.label}
@@ -1732,7 +1741,7 @@ export function ResumeEditorPanel({
 
               <div className="flex items-center justify-between">
                 <span className="text-[13px] text-ink-secondary">模块间距</span>
-                <div className="inline-flex rounded-[6px] border border-border-hairline bg-surface-muted p-0.5">
+                <div className="inline-flex rounded-[8px] border border-border-hairline bg-surface-muted p-0.5">
                   {(["normal", "tight"] as const).map((val) => (
                     <button
                       key={val}
@@ -1750,9 +1759,9 @@ export function ResumeEditorPanel({
                         )
                       }
                       className={cn(
-                        "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         templateSettings.fit.spacing === val
-                          ? "bg-white text-ink"
+                          ? "bow-rose-pill text-white"
                           : "text-ink-muted hover:text-ink",
                       )}
                     >
@@ -1764,7 +1773,7 @@ export function ResumeEditorPanel({
 
               <div className="flex items-center justify-between">
                 <span className="text-[13px] text-ink-secondary">行高</span>
-                <div className="inline-flex rounded-[6px] border border-border-hairline bg-surface-muted p-0.5">
+                <div className="inline-flex rounded-[8px] border border-border-hairline bg-surface-muted p-0.5">
                   {(["normal", "tight"] as const).map((val) => (
                     <button
                       key={val}
@@ -1782,9 +1791,9 @@ export function ResumeEditorPanel({
                         )
                       }
                       className={cn(
-                        "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         templateSettings.fit.line_height === val
-                          ? "bg-white text-ink"
+                          ? "bow-rose-pill text-white"
                           : "text-ink-muted hover:text-ink",
                       )}
                     >
@@ -1817,7 +1826,7 @@ export function ResumeEditorPanel({
                       },
                     }));
                   }}
-                  className="w-full accent-[#185E70]"
+                  className="w-full accent-[#ec4899]"
                 />
                 <div className="flex justify-between font-mono text-[11px] text-ink-muted">
                   <span>0.85×</span>
@@ -1840,7 +1849,7 @@ export function ResumeEditorPanel({
                       return (
                         <label
                           key={sec}
-                          className="flex cursor-pointer items-center justify-between rounded-[6px] border border-border-hairline px-3 py-2 text-[13px]"
+                          className="flex cursor-pointer items-center justify-between rounded-[8px] border border-border-hairline bg-surface-raised px-3 py-2 text-[13px]"
                         >
                           <span className="text-ink-secondary">
                             {SECTION_LABELS[sec]}
@@ -1863,7 +1872,7 @@ export function ResumeEditorPanel({
                                 { immediate: true },
                               )
                             }
-                            className="accent-[#185E70]"
+                            className="accent-[#ec4899]"
                           />
                         </label>
                       );
@@ -1909,10 +1918,10 @@ export function ResumeEditorPanel({
                         )
                       }
                       className={cn(
-                        "rounded-[6px] border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                        "rounded-[7px] border px-2.5 py-1 text-xs transition-colors cursor-pointer",
                         active
                           ? "border-brand-border bg-brand-soft font-medium text-brand"
-                          : "border-border-hairline bg-surface-raised text-ink-secondary hover:bg-surface-muted",
+                          : "border-border-hairline bg-surface-muted text-ink-secondary hover:bg-surface-raised",
                       )}
                     >
                       {cand.label}

@@ -36,21 +36,21 @@ function pageBadgeLabel(pages: TemplateMeta["default_pages"]): string {
 function LayoutThumbnail({ meta }: { meta: TemplateMeta }) {
   if (meta.layout_mode === "sidebar") {
     return (
-      <div className="flex h-20 w-full overflow-hidden rounded-[6px] border border-border-hairline bg-white">
-        <div className="flex w-[32%] flex-col gap-1 bg-surface-muted p-1.5">
-          <div className="h-3 w-3 rounded-full bg-border-strong" />
-          <div className="h-1.5 w-full rounded bg-border-strong/80" />
-          <div className="h-1 w-4/5 rounded bg-border-control" />
-          <div className="mt-1 h-1 w-full rounded bg-border-control" />
-          <div className="h-1 w-3/4 rounded bg-border-control" />
+      <div className="flex h-20 w-full overflow-hidden rounded-[6px] border border-slate-300/60 bg-white">
+        <div className="flex w-[32%] flex-col gap-1 bg-slate-100 p-1.5">
+          <div className="h-3 w-3 rounded-full bg-slate-300" />
+          <div className="h-1.5 w-full rounded bg-slate-300" />
+          <div className="h-1 w-4/5 rounded bg-slate-200" />
+          <div className="mt-1 h-1 w-full rounded bg-slate-200" />
+          <div className="h-1 w-3/4 rounded bg-slate-200" />
         </div>
         <div className="flex flex-1 flex-col gap-1.5 p-2">
-          <div className="h-2 w-2/5 rounded bg-ink/75" />
-          <div className="h-1 w-full rounded bg-border-hairline" />
-          <div className="h-1 w-5/6 rounded bg-border-hairline" />
-          <div className="mt-1 h-1.5 w-1/3 rounded bg-brand/55" />
-          <div className="h-1 w-full rounded bg-border-hairline" />
-          <div className="h-1 w-4/5 rounded bg-border-hairline" />
+          <div className="h-2 w-2/5 rounded bg-slate-700" />
+          <div className="h-1 w-full rounded bg-slate-200" />
+          <div className="h-1 w-5/6 rounded bg-slate-200" />
+          <div className="mt-1 h-1.5 w-1/3 rounded bg-[#ec4899]/70" />
+          <div className="h-1 w-full rounded bg-slate-200" />
+          <div className="h-1 w-4/5 rounded bg-slate-200" />
         </div>
       </div>
     );
@@ -58,23 +58,23 @@ function LayoutThumbnail({ meta }: { meta: TemplateMeta }) {
 
   if (meta.layout_mode === "two-column") {
     return (
-      <div className="flex h-20 w-full flex-col gap-1.5 overflow-hidden rounded-[6px] border border-border-hairline bg-white p-2">
-        <div className="flex items-center justify-between border-b border-border-hairline pb-1">
-          <div className="h-2 w-1/3 rounded bg-ink/75" />
-          <div className="h-1.5 w-1/4 rounded bg-brand/45" />
+      <div className="flex h-20 w-full flex-col gap-1.5 overflow-hidden rounded-[6px] border border-slate-300/60 bg-white p-2">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-1">
+          <div className="h-2 w-1/3 rounded bg-slate-700" />
+          <div className="h-1.5 w-1/4 rounded bg-[#8b5cf6]/60" />
         </div>
         <div className="grid flex-1 grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
-            <div className="h-1.5 w-1/2 rounded bg-brand/55" />
-            <div className="h-1 w-full rounded bg-border-hairline" />
-            <div className="h-1 w-4/5 rounded bg-border-hairline" />
-            <div className="h-1 w-11/12 rounded bg-border-hairline" />
+            <div className="h-1.5 w-1/2 rounded bg-[#ec4899]/70" />
+            <div className="h-1 w-full rounded bg-slate-200" />
+            <div className="h-1 w-4/5 rounded bg-slate-200" />
+            <div className="h-1 w-11/12 rounded bg-slate-200" />
           </div>
           <div className="flex flex-col gap-1">
-            <div className="h-1.5 w-1/2 rounded bg-brand/55" />
-            <div className="h-1 w-full rounded bg-border-hairline" />
-            <div className="h-1 w-3/4 rounded bg-border-hairline" />
-            <div className="h-1 w-5/6 rounded bg-border-hairline" />
+            <div className="h-1.5 w-1/2 rounded bg-[#8b5cf6]/70" />
+            <div className="h-1 w-full rounded bg-slate-200" />
+            <div className="h-1 w-3/4 rounded bg-slate-200" />
+            <div className="h-1 w-5/6 rounded bg-slate-200" />
           </div>
         </div>
       </div>
@@ -86,13 +86,13 @@ function LayoutThumbnail({ meta }: { meta: TemplateMeta }) {
   const isAsu = meta.layout_mode === "asu-single";
 
   return (
-    <div className="flex h-20 w-full flex-col gap-1.5 overflow-hidden rounded-[6px] border border-border-hairline bg-white p-2">
+    <div className="flex h-20 w-full flex-col gap-1.5 overflow-hidden rounded-[6px] border border-slate-300/60 bg-white p-2">
       <div
         className={cn(
           "flex flex-col gap-1 pb-1",
-          isTopBanner && "-mx-2 -mt-2 bg-primary px-2 py-1.5",
+          isTopBanner && "-mx-2 -mt-2 bg-slate-800 px-2 py-1.5",
           isCentered && "items-center",
-          !isTopBanner && "border-b border-border-hairline",
+          !isTopBanner && "border-b border-slate-200",
         )}
       >
         <div className="flex w-full items-center justify-between gap-2">
@@ -105,33 +105,33 @@ function LayoutThumbnail({ meta }: { meta: TemplateMeta }) {
             <div
               className={cn(
                 "h-2 w-1/3 rounded",
-                isTopBanner ? "bg-white/90" : "bg-ink/80",
+                isTopBanner ? "bg-white/90" : "bg-slate-800",
               )}
             />
             <div
               className={cn(
                 "h-1 w-3/5 rounded",
-                isTopBanner ? "bg-white/50" : "bg-border-control",
+                isTopBanner ? "bg-white/50" : "bg-slate-300",
               )}
             />
           </div>
           {isAsu && (
-            <div className="h-5 w-4 shrink-0 rounded-[2px] border border-brand-border bg-brand-soft" />
+            <div className="h-5 w-4 shrink-0 rounded-[2px] border border-[#f472b6]/50 bg-[#fdf2f8]" />
           )}
         </div>
       </div>
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-1">
-          <div className="h-1.5 w-1/4 rounded bg-brand/60" />
-          <div className="h-px flex-1 bg-brand/20" />
+          <div className="h-1.5 w-1/4 rounded bg-[#3b82f6]/75" />
+          <div className="h-px flex-1 bg-slate-200" />
         </div>
-        <div className="h-1 w-full rounded bg-border-hairline" />
-        <div className="h-1 w-11/12 rounded bg-border-hairline" />
+        <div className="h-1 w-full rounded bg-slate-200" />
+        <div className="h-1 w-11/12 rounded bg-slate-200" />
         <div className="mt-0.5 flex items-center gap-1">
-          <div className="h-1.5 w-1/4 rounded bg-brand/60" />
-          <div className="h-px flex-1 bg-brand/20" />
+          <div className="h-1.5 w-1/4 rounded bg-[#3b82f6]/75" />
+          <div className="h-px flex-1 bg-slate-200" />
         </div>
-        <div className="h-1 w-5/6 rounded bg-border-hairline" />
+        <div className="h-1 w-5/6 rounded bg-slate-200" />
       </div>
     </div>
   );
@@ -194,16 +194,16 @@ export function TemplatePickerModal({
                           onOpenChange(false);
                         }}
                         className={cn(
-                          "group relative flex flex-col gap-2.5 rounded-[8px] border p-3 text-left transition-colors cursor-pointer",
+                          "group relative flex flex-col gap-2.5 rounded-[10px] border p-3 text-left transition-colors cursor-pointer",
                           isActive
-                            ? "border-brand bg-brand-soft/45"
-                            : "border-border-hairline bg-white hover:border-border-control hover:bg-surface-raised",
+                            ? "border-brand bg-brand-soft"
+                            : "border-border-hairline bg-surface-raised/60 hover:border-border-control hover:bg-surface-raised",
                         )}
                       >
                         <div className="relative">
                           <LayoutThumbnail meta={meta} />
                           {isActive && (
-                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
+                            <span className="bow-rose-pill absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white">
                               <Check className="h-3 w-3" />
                             </span>
                           )}
@@ -216,7 +216,7 @@ export function TemplatePickerModal({
                             <Badge
                               variant={
                                 meta.default_pages === "two-page"
-                                  ? "secondary"
+                                  ? "info"
                                   : meta.default_pages === "one-page"
                                     ? "outline"
                                     : "brand"
