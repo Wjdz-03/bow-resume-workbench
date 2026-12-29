@@ -25,9 +25,11 @@ import {
   Redo2,
   RefreshCw,
   ShieldAlert,
+  Sparkles,
   Undo2,
   X,
 } from "lucide-react";
+import { ResumeImportDialog } from "@/components/import/ResumeImportDialog";
 import {
   AiPolishDialog,
   type AiPolishTarget,
@@ -80,6 +82,7 @@ import type {
   CommentStatus,
   JobMatchRecord,
   ResumeCommentRecord,
+  ResumeImportCommitResponse,
   ResumeRecord,
 } from "@/types/api";
 
@@ -95,6 +98,7 @@ export function StudioPage() {
   const resumes = useWorkspaceStore((s) => s.resumes);
   const claims = useWorkspaceStore((s) => s.claims);
   const htmlTemplates = useWorkspaceStore((s) => s.templates.html);
+  const fetchClaims = useWorkspaceStore((s) => s.fetchClaims);
   const fetchResumes = useWorkspaceStore((s) => s.fetchResumes);
 
   const resume = useStudioStore((s) => s.resume);
@@ -147,6 +151,7 @@ export function StudioPage() {
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [aiImportOpen, setAiImportOpen] = useState(false);
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   const [commentTab, setCommentTab] = useState<CommentFilterTab>("open");
   const [syncingGates, setSyncingGates] = useState(false);
@@ -390,6 +395,21 @@ export function StudioPage() {
     }
   };
 
+  const handleAiImportCompleted = async (result: ResumeImportCommitResponse) => {
+    setActionError(null);
+    try {
+      await fetchClaims();
+      if (result.resume) {
+        await fetchResumes();
+        navigate(`/studio/${result.resume.id}`);
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "刷新 AI 导入结果失败",
+      );
+    }
+  };
+
   const handleUpdateCommentStatus = async (
     commentId: string,
     status: CommentStatus,
@@ -492,7 +512,7 @@ export function StudioPage() {
               新建一份空白简历，或从已有 ASu HTML 简历导入，开始进行证据绑定、排版微调与门禁校验。
             </p>
           </div>
-          <div className="flex items-center justify-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             <Button
               size="sm"
               onClick={() => {
@@ -502,6 +522,14 @@ export function StudioPage() {
             >
               <FilePlus2 className="h-3.5 w-3.5" />
               <span>新建简历</span>
+            </Button>
+            <Button
+              variant="tinted"
+              size="sm"
+              onClick={() => setAiImportOpen(true)}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>AI 导入简历</span>
             </Button>
             <Button
               variant="outline"
@@ -604,6 +632,13 @@ export function StudioPage() {
           open={importOpen}
           onOpenChange={setImportOpen}
           onImported={handleImportedResume}
+        />
+
+        <ResumeImportDialog
+          open={aiImportOpen}
+          onOpenChange={setAiImportOpen}
+          defaultMode="ledger_and_resume"
+          onCompleted={handleAiImportCompleted}
         />
       </div>
     );
@@ -748,6 +783,17 @@ export function StudioPage() {
               >
                 <Copy className="h-3.5 w-3.5 text-positive" />
                 <span>派生配对技术面版 (-tech)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionsOpen(false);
+                  setAiImportOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-surface-active cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-accent-text" />
+                <span>AI 导入简历</span>
               </button>
               <button
                 type="button"
@@ -1352,6 +1398,13 @@ export function StudioPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ResumeImportDialog
+        open={aiImportOpen}
+        onOpenChange={setAiImportOpen}
+        defaultMode="ledger_and_resume"
+        onCompleted={handleAiImportCompleted}
+      />
     </div>
   );
 }

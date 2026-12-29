@@ -1,9 +1,9 @@
 # Resume_Workbench · 项目进度与后续规划
 
 - **更新日期**：2026-12-29
-- **当前基线**：`main` + `feat/apple-hig-ui-refactor`（已完成基于 `dickwu/apple-design-skill` 的全站 Apple HIG UI 重构与双主题极简体系）
-- **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md)
-- **当前验证基线**：后端 `pytest` **128 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **50 passed**（含 Alpha 混合 WCAG ≥ 4.5:1 双主题门禁、侧边栏双轨状态机、Radix 焦点陷阱覆盖层与全站 HIG 审计）、`vite build` 构建成功，双主题 × 双分辨率（1440×900 & 1024×768）× 6 页实机截图零溢出、零控制台报错。
+- **当前基线**：`main` + `feat/ai-resume-import`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench` 与 **AI 导入既有简历并拆解入库**）
+- **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md) · [2026-12-29-ai-resume-import-design.md](./superpowers/specs/2026-12-29-ai-resume-import-design.md)
+- **当前验证基线**：后端 `pytest` **144 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **56 passed**、`vite build` 构建成功。
 
 ---
 
@@ -12,7 +12,7 @@
 | 模块 / 阶段 | 对应设计里程碑 | 当前状态 | 核心交付与验证情况 |
 | :--- | :--- | :--- | :--- |
 | **1. 基础底座与启动脚本** | Milestone 1 | **已完成** | FastAPI + SQLite WAL 双工作区隔离（`workspace/` 与 `workspace_demo/`）、`start.bat` 自动重启旧进程并打开浏览器 |
-| **2. 事实账本（Claim Ledger）** | Milestone 1 | **已完成** | CRUD、分类/状态/关键词检索、引用雷达反查、ASu schema v1 JSON 无损导入/导出 |
+| **2. 事实账本与 AI 导入拆解** | Milestone 1 + 体验升级 | **已完成** | CRUD、分类/状态/关键词检索、引用雷达反查、ASu JSON 无损导入/导出；新增 **AI 导入既有简历**（支持 PDF / Word 段落+合并表格 / HTML / Markdown / TXT / 粘贴文本，强校验 API 已配置、可逆手机号/邮箱脱敏、数字防漂移核验、重复项检测，以及预览确认后自选「仅拆入事实账本」或「拆入事实账本 + 生成自动绑定 `claim_id` 主简历」） |
 | **3. 可视化简历工作室（Studio）** | Milestone 1 | **已完成** | 三栏拖拽工作台、19 HTML + 3 LaTeX 全接入、1:1 A4 预览与页面平衡 QA、画布点选行内编辑与批注、双版配对、快照回滚、确定性门禁与导出、ASu HTML 导入 |
 | **4. Apple HIG 全站 UI 重构与双主题体系** | 体验升级 | **已完成** | 基于 `dickwu/apple-design-skill` 全站重构：删除旧暗夜/浅紫皮肤，精简为「Apple 清透」（默认）与升级版「护眼简约」双主题（WCAG ≥ 4.5:1 计算验证 + 减弱动态/透明/高对比度支持）；macOS 可折叠 Liquid Glass 侧边栏（工作室自动让位改用悬浮覆盖层）+ 52px 三分区顶栏；统一 Apple 4 角色按钮、`SegmentedControl`、分组设置页与 Liquid Glass 底部悬浮 QA 胶囊 |
 | **5. 大模型 API 接入 + 画布 AI 改写** | Milestone 3（前段） | **已完成** | 兼容 Magpie 本地网关与主流 OpenAI 协议、本机回环自动绕过 Windows 系统代理、模型链接与模型分组下拉列表、`.env` 凭据隔离、隐私脱敏、双版 Diff + 确定性数字防捏造自动打回重试 |

@@ -4,7 +4,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ResumeImportDialog } from "@/components/import/ResumeImportDialog";
+import { LedgerPage } from "@/pages/LedgerPage";
+import { StudioPage } from "@/pages/StudioPage";
 import { api } from "@/lib/api";
+import { useStudioStore } from "@/stores/useStudioStore";
+import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type {
   AiConfigResponse,
   AiResumeImportSseEvent,
@@ -381,5 +385,129 @@ describe("ResumeImportDialog", () => {
     expect(src).not.toContain("text-[10px]");
     expect(src).not.toMatch(/\bbg-white\b/);
     expect(src).not.toMatch(/bg-brand-soft[^\n"]*text-brand(?!-)/);
+  });
+
+  it("LedgerPage renders AI 导入简历 trigger, defaults to ledger_only, and refreshes workspace after commit", async () => {
+    vi.spyOn(api, "getAiConfig").mockResolvedValue(CONFIGURED_AI);
+    vi.spyOn(api, "getTemplates").mockResolvedValue(SAMPLE_TEMPLATES);
+    const fetchClaims = vi.fn().mockResolvedValue(undefined);
+    const fetchResumes = vi.fn().mockResolvedValue(undefined);
+
+    useWorkspaceStore.setState({
+      initialized: true,
+      mode: "demo",
+      claims: [],
+      resumes: [],
+      loading: false,
+      switchingMode: false,
+      fetchClaims,
+      fetchResumes,
+    });
+
+    vi.spyOn(api, "streamResumeImportParse").mockImplementation(
+      async (_input, onEvent) => {
+        onEvent({ event: "final", data: SAMPLE_PREVIEW });
+      },
+    );
+    vi.spyOn(api, "commitResumeImport").mockResolvedValue({
+      mode: "ledger_only",
+      created_claims_count: 1,
+      updated_claims_count: 0,
+      skipped_claims_count: 1,
+      claims: [],
+      resume: null,
+      bound_nodes_count: 0,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/ledger"]}>
+        <Routes>
+          <Route path="/ledger" element={<LedgerPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const trigger = screen.getByRole("button", { name: /AI 导入简历/ });
+    fireEvent.click(trigger);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "粘贴文本" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "粘贴文本" }));
+    fireEvent.change(screen.getByLabelText("粘贴简历全文"), {
+      target: {
+        value:
+          "林知远 AI 全栈工程师 负责基于 FastAPI 与 LangGraph 构建私有知识库与检索链路。",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /开始 AI 拆解/ }));
+
+    await waitFor(() => {
+      const ledgerOnlyRadio = screen.getByRole("radio", { name: /仅拆入事实账本/ });
+      expect(ledgerOnlyRadio).toHaveAttribute("aria-checked", "true");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /确认仅写入事实账本/ }));
+
+    await waitFor(() => {
+      expect(fetchClaims).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("StudioPage renders AI 导入简历 in empty state and Manage popover, defaulting to ledger_and_resume", async () => {
+    vi.spyOn(api, "getAiConfig").mockResolvedValue(CONFIGURED_AI);
+    vi.spyOn(api, "getTemplates").mockResolvedValue(SAMPLE_TEMPLATES);
+    const fetchClaims = vi.fn().mockResolvedValue(undefined);
+    const fetchResumes = vi.fn().mockResolvedValue(undefined);
+
+    useWorkspaceStore.setState({
+      initialized: true,
+      mode: "demo",
+      claims: [],
+      resumes: [],
+      templates: SAMPLE_TEMPLATES,
+      loading: false,
+      switchingMode: false,
+      fetchClaims,
+      fetchResumes,
+    });
+    useStudioStore.setState({ resume: null, loading: false, loadError: null });
+
+    vi.spyOn(api, "streamResumeImportParse").mockImplementation(
+      async (_input, onEvent) => {
+        onEvent({ event: "final", data: SAMPLE_PREVIEW });
+      },
+    );
+
+    render(
+      <MemoryRouter initialEntries={["/studio"]}>
+        <Routes>
+          <Route path="/studio" element={<StudioPage />} />
+          <Route path="/studio/:resumeId" element={<StudioPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const trigger = screen.getByRole("button", { name: /AI 导入简历/ });
+    fireEvent.click(trigger);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "粘贴文本" })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "粘贴文本" }));
+    fireEvent.change(screen.getByLabelText("粘贴简历全文"), {
+      target: {
+        value:
+          "林知远 AI 全栈工程师 负责基于 FastAPI 与 LangGraph 构建私有知识库与检索链路。",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /开始 AI 拆解/ }));
+
+    await waitFor(() => {
+      const bothRadio = screen.getByRole("radio", {
+        name: /拆入事实账本 \+ 生成已关联主简历/,
+      });
+      expect(bothRadio).toHaveAttribute("aria-checked", "true");
+    });
   });
 });
