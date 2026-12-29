@@ -28,7 +28,10 @@ from app.services.env_store import (
 )
 from app.services.llm_client import (
     LlmClientError,
+    _build_async_client,
     fetch_models,
+    fetch_models_with_base_url,
+    is_loopback_url,
     normalize_base_url,
     test_connection as probe_llm_connection,
 )
@@ -82,6 +85,41 @@ def test_normalize_base_url_handles_magpie_and_relays() -> None:
         normalize_base_url("ftp://example.com/v1")
     with pytest.raises(ValueError):
         normalize_base_url("http://127.0.0.1:3425/v1 bad")
+
+
+def test_loopback_urls_bypass_system_proxy_and_auto_fallback_to_v1(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert is_loopback_url("http://127.0.0.1:3425/v1") is True
+    assert is_loopback_url("http://localhost:3425") is True
+    assert is_loopback_url("http://[::1]:3425/v1") is True
+    assert is_loopback_url("https://api.deepseek.com/v1") is False
+
+    # Even with a Windows/Clash HTTP proxy in env, loopback client MUST NOT bind any proxy!
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:30315")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:30315")
+    loopback_client = _build_async_client(
+        "http://127.0.0.1:3425/v1", timeout=httpx.Timeout(5.0)
+    )
+    assert loopback_client._mounts == {}
+    asyncio.run(loopback_client.aclose())
+
+    # Root URL without /v1 falls back cleanly from /models (404) to /v1/models (200)
+    seen_paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_paths.append(request.url.path)
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "magpie/gpt-4o"}]})
+        return httpx.Response(404, json={"error": {"message": "not found"}})
+
+    resolved_url, models = asyncio.run(
+        fetch_models_with_base_url(
+            LlmRuntimeConfig(base_url="http://127.0.0.1:3425", api_key="", model=""),
+            transport=httpx.MockTransport(handler),
+        )
+    )
+    assert seen_paths == ["/models", "/v1/models"]
+    assert resolved_url == "http://127.0.0.1:3425/v1"
+    assert models == ["magpie/gpt-4o"]
 
 
 def test_env_store_preserves_existing_lines_and_masks_keys(tmp_path: Path) -> None:

@@ -19,7 +19,7 @@ from app.services.env_store import (
 from app.services.llm_client import (
     LlmClientError,
     LlmTestResult,
-    fetch_models,
+    fetch_models_with_base_url,
     normalize_base_url,
     test_connection,
 )
@@ -154,10 +154,10 @@ async def list_ai_models(
 ) -> AiModelsResponse:
     effective = _merge_probe_config(load_llm_config(ws.config), req)
     try:
-        models = await fetch_models(effective)
+        resolved_base_url, models = await fetch_models_with_base_url(effective)
     except LlmClientError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.message) from exc
-    return AiModelsResponse(base_url=effective.base_url, models=models)
+    return AiModelsResponse(base_url=resolved_base_url, models=models)
 
 
 @router.post("/test", response_model=LlmTestResult)

@@ -193,6 +193,10 @@ export function SettingsPage() {
     setAiNotice(null);
     try {
       const res = await api.fetchAiModels(buildProbePayload());
+      if (res.base_url && res.base_url !== aiBaseUrl.trim()) {
+        aiDirtyRef.current = true;
+        setAiBaseUrl(res.base_url);
+      }
       setAiModels(res.models);
       if (res.models.length === 0) {
         setAiNotice("接口连接正常，但未返回模型列表，请手动填写模型名称。");

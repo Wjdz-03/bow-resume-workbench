@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import re
 import time
 from typing import Any, Optional
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.services.env_store import LlmRuntimeConfig
 
 _THINK_BLOCK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+_LOOPBACK_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
 
 
 class LlmClientError(Exception):
@@ -52,10 +54,47 @@ def normalize_base_url(raw: str) -> str:
     return normalized
 
 
+def is_loopback_url(url: str) -> bool:
+    """Return True when the URL targets local loopback (must bypass Windows system HTTP/SOCKS proxies)."""
+    host = (urlsplit(url).hostname or "").strip().lower()
+    if not host:
+        return False
+    if host in _LOOPBACK_HOSTNAMES or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _build_async_client(
+    base_url: str,
+    *,
+    timeout: httpx.Timeout,
+    transport: Optional[httpx.AsyncBaseTransport] = None,
+) -> httpx.AsyncClient:
+    """Build an httpx.AsyncClient that bypasses system proxy for loopback gateways (e.g. Magpie/Ollama)."""
+    use_env_proxy = not is_loopback_url(base_url)
+    try:
+        return httpx.AsyncClient(
+            timeout=timeout,
+            transport=transport,
+            trust_env=use_env_proxy,
+        )
+    except ImportError:
+        # Windows SOCKS proxy without optional `socksio` package: fall back to direct connection.
+        return httpx.AsyncClient(
+            timeout=timeout,
+            transport=transport,
+            trust_env=False,
+        )
+
+
 def _build_headers(api_key: str) -> dict[str, str]:
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
+        "User-Agent": "BowResumeWorkbench/1.0",
     }
     cleaned = (api_key or "").strip()
     if cleaned:
@@ -133,40 +172,64 @@ def _extract_assistant_content(payload: dict[str, Any]) -> str:
     raise LlmClientError("模型返回了空内容，请尝试更换模型或重试。")
 
 
-async def fetch_models(
+def _can_try_v1_fallback(base_url: str) -> bool:
+    path = urlsplit(base_url).path.strip("/")
+    return path == ""
+
+
+async def fetch_models_with_base_url(
     cfg: LlmRuntimeConfig,
     *,
     transport: Optional[httpx.AsyncBaseTransport] = None,
-) -> list[str]:
-    """Call GET {base_url}/models on an OpenAI-compatible gateway (e.g. Magpie)."""
+) -> tuple[str, list[str]]:
+    """Call GET {base_url}/models (with automatic /v1 fallback when root URL returns 404)."""
     try:
         base_url = normalize_base_url(cfg.base_url)
     except ValueError as exc:
         raise LlmClientError(str(exc), status_code=422) from exc
 
     if not base_url:
-        raise LlmClientError("请先填写 Base URL（例如 Magpie 本地网关 http://127.0.0.1:3425/v1）。", status_code=422)
+        raise LlmClientError(
+            "请先填写 Base URL（例如 Magpie 本地网关 http://127.0.0.1:3425/v1）。",
+            status_code=422,
+        )
 
-    url = f"{base_url}/models"
+    candidates = [base_url]
+    if _can_try_v1_fallback(base_url):
+        candidates.append(f"{base_url}/v1")
+
     timeout = httpx.Timeout(min(cfg.timeout_seconds, 20.0), connect=10.0)
+    last_resp: Optional[httpx.Response] = None
+    used_base_url = base_url
+
     try:
-        async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
-            resp = await client.get(url, headers=_build_headers(cfg.api_key))
+        async with _build_async_client(
+            base_url, timeout=timeout, transport=transport
+        ) as client:
+            for idx, candidate_base in enumerate(candidates):
+                url = f"{candidate_base}/models"
+                resp = await client.get(url, headers=_build_headers(cfg.api_key))
+                last_resp = resp
+                used_base_url = candidate_base
+                if resp.status_code == 404 and idx + 1 < len(candidates):
+                    continue
+                break
     except httpx.ConnectError as exc:
         raise LlmClientError(
-            f"无法连接到 {base_url}：请确认 Magpie 或目标网关服务已启动且端口正确。",
+            f"无法连接到 {base_url}：请确认 Magpie 或目标网关服务已启动，并核对监听端口（Magpie 默认 3425）。",
             status_code=502,
         ) from exc
     except httpx.TimeoutException as exc:
-        raise LlmClientError(f"请求模型列表超时（{url}）。", status_code=504) from exc
+        raise LlmClientError(f"请求模型列表超时（{base_url}/models）。", status_code=504) from exc
     except httpx.HTTPError as exc:
         raise LlmClientError(f"请求模型列表网络异常：{exc}", status_code=502) from exc
 
-    if resp.status_code >= 400:
-        raise _map_http_error(resp, endpoint=url)
+    assert last_resp is not None
+    if last_resp.status_code >= 400:
+        raise _map_http_error(last_resp, endpoint=f"{used_base_url}/models")
 
     try:
-        payload = resp.json()
+        payload = last_resp.json()
     except ValueError as exc:
         raise LlmClientError("模型列表接口返回的不是合法 JSON。", status_code=502) from exc
 
@@ -178,12 +241,24 @@ async def fetch_models(
     seen: set[str] = set()
     for item in items:
         model_id = (
-            item.get("id") if isinstance(item, dict) else (item if isinstance(item, str) else None)
+            item.get("id")
+            if isinstance(item, dict)
+            else (item if isinstance(item, str) else None)
         )
         if isinstance(model_id, str) and model_id.strip() and model_id.strip() not in seen:
             seen.add(model_id.strip())
             models.append(model_id.strip())
     models.sort(key=lambda s: s.lower())
+    return used_base_url, models
+
+
+async def fetch_models(
+    cfg: LlmRuntimeConfig,
+    *,
+    transport: Optional[httpx.AsyncBaseTransport] = None,
+) -> list[str]:
+    """Call GET {base_url}/models on an OpenAI-compatible gateway (e.g. Magpie)."""
+    _, models = await fetch_models_with_base_url(cfg, transport=transport)
     return models
 
 
@@ -206,7 +281,10 @@ async def chat_completion(
     if not cfg.model.strip():
         raise LlmClientError("尚未配置模型名称，请先前往「设置」页拉取或填写模型名。", status_code=400)
 
-    url = f"{base_url}/chat/completions"
+    candidates = [base_url]
+    if _can_try_v1_fallback(base_url):
+        candidates.append(f"{base_url}/v1")
+
     body: dict[str, Any] = {
         "model": cfg.model.strip(),
         "messages": messages,
@@ -214,9 +292,22 @@ async def chat_completion(
         "max_tokens": max_tokens,
     }
     timeout = httpx.Timeout(cfg.timeout_seconds, connect=10.0)
+    last_resp: Optional[httpx.Response] = None
+    used_url = f"{base_url}/chat/completions"
+
     try:
-        async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
-            resp = await client.post(url, headers=_build_headers(cfg.api_key), json=body)
+        async with _build_async_client(
+            base_url, timeout=timeout, transport=transport
+        ) as client:
+            for idx, candidate_base in enumerate(candidates):
+                used_url = f"{candidate_base}/chat/completions"
+                resp = await client.post(
+                    used_url, headers=_build_headers(cfg.api_key), json=body
+                )
+                last_resp = resp
+                if resp.status_code == 404 and idx + 1 < len(candidates):
+                    continue
+                break
     except httpx.ConnectError as exc:
         raise LlmClientError(
             f"无法连接到 {base_url}：请确认 Magpie 本地网关或代理服务正在运行。",
@@ -230,11 +321,12 @@ async def chat_completion(
     except httpx.HTTPError as exc:
         raise LlmClientError(f"调用模型网络异常：{exc}", status_code=502) from exc
 
-    if resp.status_code >= 400:
-        raise _map_http_error(resp, endpoint=url)
+    assert last_resp is not None
+    if last_resp.status_code >= 400:
+        raise _map_http_error(last_resp, endpoint=used_url)
 
     try:
-        payload = resp.json()
+        payload = last_resp.json()
     except ValueError as exc:
         raise LlmClientError("模型接口返回的不是合法 JSON。", status_code=502) from exc
 
@@ -257,8 +349,11 @@ async def test_connection(
         return LlmTestResult(ok=False, error="请先填写 Base URL。")
 
     available_models: list[str] = []
+    effective_base_url = base_url
     try:
-        available_models = await fetch_models(cfg, transport=transport)
+        effective_base_url, available_models = await fetch_models_with_base_url(
+            cfg, transport=transport
+        )
     except LlmClientError as exc:
         # Some relays disable /models even when /chat/completions works; only fail early if no model set.
         if not cfg.model.strip():
@@ -276,12 +371,14 @@ async def test_connection(
         return LlmTestResult(
             ok=False,
             latency_ms=elapsed,
-            base_url=base_url,
+            base_url=effective_base_url,
             available_models=available_models,
             error="网关可访问，但未返回可用模型且未填写模型名称，请手动填写模型名后重试。",
         )
 
-    probe_cfg = cfg.model_copy(update={"base_url": base_url, "model": target_model})
+    probe_cfg = cfg.model_copy(
+        update={"base_url": effective_base_url, "model": target_model}
+    )
     try:
         reply = await chat_completion(
             probe_cfg,
@@ -295,7 +392,7 @@ async def test_connection(
         return LlmTestResult(
             ok=False,
             latency_ms=elapsed,
-            base_url=base_url,
+            base_url=effective_base_url,
             model=target_model,
             available_models=available_models,
             error=exc.message,
@@ -305,7 +402,7 @@ async def test_connection(
     return LlmTestResult(
         ok=True,
         latency_ms=elapsed,
-        base_url=base_url,
+        base_url=effective_base_url,
         model=target_model,
         reply_preview=reply[:60],
         available_models=available_models,
