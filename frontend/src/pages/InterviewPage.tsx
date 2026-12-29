@@ -24,9 +24,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
   SelectContent,
@@ -480,13 +480,12 @@ export function InterviewPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-5 py-6 lg:px-7">
+    <div className="mx-auto max-w-[1380px] space-y-5 px-5 py-6 lg:px-7">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <BowRibbonIcon className="h-6 w-6" />
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[22px] font-semibold tracking-tight text-ink">
               模拟面试追问室
             </h1>
             <Badge variant="brand">LangGraph 断点续面</Badge>
@@ -559,9 +558,9 @@ export function InterviewPage() {
       )}
 
       {/* 3-Column Interview Workbench */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[270px_minmax(0,1fr)_316px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[260px_minmax(0,1fr)_308px]">
         {/* Left Sidebar: Session History */}
-        <aside className="flex flex-col rounded-[16px] border border-border-hairline bg-surface p-4">
+        <aside className="bow-grouped-card flex flex-col p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
               <History className="h-4 w-4 text-brand" />
@@ -908,7 +907,7 @@ export function InterviewPage() {
           ) : (
             <>
               {/* Session Top Status Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border-hairline bg-surface px-4 py-3">
+              <div className="bow-grouped-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="brand">{MODE_LABELS[activeSession.mode]}</Badge>
@@ -939,32 +938,18 @@ export function InterviewPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {activeSession.mode !== "predict" && (
-                    <div className="inline-flex rounded-[8px] border border-border-hairline bg-surface-muted p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("stage")}
-                        className={cn(
-                          "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
-                          activeTab === "stage"
-                            ? "bg-surface-active text-ink"
-                            : "text-ink-muted hover:text-ink",
-                        )}
-                      >
-                        追问实况 ({activeSession.turns.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("review")}
-                        className={cn(
-                          "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
-                          activeTab === "review"
-                            ? "bg-surface-active text-ink"
-                            : "text-ink-muted hover:text-ink",
-                        )}
-                      >
-                        证据复盘
-                      </button>
-                    </div>
+                    <SegmentedControl
+                      ariaLabel="面试视图切换"
+                      value={activeTab}
+                      onValueChange={(v) => setActiveTab(v)}
+                      options={[
+                        {
+                          value: "stage",
+                          label: `追问实况 (${activeSession.turns.length})`,
+                        },
+                        { value: "review", label: "证据复盘" },
+                      ]}
+                    />
                   )}
 
                   {activeSession.mode !== "predict" &&

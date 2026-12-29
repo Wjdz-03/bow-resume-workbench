@@ -23,8 +23,8 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Dialog,
   DialogContent,
@@ -493,13 +493,12 @@ export function TrackerPage() {
   const weightTotal = Object.values(weights).reduce((acc, v) => acc + v, 0);
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 px-5 py-6 lg:px-7">
+    <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <BowRibbonIcon className="h-6 w-6" />
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[22px] font-semibold tracking-tight text-ink">
               投递与 Offer 决策看板
             </h1>
             <Badge variant="brand">快照冻结 · 证据对比</Badge>
@@ -509,35 +508,25 @@ export function TrackerPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-[9px] border border-border-hairline bg-surface-muted p-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("tracker")}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-xs font-semibold transition-colors cursor-pointer",
-                activeTab === "tracker"
-                  ? "bg-surface-active text-ink"
-                  : "text-ink-muted hover:text-ink",
-              )}
-            >
-              <BriefcaseBusiness className="h-3.5 w-3.5" />
-              <span>投递进度 ({totalCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("compare")}
-              className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-xs font-semibold transition-colors cursor-pointer",
-                activeTab === "compare"
-                  ? "bg-surface-active text-ink"
-                  : "text-ink-muted hover:text-ink",
-              )}
-            >
-              <Scale className="h-3.5 w-3.5" />
-              <span>Offer 决策对比 ({offerCount})</span>
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedControl
+            ariaLabel="看板视图切换"
+            size="md"
+            value={activeTab}
+            onValueChange={setActiveTab}
+            options={[
+              {
+                value: "tracker",
+                label: `投递进度 (${totalCount})`,
+                icon: <BriefcaseBusiness className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "compare",
+                label: `Offer 决策对比 (${offerCount})`,
+                icon: <Scale className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
 
           <Button size="sm" onClick={handleOpenNew}>
             <Plus className="h-3.5 w-3.5" />
