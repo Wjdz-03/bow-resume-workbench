@@ -988,3 +988,89 @@ export interface FrozenSnapshotExportPdfResponse {
   download_url: string;
   cached: boolean;
 }
+
+export type DuplicateAction = "create" | "skip" | "overwrite";
+export type ImportCommitMode = "ledger_only" | "ledger_and_resume";
+
+export interface ImportedClaimDraft {
+  temp_id: string;
+  selected: boolean;
+  category: string;
+  tags: string[];
+  source_fact: string;
+  candidate_wording: string;
+  responsibility_level: ResponsibilityLevel;
+  verification_status: VerificationStatus;
+  allowed_uses: string[];
+  boundary: string;
+  risk_notes: string[];
+  drifted_metrics: string[];
+  duplicate_of_claim_id: string | null;
+  duplicate_similarity: number;
+  duplicate_action: DuplicateAction;
+}
+
+export interface ResumeImportPreview {
+  source_format: string;
+  source_label: string;
+  char_count: number;
+  page_count: number | null;
+  truncated: boolean;
+  model: string;
+  redacted_pii: boolean;
+  retries_used: number;
+  warnings: string[];
+  suggested_title: string;
+  suggested_target_role: string;
+  profile: ProfileInfo;
+  claims: ImportedClaimDraft[];
+  resume_draft: CanonicalResumeContent;
+}
+
+export type AiResumeImportSseEvent =
+  | {
+      event: "stage";
+      data: {
+        stage: "extract" | "redact" | "parse" | "audit";
+        message: string;
+      };
+    }
+  | { event: "delta"; data: { text: string } }
+  | { event: "final"; data: ResumeImportPreview }
+  | { event: "error"; data: { code: string; message: string } };
+
+export interface ImportedClaimCommitItem {
+  temp_id: string;
+  selected: boolean;
+  category: string;
+  tags: string[];
+  source_fact: string;
+  candidate_wording: string;
+  responsibility_level: ResponsibilityLevel;
+  verification_status: VerificationStatus;
+  allowed_uses: string[];
+  boundary: string;
+  risk_notes: string[];
+  duplicate_of_claim_id?: string | null;
+  duplicate_action: DuplicateAction;
+}
+
+export interface ResumeImportCommitRequest {
+  mode: ImportCommitMode;
+  source_label: string;
+  claims: ImportedClaimCommitItem[];
+  resume_title?: string;
+  target_role?: string;
+  template_id?: string;
+  resume_draft?: CanonicalResumeContent | null;
+}
+
+export interface ResumeImportCommitResponse {
+  mode: ImportCommitMode;
+  created_claims_count: number;
+  updated_claims_count: number;
+  skipped_claims_count: number;
+  claims: ClaimRecord[];
+  resume: ResumeRecord | null;
+  bound_nodes_count: number;
+}
