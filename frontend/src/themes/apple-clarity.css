@@ -1,0 +1,93 @@
+/* Theme 1: Apple Clarity (macOS HIG Light + Liquid Glass functional chrome) */
+:root,
+:root[data-theme="apple-clarity"] {
+  --bow-ground: #f2f2f7;
+  --bow-topbar: #f2f2f7;
+  --bow-subbar: #f8f8fa;
+  --bow-surface: #ffffff;
+  --bow-surface-raised: #ffffff;
+  --bow-surface-elevated: #f5f5f7;
+  --bow-input-bg: rgba(120, 120, 128, 0.10);
+  --bow-surface-muted: rgba(118, 118, 128, 0.12);
+  --bow-surface-active: #ffffff;
+
+  --bow-desk: #e8e8ed;
+  --bow-desk-border: #d6d6dc;
+  --bow-desk-empty-border: #c7c7cc;
+
+  --bow-border-hairline: rgba(60, 60, 67, 0.14);
+  --bow-border-rule: rgba(60, 60, 67, 0.10);
+  --bow-border-control: rgba(60, 60, 67, 0.24);
+  --bow-border-strong: rgba(60, 60, 67, 0.36);
+
+  --bow-ink: #1d1d1f;
+  --bow-ink-secondary: rgba(29, 29, 31, 0.78);
+  --bow-ink-muted: rgba(60, 60, 67, 0.75);
+  --bow-ink-faint: rgba(60, 60, 67, 0.78);
+
+  --bow-primary: #0071ec;
+  --bow-primary-hover: #005ec4;
+  --bow-brand: #0071ec;
+  --bow-brand-hover: #005ec4;
+  --bow-accent-text: #0062ce;
+  --bow-brand-soft: rgba(0, 113, 236, 0.10);
+  --bow-brand-border: rgba(0, 113, 236, 0.24);
+
+  --bow-positive: #166534;
+  --bow-positive-soft: #eaf6ed;
+  --bow-positive-border: #b6dfc2;
+  --bow-warning: #9a4d00;
+  --bow-warning-soft: #fdf3df;
+  --bow-warning-border: #eed29d;
+  --bow-negative: #c4261d;
+  --bow-negative-soft: #fdecec;
+  --bow-negative-border: #f5c2bf;
+  --bow-destructive: #de332a;
+  --bow-destructive-hover: #c2271f;
+  --bow-info: #005bb8;
+  --bow-info-soft: #eaf2fc;
+  --bow-info-border: #bfdaf7;
+
+  --bow-glass-bg: rgba(255, 255, 255, 0.72);
+  --bow-glass-border: rgba(60, 60, 67, 0.14);
+  --bow-glass-highlight: rgba(255, 255, 255, 0.88);
+
+  --bow-overlay: rgba(29, 29, 31, 0.28);
+  --bow-tooltip-bg: #1d1d1f;
+  --bow-tooltip-ink: #ffffff;
+  --bow-tooltip-muted: #d1d1d6;
+  --bow-scrollbar-thumb: rgba(60, 60, 67, 0.24);
+  --bow-scrollbar-thumb-hover: rgba(0, 113, 236, 0.45);
+}
+
+:root[data-theme="apple-clarity"] .bow-stage-bg {
+  background-color: var(--bow-ground);
+  background-image: none;
+}
+
+:root[data-theme="apple-clarity"] .bow-nav-active {
+  background-color: var(--bow-brand-soft);
+  color: var(--bow-accent-text);
+  font-weight: 600;
+}
+
+:root[data-theme="apple-clarity"] .bow-blueprint-desk {
+  background-color: var(--bow-desk);
+  background-image: radial-gradient(
+    circle,
+    rgba(60, 60, 67, 0.14) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
+:root[data-theme="apple-clarity"] .bow-editor-tab[data-state="active"] {
+  background-color: var(--bow-surface-active);
+  color: var(--bow-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme="apple-clarity"] .bow-brand-callout {
+  border-color: var(--bow-brand-border);
+  background-color: var(--bow-surface);
+}

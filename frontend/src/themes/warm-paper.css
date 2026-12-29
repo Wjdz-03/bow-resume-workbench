@@ -1,31 +1,34 @@
-/* Theme 2: Warm Paper Eye-Care Minimalist (inspired by ui/主题2.jpeg + warm pale-yellow ground) */
+/* Theme 2: Warm Paper Eye-Care Minimalist (Apple HIG structure + warm low-blue-light paper) */
 :root[data-theme="warm-paper"] {
   --bow-ground: #f4efde;
-  --bow-topbar: #fbf8ec;
-  --bow-subbar: #fdfaf1;
-  --bow-surface: #fbf8ec;
-  --bow-surface-raised: #fffdf7;
-  --bow-input-bg: #fffdf7;
-  --bow-surface-muted: #eee8d3;
-  --bow-surface-active: #ebe5cf;
-  --bow-desk: #efe9d4;
-  --bow-desk-border: #dfd6bc;
+  --bow-topbar: #f8f3e4;
+  --bow-subbar: #fbf8ec;
+  --bow-surface: #fffdf7;
+  --bow-surface-raised: #fbf8ec;
+  --bow-surface-elevated: #fbf8ec;
+  --bow-input-bg: #f5f0df;
+  --bow-surface-muted: #ece5cf;
+  --bow-surface-active: #fffdf7;
+
+  --bow-desk: #ece5cf;
+  --bow-desk-border: #dcd2b6;
   --bow-desk-empty-border: #c9be9e;
 
   --bow-border-hairline: #e4dcc6;
-  --bow-border-rule: #ece5d2;
-  --bow-border-control: #d7ceb5;
-  --bow-border-strong: #bfb496;
+  --bow-border-rule: #ede6d3;
+  --bow-border-control: #d5cbb0;
+  --bow-border-strong: #bdb193;
 
   --bow-ink: #2b2822;
   --bow-ink-secondary: #4d483e;
-  --bow-ink-muted: #6b6557;
-  --bow-ink-faint: #686153;
+  --bow-ink-muted: #645e50;
+  --bow-ink-faint: #645e50;
 
-  --bow-primary: #6d4ba8;
-  --bow-primary-hover: #5a3b8f;
+  --bow-primary: #b82f4b;
+  --bow-primary-hover: #9f253e;
   --bow-brand: #b82f4b;
   --bow-brand-hover: #9f253e;
+  --bow-accent-text: #a52741;
   --bow-brand-soft: #fce9ee;
   --bow-brand-border: #efc2cf;
 
@@ -44,206 +47,46 @@
   --bow-info-soft: #eef4fb;
   --bow-info-border: #c3d8f0;
 
-  --bow-overlay: rgba(43, 40, 34, 0.34);
+  --bow-glass-bg: rgba(251, 248, 236, 0.78);
+  --bow-glass-border: rgba(139, 126, 98, 0.22);
+  --bow-glass-highlight: rgba(255, 253, 247, 0.88);
+
+  --bow-overlay: rgba(43, 40, 34, 0.30);
   --bow-tooltip-bg: #2b2822;
   --bow-tooltip-ink: #fbf8ec;
   --bow-tooltip-muted: #d9d2c0;
-  --bow-scrollbar-thumb: rgba(110, 103, 88, 0.3);
-  --bow-scrollbar-thumb-hover: rgba(190, 52, 80, 0.48);
+  --bow-scrollbar-thumb: rgba(110, 103, 88, 0.28);
+  --bow-scrollbar-thumb-hover: rgba(184, 47, 75, 0.48);
 }
 
-/* Pure calm pale-yellow stage with zero neon glow */
 :root[data-theme="warm-paper"] .bow-stage-bg {
   background-color: var(--bow-ground);
   background-image: none;
 }
 
-/* Clean 1px warm hairline divider instead of neon ribbon */
-:root[data-theme="warm-paper"] .bow-ribbon-line {
-  height: 1px;
-  background: var(--bow-border-hairline);
-}
-
-/* Soft rose pill active nav matching ui/主题2.jpeg */
 :root[data-theme="warm-paper"] .bow-nav-active {
-  background: var(--bow-brand-soft);
-  color: var(--bow-brand);
-  box-shadow: inset 0 0 0 1px var(--bow-brand-border);
+  background-color: var(--bow-brand-soft);
+  color: var(--bow-accent-text);
+  font-weight: 600;
 }
 
-/* Restrained solid rose primary CTA (no neon gradient) */
-:root[data-theme="warm-paper"] .bow-cta-gradient,
-:root[data-theme="warm-paper"] .bow-rose-pill {
-  background: var(--bow-brand);
-  color: #ffffff;
-  box-shadow: 0 2px 8px -3px rgba(190, 52, 80, 0.35);
-}
-
-:root[data-theme="warm-paper"] .bow-cta-gradient:hover,
-:root[data-theme="warm-paper"] .bow-rose-pill:hover {
-  background: var(--bow-brand-hover);
-}
-
-:root[data-theme="warm-paper"] .bow-cyan-btn {
-  background: #245896;
-  color: #ffffff;
-  box-shadow: 0 2px 8px -3px rgba(36, 88, 150, 0.3);
-}
-:root[data-theme="warm-paper"] .bow-cyan-btn:hover {
-  background: #1d497d;
-}
-
-:root[data-theme="warm-paper"] .bow-indigo-btn {
-  background: #5a4390;
-  color: #ffffff;
-  box-shadow: 0 2px 8px -3px rgba(90, 67, 144, 0.3);
-}
-:root[data-theme="warm-paper"] .bow-indigo-btn:hover {
-  background: #4a3678;
-}
-
-/* Minimalist dotted warm-paper drafting mat behind crisp white A4 sheet */
 :root[data-theme="warm-paper"] .bow-blueprint-desk {
   background-color: var(--bow-desk);
   background-image: radial-gradient(
     circle,
-    rgba(139, 126, 98, 0.28) 1px,
+    rgba(139, 126, 98, 0.24) 1px,
     transparent 1px
   );
-  background-size: 18px 18px;
+  background-size: 20px 20px;
 }
 
-/* Hide decorative corner ribbons on minimalist desk */
-:root[data-theme="warm-paper"] .bow-desk-ornament {
-  display: none;
-}
-
-/* Gentle tactile paper & floating overlay elevation */
-:root[data-theme="warm-paper"] .elevation-float {
-  box-shadow: 0 10px 26px -10px rgba(43, 40, 34, 0.16), 0 0 0 1px rgba(164, 150, 120, 0.18);
-}
-
-:root[data-theme="warm-paper"] .elevation-paper {
-  box-shadow: 0 10px 28px -8px rgba(68, 56, 36, 0.16), 0 0 0 1px rgba(154, 141, 112, 0.24);
-}
-
-/* Soft pastel eye-care KPI cards for LedgerPage */
-:root[data-theme="warm-paper"] .bow-kpi-title {
-  color: var(--bow-ink-secondary);
-}
-
-:root[data-theme="warm-paper"] .bow-kpi-sub {
-  color: var(--bow-ink-muted);
-}
-
-:root[data-theme="warm-paper"] .bow-kpi-card-indigo {
-  border-color: #d7cce8;
-  background: #f5f1fb;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-indigo:hover {
-  border-color: #b5a0d8;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-indigo.bow-kpi-active {
-  box-shadow: 0 0 0 2px rgba(109, 75, 168, 0.35);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-indigo .bow-kpi-value {
-  color: #5a3b8f;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-indigo .bow-kpi-icon {
-  background-color: #6d4ba8;
-  color: #ffffff;
-}
-
-:root[data-theme="warm-paper"] .bow-kpi-card-positive {
-  border-color: var(--bow-positive-border);
-  background: var(--bow-positive-soft);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-positive:hover {
-  border-color: #84c598;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-positive.bow-kpi-active {
-  box-shadow: 0 0 0 2px rgba(22, 101, 52, 0.3);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-positive .bow-kpi-value {
-  color: var(--bow-positive);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-positive .bow-kpi-icon {
-  background-color: var(--bow-positive);
-  color: #ffffff;
-}
-
-:root[data-theme="warm-paper"] .bow-kpi-card-warning {
-  border-color: var(--bow-warning-border);
-  background: var(--bow-warning-soft);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-warning:hover {
-  border-color: #deb468;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-warning.bow-kpi-active {
-  box-shadow: 0 0 0 2px rgba(154, 82, 12, 0.3);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-warning .bow-kpi-value {
-  color: var(--bow-warning);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-warning .bow-kpi-icon {
-  background-color: var(--bow-warning);
-  color: #ffffff;
-}
-
-:root[data-theme="warm-paper"] .bow-kpi-card-negative {
-  border-color: var(--bow-negative-border);
-  background: var(--bow-negative-soft);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-negative:hover {
-  border-color: #e494a4;
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-negative.bow-kpi-active {
-  box-shadow: 0 0 0 2px rgba(180, 35, 63, 0.3);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-negative .bow-kpi-value {
-  color: var(--bow-negative);
-}
-:root[data-theme="warm-paper"] .bow-kpi-card-negative .bow-kpi-icon {
-  background-color: var(--bow-negative);
-  color: #ffffff;
-}
-
-/* Warm-paper secondary buttons & surfaces */
-:root[data-theme="warm-paper"] .bow-validate-btn {
-  border-color: #cfc4e3;
-  background-color: #f6f2fb;
-  color: #5a3b8f;
-}
-:root[data-theme="warm-paper"] .bow-validate-btn:hover {
-  background-color: #ede6f7;
+:root[data-theme="warm-paper"] .bow-editor-tab[data-state="active"] {
+  background-color: var(--bow-surface-active);
+  color: var(--bow-ink);
+  box-shadow: 0 1px 2px rgba(43, 40, 34, 0.08);
 }
 
 :root[data-theme="warm-paper"] .bow-brand-callout {
   border-color: var(--bow-brand-border);
-  background: linear-gradient(135deg, #fffdf7 0%, #fcf4e8 100%);
-}
-
-:root[data-theme="warm-paper"] .bow-ai-action-btn {
-  background: var(--bow-brand);
-  color: #ffffff;
-  box-shadow: 0 1px 4px rgba(190, 52, 80, 0.25);
-}
-:root[data-theme="warm-paper"] .bow-ai-action-btn:hover {
-  background: var(--bow-brand-hover);
-  opacity: 1;
-}
-
-:root[data-theme="warm-paper"] .bow-resolve-btn {
-  border: 1px solid var(--bow-positive-border);
-  background-color: var(--bow-positive-soft);
-  color: var(--bow-positive);
-}
-:root[data-theme="warm-paper"] .bow-resolve-btn:hover {
-  background-color: #d9f0df;
-}
-
-:root[data-theme="warm-paper"] .bow-editor-tab[data-state="active"] {
-  background: var(--bow-brand-soft);
-  color: var(--bow-brand);
-  box-shadow: inset 0 0 0 1px var(--bow-brand-border);
+  background-color: var(--bow-surface);
 }
