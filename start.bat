@@ -56,7 +56,7 @@ if not defined PORT set "PORT=8765"
 set "RW_URL=http://127.0.0.1:%PORT%"
 
 echo [信息] 正在检查端口 %PORT% 是否存在旧版后端进程...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$port = [int]$env:PORT; $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue; if ($conns) { $ownerPids = $conns | Select-Object -ExpandProperty OwningProcess -Unique; foreach ($ownerPid in $ownerPids) { $proc = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $ownerPid) -ErrorAction SilentlyContinue; if ($proc -and $proc.CommandLine -match 'app\.main:app') { Write-Host ('[信息] 发现旧版 Bow 后端进程 (PID ' + $ownerPid + ')，正在重启以加载最新代码...'); Stop-Process -Id $ownerPid -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 600 } else { Write-Host ('[警告] 端口 ' + $port + ' 被其他程序占用 (PID ' + $ownerPid + ')，请先释放端口或设置 PORT 环境变量。'); exit 1 } } }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$port = [int]$env:PORT; $conns = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); if ($conns.Count -gt 0) { $ownerPids = $conns | Select-Object -ExpandProperty OwningProcess -Unique; foreach ($ownerPid in $ownerPids) { if (-not $ownerPid) { continue }; $proc = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $ownerPid) -ErrorAction SilentlyContinue; if ($proc -and $proc.CommandLine -match 'app\.main:app') { Write-Host ('[信息] 发现旧版 Bow 后端进程 (PID ' + $ownerPid + ')，正在重启以加载最新代码...'); Stop-Process -Id $ownerPid -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 600 } else { Write-Host ('[警告] 端口 ' + $port + ' 被其他程序占用 (PID ' + $ownerPid + ')，请先释放端口或设置 PORT 环境变量。'); exit 1 } } }; exit 0"
 if errorlevel 1 (
     pause
     exit /b 1
@@ -65,7 +65,12 @@ if errorlevel 1 (
 echo [信息] 正在启动Bow简历工作台：%RW_URL%
 echo [提示] 浏览器将在服务就绪后自动打开，按 Ctrl+C 可停止服务。
 
-start "" /b powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$url = $env:RW_URL; $health = $url + '/api/health'; $deadline = (Get-Date).AddSeconds(30); while ((Get-Date) -lt $deadline) { try { $r = Invoke-WebRequest -UseBasicParsing -Uri $health -TimeoutSec 2; if ($r.StatusCode -eq 200) { Start-Process $url; exit 0 } } catch {} Start-Sleep -Milliseconds 500 }"
+start "" /b powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$url = $env:RW_URL; $health = $url + '/api/health'; $deadline = (Get-Date).AddSeconds(30); while ((Get-Date) -lt $deadline) { try { $req = [System.Net.HttpWebRequest]::Create($health); $req.Proxy = $null; $req.Timeout = 2000; $resp = $req.GetResponse(); $code = [int]$resp.StatusCode; $resp.Close(); if ($code -eq 200) { if (-not $env:BOW_NO_BROWSER) { try { Start-Process $url } catch {} }; exit 0 } } catch {} Start-Sleep -Milliseconds 500 }; exit 0"
 
 "backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port %PORT%
+if errorlevel 1 (
+    echo [错误] 后端服务启动失败或异常退出，请查看上方报错信息。
+    pause
+    exit /b 1
+)
 endlocal
