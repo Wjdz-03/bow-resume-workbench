@@ -219,12 +219,22 @@ describe("TrackerPage funnel, frozen snapshot preview, and multi-Offer decision 
     expect(screen.getByText(/放弃 示例青禾数科 已确认的稳定性与风险高分/)).toBeInTheDocument();
   });
 
-  it("contains zero hardcoded dark hex patches in TrackerPage.tsx", () => {
+  it("contains zero hardcoded dark hex patches, duplicated logos, or glass-on-content misuse in TrackerPage.tsx", () => {
     const file = fs.readFileSync(
       path.resolve(__dirname, "../pages/TrackerPage.tsx"),
       "utf8",
     );
-    for (const forbidden of ["#232952", "#143937", "#202749", "#231f47", "text-[#38bdf8]", "accent-[#ec4899]"]) {
+    for (const forbidden of [
+      "#232952",
+      "#143937",
+      "#202749",
+      "#231f47",
+      "text-[#38bdf8]",
+      "accent-[#ec4899]",
+      "BowRibbonIcon",
+      "bow-glass",
+      "backdrop-blur",
+    ]) {
       expect(file).not.toContain(forbidden);
     }
   });

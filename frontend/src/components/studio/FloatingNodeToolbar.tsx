@@ -235,7 +235,7 @@ export function FloatingNodeToolbar({
     <div
       ref={refs.setFloating}
       style={floatingStyles}
-      className="elevation-float z-40 flex items-center gap-1 rounded-[10px] border border-border-control bg-surface p-1 text-ink"
+      className="bow-glass bow-glass-float elevation-float z-40 flex items-center gap-1 rounded-[12px] border p-1 text-ink"
       role="toolbar"
       aria-label="节点浮动工具栏"
     >
@@ -426,7 +426,7 @@ export function FloatingNodeToolbar({
           <Button
             variant="ghost"
             size="xs"
-            className="gap-1.5 text-ink hover:bg-brand-soft hover:text-brand"
+            className="gap-1.5 text-ink hover:bg-brand-soft hover:text-accent-text"
             onClick={() => {
               setActivePopover(null);
               onAiPolish(selectedNode);
@@ -581,7 +581,7 @@ export function FloatingNodeToolbar({
                       )}
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-xs font-medium text-brand">
+                        <div className="font-mono text-xs font-medium text-accent-text">
                           {claim.id}
                         </div>
                         <p className="mt-0.5 line-clamp-2 text-xs text-ink-secondary">

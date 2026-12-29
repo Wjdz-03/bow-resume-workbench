@@ -15,21 +15,24 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-[var(--bow-overlay)] transition-opacity", className)}
+    className={cn(
+      "fixed inset-0 z-50 bg-[var(--bow-overlay)] transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      className,
+    )}
     {...props}
   />
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "elevation-float fixed z-50 flex flex-col bg-surface border-brand-border/60 text-ink outline-none",
+  "elevation-float fixed z-50 flex flex-col bg-surface border-border-hairline text-ink outline-none transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
   {
     variants: {
       side: {
-        right: "inset-y-0 right-0 h-full w-full max-w-[560px] border-l",
-        left: "inset-y-0 left-0 h-full w-full max-w-[320px] border-r",
-        top: "inset-x-0 top-0 border-b",
-        bottom: "inset-x-0 bottom-0 border-t",
+        right: "inset-y-0 right-0 h-full w-full max-w-[560px] rounded-l-[18px] border-l",
+        left: "inset-y-0 left-0 h-full w-full max-w-[300px] rounded-r-[18px] border-r",
+        top: "inset-x-0 top-0 rounded-b-[18px] border-b",
+        bottom: "inset-x-0 bottom-0 rounded-t-[18px] border-t",
       },
     },
     defaultVariants: {
@@ -56,9 +59,9 @@ const SheetContent = React.forwardRef<
       {children}
       <SheetPrimitive.Close
         aria-label="关闭抽屉"
-        className="absolute right-4 top-4 rounded-[7px] p-1.5 text-ink-muted transition-colors hover:bg-surface-active hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
+        className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-surface-muted/80 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 cursor-pointer"
       >
-        <X className="h-4 w-4" />
+        <X className="h-3.5 w-3.5" />
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>
@@ -87,7 +90,7 @@ function SheetFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-t border-border-hairline bg-surface-muted px-6 py-3.5",
+        "flex items-center justify-between gap-2 border-t border-border-hairline bg-surface-raised px-6 py-3.5",
         className,
       )}
       {...props}

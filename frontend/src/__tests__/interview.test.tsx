@@ -290,6 +290,12 @@ describe("InterviewPage Grill, Checkpoint Resume, Review & Push-to-Canvas", () =
     expect(await screen.findByText("模拟面试追问室")).toBeInTheDocument();
     expect(await screen.findByText(/完成 1 轮示例问答/)).toBeInTheDocument();
 
+    // Ensure <= 2 prominent solid bg-brand buttons render simultaneously in completed review state
+    const prominentButtons = screen
+      .getAllByRole("button")
+      .filter((btn) => btn.className.split(/\s+/).includes("bg-brand"));
+    expect(prominentButtons.length).toBeLessThanOrEqual(2);
+
     // Push weak claim back to resume canvas comments
     const pushBtn = screen.getAllByRole("button", { name: /推回简历批注/ })[0];
     fireEvent.click(pushBtn);
@@ -334,12 +340,22 @@ describe("InterviewPage Grill, Checkpoint Resume, Review & Push-to-Canvas", () =
     expect(await screen.findByText(/已从部分验证升级为已验证/)).toBeInTheDocument();
   });
 
-  it("contains zero hardcoded dark hex patches in InterviewPage.tsx", () => {
+  it("contains zero hardcoded dark hex patches, duplicated logos, or glass-on-content misuse in InterviewPage.tsx", () => {
     const file = fs.readFileSync(
       path.resolve(__dirname, "../pages/InterviewPage.tsx"),
       "utf8",
     );
-    for (const forbidden of ["#232952", "#143937", "#202749", "#231f47", "text-[#38bdf8]", "accent-[#ec4899]"]) {
+    for (const forbidden of [
+      "#232952",
+      "#143937",
+      "#202749",
+      "#231f47",
+      "text-[#38bdf8]",
+      "accent-[#ec4899]",
+      "BowRibbonIcon",
+      "bow-glass",
+      "backdrop-blur",
+    ]) {
       expect(file).not.toContain(forbidden);
     }
   });

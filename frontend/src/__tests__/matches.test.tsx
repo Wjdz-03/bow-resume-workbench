@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -190,5 +192,22 @@ describe("MatchesPage JD analysis and resume derivation", () => {
       }),
     );
     await waitFor(() => expect(screen.getByText("Studio Landed")).toBeTruthy());
+  });
+
+  it("enforces Apple HIG hygiene rules in MatchesPage.tsx (no duplicate logo, no glass on cards, no legacy neon buttons)", () => {
+    const src = fs.readFileSync(
+      path.resolve(__dirname, "../pages/MatchesPage.tsx"),
+      "utf8",
+    );
+    for (const forbidden of [
+      "BowRibbonIcon",
+      "bow-cta-gradient",
+      "bow-rose-pill",
+      'variant="indigo"',
+      "bow-glass",
+      "backdrop-blur",
+    ]) {
+      expect(src).not.toContain(forbidden);
+    }
   });
 });

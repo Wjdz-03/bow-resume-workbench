@@ -4,30 +4,37 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-brand/45 focus-visible:border-brand disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] text-[13px] font-medium transition-[background-color,border-color,color,transform,opacity] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-45 active:scale-[0.98] active:opacity-85 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bow-cta-gradient text-white border border-white/15",
-        accent: "bow-rose-pill text-white border border-white/15",
-        cyan: "bow-cyan-btn text-white border border-white/15",
-        indigo: "bow-indigo-btn text-white border border-white/15",
+        default:
+          "bg-brand text-white hover:bg-brand-hover border border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
+        tinted:
+          "bg-brand-soft text-accent-text hover:bg-brand-soft/80 border border-brand-border",
         secondary:
-          "bg-surface-raised text-ink hover:bg-surface-active border border-border-hairline",
+          "bg-surface-muted text-ink hover:bg-surface-muted/80 border border-transparent",
         outline:
-          "border border-border-control bg-surface-raised/85 text-ink hover:bg-surface-active hover:border-border-strong",
-        ghost: "text-ink-secondary hover:bg-surface-raised hover:text-ink",
+          "border border-border-control bg-surface text-ink hover:bg-surface-muted/70 hover:border-border-strong",
+        ghost: "text-ink-secondary hover:bg-surface-muted hover:text-ink",
         destructive:
-          "bg-[var(--bow-destructive,var(--bow-negative))] text-white hover:bg-[var(--bow-destructive-hover,var(--bow-negative))] focus-visible:ring-negative/40",
-        link: "text-brand underline-offset-4 hover:underline",
+          "bg-[var(--bow-destructive,var(--bow-negative))] text-white hover:bg-[var(--bow-destructive-hover,var(--bow-negative))] focus-visible:ring-negative/45 border border-transparent",
+        link: "text-accent-text underline-offset-4 hover:underline active:scale-100",
+        /* Safe restrained aliases for legacy call sites */
+        accent:
+          "bg-brand-soft text-accent-text hover:bg-brand-soft/80 border border-brand-border",
+        cyan:
+          "bg-info-soft text-info hover:bg-info-soft/80 border border-info-border",
+        indigo:
+          "bg-brand text-white hover:bg-brand-hover border border-transparent shadow-[0_1px_2px_rgba(0,0,0,0.08)]",
       },
       size: {
-        default: "h-9 px-3.5 py-1.5 text-sm",
+        default: "h-9 px-3.5 py-1.5 text-[13px]",
         sm: "h-8 px-3 text-[13px]",
-        xs: "h-7 rounded-[7px] px-2.5 text-xs",
+        xs: "h-7 rounded-[8px] px-2.5 text-xs",
         lg: "h-10 px-5 text-sm",
         icon: "h-8 w-8",
-        "icon-sm": "h-7 w-7 rounded-[7px]",
+        "icon-sm": "h-7 w-7 rounded-[8px]",
       },
     },
     defaultVariants: {

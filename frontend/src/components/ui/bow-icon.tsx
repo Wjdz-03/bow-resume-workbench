@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Bow brand logo (bow + arrow forming the letter B), cropped from ui/logo.jpeg */
+/** Bow brand logo (bow + arrow forming the letter B), cropped from ui/logo.png */
 export function BowRibbonIcon({ className }: { className?: string }) {
   return (
     <img

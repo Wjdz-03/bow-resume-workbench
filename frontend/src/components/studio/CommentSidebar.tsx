@@ -131,15 +131,15 @@ export function CommentSidebar({
   }, [comments, tab]);
 
   return (
-    <aside className="flex h-full flex-col overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
-      {/* Header matching ui/1.jpeg */}
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
-        <div className="flex min-w-0 items-center gap-2">
+    <aside className="bow-grouped-card flex h-full flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3.5 pb-2.5 pt-3.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <MessageSquare className="h-4 w-4 shrink-0 text-warning" />
-          <h2 className="truncate text-[14px] font-semibold text-ink">
+          <h2 className="whitespace-nowrap text-[14px] font-semibold text-ink">
             批注与门禁
           </h2>
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-warning-border bg-warning-soft px-1.5 text-xs font-semibold text-warning tabular-nums">
+          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-warning-border bg-warning-soft px-1.5 text-xs font-semibold text-warning tabular-nums">
             {counts.open}
           </span>
         </div>
@@ -149,6 +149,7 @@ export function CommentSidebar({
           disabled={syncing}
           onClick={() => void onSyncGates()}
           title="重新校验门禁并同步为批注"
+          aria-label="同步门禁意见"
         >
           <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} />
           <span>同步门禁意见</span>
@@ -295,7 +296,7 @@ export function CommentSidebar({
                             title="AI 按此意见改写"
                             aria-label="AI 按此意见改写"
                             onClick={() => onAiPolish(comment)}
-                            className="bow-ai-action-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-opacity cursor-pointer"
+                            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-brand-border bg-brand-soft px-2.5 text-[11px] font-medium text-accent-text transition-colors hover:bg-brand-soft/80 cursor-pointer"
                           >
                             <Sparkles className="h-3 w-3 shrink-0" />
                             <span>AI 改写</span>
@@ -308,7 +309,7 @@ export function CommentSidebar({
                           onClick={() =>
                             void handleUpdateStatus(comment.id, "resolved")
                           }
-                          className="bow-resolve-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-colors cursor-pointer"
+                          className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-positive-border bg-positive-soft px-2.5 text-[11px] font-medium text-positive transition-colors hover:brightness-95 cursor-pointer"
                         >
                           <Check className="h-3 w-3 shrink-0" />
                           <span>已解决</span>
@@ -333,7 +334,7 @@ export function CommentSidebar({
                         onClick={() =>
                           void handleUpdateStatus(comment.id, "open")
                         }
-                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-brand transition-colors hover:bg-brand/25 cursor-pointer"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[8px] border border-brand-border bg-brand-soft px-2.5 text-xs font-medium text-accent-text transition-colors hover:bg-brand-soft/80 cursor-pointer"
                       >
                         <RotateCcw className="h-3 w-3" />
                         <span>重新打开</span>
@@ -345,7 +346,7 @@ export function CommentSidebar({
                     title="删除"
                     aria-label="删除"
                     onClick={() => void handleDelete(comment.id)}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative/30 cursor-pointer"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-negative-border/60 bg-negative-soft text-negative transition-colors hover:bg-negative-soft hover:brightness-95 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

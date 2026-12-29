@@ -345,7 +345,7 @@ export function ExportDialog({
                     <Button
                       size="xs"
                       variant="ghost"
-                      className="shrink-0 text-brand hover:bg-brand-soft"
+                      className="shrink-0 text-accent-text hover:bg-brand-soft"
                       onClick={() => {
                         onLocateNode(issue.node_id);
                         onOpenChange(false);

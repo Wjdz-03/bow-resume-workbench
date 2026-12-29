@@ -14,7 +14,10 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-[var(--bow-overlay)] transition-opacity", className)}
+    className={cn(
+      "fixed inset-0 z-50 bg-[var(--bow-overlay)] transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
+      className,
+    )}
     {...props}
   />
 ));
@@ -29,7 +32,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "elevation-float fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[14px] border border-border-control bg-surface p-6 text-ink outline-none",
+        "elevation-float fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[18px] border border-border-hairline bg-surface p-6 text-ink outline-none transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
         className,
       )}
       {...props}
@@ -37,9 +40,9 @@ const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="关闭"
-        className="absolute right-4 top-4 rounded-[7px] p-1.5 text-ink-muted transition-colors hover:bg-surface-active hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
+        className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-surface-muted/80 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 cursor-pointer"
       >
-        <X className="h-4 w-4" />
+        <X className="h-3.5 w-3.5" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
@@ -52,7 +55,7 @@ function DialogHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col space-y-1.5 text-left", className)}
+      className={cn("flex flex-col space-y-1.5 pr-8 text-left", className)}
       {...props}
     />
   );

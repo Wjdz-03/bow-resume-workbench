@@ -159,22 +159,27 @@ describe("LedgerPage, workspace reset hooks, and ExportGateError", () => {
     expect(screen.getByText("fx-claim-002")).toBeInTheDocument();
     expect(screen.getByText("fx-claim-003")).toBeInTheDocument();
 
-    // Filter by status: 待确认
-    await user.click(screen.getByRole("button", { name: /待确认/ }));
+    // Filter by status using keyboard-accessible summary card & status bar
+    const statusBar = screen.getByRole("group", { name: "按核验状态筛选" });
+    const kpiPendingCard = screen.getByRole("button", { name: /待确认.*需补全证据/ });
+    expect(kpiPendingCard).toHaveAttribute("aria-pressed", "false");
+    kpiPendingCard.focus();
+    await user.keyboard("{Enter}");
+    expect(kpiPendingCard).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("fx-claim-002")).toBeInTheDocument();
     expect(screen.queryByText("fx-claim-001")).not.toBeInTheDocument();
     expect(screen.queryByText("fx-claim-003")).not.toBeInTheDocument();
 
     // Filter by status: 已过期
-    await user.click(screen.getByRole("button", { name: /已过期/ }));
+    await user.click(within(statusBar).getByRole("button", { name: "已过期" }));
     expect(screen.getByText("fx-claim-003")).toBeInTheDocument();
     expect(screen.queryByText("fx-claim-002")).not.toBeInTheDocument();
 
     // Filter by status: 已确认 and narrow by search query
-    await user.click(screen.getByRole("button", { name: /已确认/ }));
+    await user.click(within(statusBar).getByRole("button", { name: "已确认" }));
     expect(screen.getByText("fx-claim-001")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /全部状态/ }));
+    await user.click(within(statusBar).getByRole("button", { name: "全部状态" }));
     const searchInput = screen.getByPlaceholderText(/搜索/);
     await user.type(searchInput, "星云文档助手");
     expect(screen.getByText("fx-claim-001")).toBeInTheDocument();

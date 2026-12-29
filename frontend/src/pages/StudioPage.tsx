@@ -481,7 +481,7 @@ export function StudioPage() {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <div className="max-w-md space-y-4 rounded-[16px] border border-border-hairline bg-surface p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-brand">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-accent-text">
             <FileText className="h-5 w-5" />
           </div>
           <div className="space-y-1.5">
@@ -611,8 +611,8 @@ export function StudioPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Studio Action Toolbar matching ui/1.jpeg */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-subbar/95 px-3 lg:px-4">
+      {/* Slim macOS Document Subbar */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border-hairline bg-surface/95 px-3 lg:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {!isCompactViewport && (
             <Button
@@ -890,10 +890,10 @@ export function StudioPage() {
             </button>
           )}
 
-          {/* Luminous Gradient Export CTA matching ui/1.jpeg */}
+          {/* Single Prominent Export CTA */}
           <Button
             size="sm"
-            className="h-8 px-3.5 font-semibold"
+            className="h-8 px-3.5 font-medium"
             disabled={!resume}
             onClick={() => setExportOpen(true)}
           >
@@ -1132,7 +1132,7 @@ export function StudioPage() {
       ) : (
         <div className="flex flex-1 items-center justify-center text-[13px] text-ink-muted">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-brand" />
-          <span>正在加载Bow简历工作台...</span>
+          <span>正在加载 Resume_Workbench...</span>
         </div>
       )}
 

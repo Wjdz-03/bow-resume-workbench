@@ -1,7 +1,6 @@
 @import "tailwindcss";
-@import "./themes/midnight-ribbon.css";
+@import "./themes/apple-clarity.css";
 @import "./themes/warm-paper.css";
-@import "./themes/ribbon-light.css";
 
 @theme inline {
   --color-ground: var(--bow-ground);
@@ -13,6 +12,7 @@
   --color-desk-empty-border: var(--bow-desk-empty-border);
   --color-surface: var(--bow-surface);
   --color-surface-raised: var(--bow-surface-raised);
+  --color-surface-elevated: var(--bow-surface-elevated);
   --color-input-bg: var(--bow-input-bg);
   --color-surface-muted: var(--bow-surface-muted);
   --color-surface-active: var(--bow-surface-active);
@@ -31,6 +31,7 @@
   --color-primary-hover: var(--bow-primary-hover);
   --color-brand: var(--bow-brand);
   --color-brand-hover: var(--bow-brand-hover);
+  --color-accent-text: var(--bow-accent-text);
   --color-brand-soft: var(--bow-brand-soft);
   --color-brand-border: var(--bow-brand-border);
 
@@ -51,8 +52,8 @@
   --color-tooltip-ink: var(--bow-tooltip-ink);
   --color-tooltip-muted: var(--bow-tooltip-muted);
 
-  --font-sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -70,6 +71,7 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   * {
@@ -81,9 +83,109 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Corner logo ornaments are retired: the new square app-icon logo is used only as brand mark */
+/* Liquid Glass functional layer ONLY (sidebar, toolbar, floating controls, popovers).
+   Never apply to content cards, lists, or dialog bodies. */
+.bow-glass {
+  background-color: var(--bow-glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-color: var(--bow-glass-border);
+  box-shadow: inset 0 1px 0 var(--bow-glass-highlight);
+}
+
+/* Higher-opacity frosted Liquid Glass for floating overlays & pills over dense text */
+.bow-glass-float,
+.bow-glass-pill {
+  background-color: var(--bow-glass-float-bg, var(--bow-glass-bg));
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--bow-glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--bow-glass-highlight),
+    0 10px 28px -10px rgba(0, 0, 0, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* Opaque Apple HIG grouped content card (never glass) */
+.bow-grouped-card {
+  background-color: var(--bow-surface);
+  border: 1px solid var(--bow-border-hairline);
+  border-radius: 16px;
+}
+
+.bow-separator-inset {
+  position: relative;
+}
+
+.bow-separator-inset::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background-color: var(--bow-border-rule);
+}
+
+.bow-separator-inset:last-child::after {
+  display: none;
+}
+
+/* Subtle tactile Apple elevations */
+.elevation-float {
+  box-shadow:
+    0 10px 30px -10px rgba(0, 0, 0, 0.14),
+    0 0 0 1px var(--bow-border-hairline);
+}
+
+.elevation-paper {
+  box-shadow:
+    0 8px 28px -8px rgba(0, 0, 0, 0.14),
+    0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.bow-ribbon-line {
+  height: 1px;
+  background-color: var(--bow-border-hairline);
+}
+
 .bow-desk-ornament {
   display: none;
+}
+
+/* Restrained semantic utility hooks for existing components until fully replaced */
+.bow-cta-gradient,
+.bow-rose-pill,
+.bow-cyan-btn,
+.bow-indigo-btn,
+.bow-ai-action-btn {
+  background-color: var(--bow-brand);
+  color: #ffffff;
+}
+.bow-cta-gradient:hover,
+.bow-rose-pill:hover,
+.bow-cyan-btn:hover,
+.bow-indigo-btn:hover,
+.bow-ai-action-btn:hover {
+  background-color: var(--bow-brand-hover);
+}
+
+.bow-validate-btn {
+  border-color: var(--bow-border-control);
+  background-color: var(--bow-surface);
+  color: var(--bow-ink);
+}
+.bow-validate-btn:hover {
+  background-color: var(--bow-surface-muted);
+}
+
+.bow-resolve-btn {
+  border: 1px solid var(--bow-positive-border);
+  background-color: var(--bow-positive-soft);
+  color: var(--bow-positive);
+}
+.bow-resolve-btn:hover {
+  filter: brightness(0.96);
 }
 
 /* Adaptive scrollbars */
@@ -97,14 +199,41 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: var(--bow-scrollbar-thumb, rgba(148, 163, 184, 0.28));
+  background-color: var(--bow-scrollbar-thumb, rgba(60, 60, 67, 0.24));
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--bow-scrollbar-thumb-hover, rgba(244, 114, 182, 0.5));
+  background-color: var(--bow-scrollbar-thumb-hover, rgba(0, 113, 236, 0.45));
+}
+
+/* System Accessibility Preferences (Apple HIG accessibility.md & liquid-glass.md) */
+@media (prefers-reduced-transparency: reduce) {
+  .bow-glass,
+  .bow-glass-float,
+  .bow-glass-pill {
+    background-color: var(--bow-surface-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme="apple-clarity"] {
+    --bow-ink-muted: #3a3a3c;
+    --bow-ink-faint: #3a3a3c;
+    --bow-border-hairline: rgba(60, 60, 67, 0.35);
+    --bow-border-control: rgba(60, 60, 67, 0.55);
+  }
+  :root[data-theme="warm-paper"] {
+    --bow-ink-muted: #453f34;
+    --bow-ink-faint: #453f34;
+    --bow-border-hairline: #bfb496;
+    --bow-border-control: #8e8268;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

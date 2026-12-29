@@ -20,9 +20,9 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
   SelectContent,
@@ -447,18 +447,15 @@ export function SettingsPage() {
   const passedChecks = checks.filter((c) => c.ok).length;
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
-      {/* Header Row matching ui/3.jpeg */}
+    <div className="mx-auto max-w-[820px] space-y-7 px-5 py-7 lg:px-7">
+      {/* macOS Settings Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
-              设置
-            </h1>
-            <BowRibbonIcon className="h-6 w-6" />
-          </div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+            系统设置
+          </h1>
           <p className="text-[13px] text-ink-muted">
-            系统全局策略、大模型 API 接入（兼容 Magpie / OpenAI 协议）与本地运行环境诊断
+            外观主题、大模型 API 接入（兼容 Magpie / OpenAI 协议）与本地导出运行环境
           </p>
         </div>
 
@@ -471,7 +468,7 @@ export function SettingsPage() {
       {savedNotice && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-[10px] border border-positive-border bg-positive-soft px-4 py-2.5 text-[13px] text-positive"
+          className="flex items-center gap-2 rounded-[12px] border border-positive-border bg-positive-soft px-4 py-2.5 text-[13px] text-positive"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{savedNotice}</span>
@@ -480,104 +477,106 @@ export function SettingsPage() {
       {saveError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[10px] border border-negative-border bg-negative-soft px-4 py-2.5 text-[13px] text-negative"
+          className="flex items-center gap-2 rounded-[12px] border border-negative-border bg-negative-soft px-4 py-2.5 text-[13px] text-negative"
         >
           <XCircle className="h-4 w-4 shrink-0" />
           <span>{saveError}</span>
         </div>
       )}
 
-      {/* Full-width Appearance & Multi-Theme Selector Card */}
-      <section className="relative overflow-hidden rounded-[16px] border border-brand-border bg-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Palette className="h-5 w-5 text-brand" />
-            <h2 className="text-[16px] font-semibold text-ink">
+      {/* Group 1: Appearance & Two-Theme Selector */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-3">
+          <div className="flex items-center gap-2">
+            <Palette className="h-3.5 w-3.5 text-ink-muted" />
+            <h2 className="text-xs font-semibold tracking-wide text-ink-muted">
               外观与界面主题
             </h2>
-            <Badge variant="brand">Theme System</Badge>
           </div>
-          <span className="text-xs text-ink-muted">
-            支持多套独立视觉主题即时切换，A4 简历纸面始终保持纯净白纸排版
+          <span className="text-[11px] text-ink-muted">
+            A4 简历纸面始终保持纯净白纸排版
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {THEME_REGISTRY.map((item) => {
-            const active = item.id === themeId;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setTheme(item.id)}
-                className={cn(
-                  "flex items-start gap-3 rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
-                  active
-                    ? "border-brand-border bg-brand-soft"
-                    : "border-border-hairline bg-surface-raised/70 hover:border-border-control hover:bg-surface-raised",
-                )}
-              >
-                <div
-                  className="mt-0.5 flex h-10 w-12 shrink-0 flex-col overflow-hidden rounded-[7px] border border-black/15"
-                  aria-hidden="true"
+        <div className="bow-grouped-card p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {THEME_REGISTRY.map((item) => {
+              const active = item.id === themeId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTheme(item.id)}
+                  className={cn(
+                    "flex items-start gap-3 rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
+                    active
+                      ? "border-brand-border bg-brand-soft"
+                      : "border-border-hairline bg-surface-raised/60 hover:border-border-control hover:bg-surface-muted/50",
+                  )}
                 >
                   <div
-                    className="h-3 w-full"
-                    style={{ backgroundColor: item.swatches[1] }}
-                  />
-                  <div
-                    className="flex flex-1 items-center justify-between px-1.5"
-                    style={{ backgroundColor: item.swatches[0] }}
+                    className="mt-0.5 flex h-10 w-12 shrink-0 flex-col overflow-hidden rounded-[8px] border border-black/10"
+                    aria-hidden="true"
                   >
-                    <span
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: item.swatches[2] }}
+                    <div
+                      className="h-3 w-full border-b border-black/5"
+                      style={{ backgroundColor: item.swatches[1] }}
                     />
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: item.swatches[3] }}
-                    />
+                    <div
+                      className="flex flex-1 items-center justify-between px-1.5"
+                      style={{ backgroundColor: item.swatches[0] }}
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: item.swatches[2] }}
+                      />
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: item.swatches[3] }}
+                      />
+                    </div>
                   </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[14px] font-semibold text-ink">
-                        {item.name}
-                      </span>
-                      {item.badge && (
-                        <Badge variant={active ? "brand" : "secondary"} className="px-1.5 py-0 text-[10px]">
-                          {item.badge}
-                        </Badge>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[14px] font-semibold text-ink">
+                          {item.name}
+                        </span>
+                        {item.badge && (
+                          <Badge
+                            variant={active ? "brand" : "secondary"}
+                            className="px-1.5 py-0 text-[11px]"
+                          >
+                            {item.badge}
+                          </Badge>
+                        )}
+                      </div>
+                      {active && (
+                        <Check className="h-4 w-4 shrink-0 text-accent-text" />
                       )}
                     </div>
-                    {active && <Check className="h-4 w-4 shrink-0 text-brand" />}
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                      {item.description}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                    {item.description}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Full-width AI / LLM Provider Configuration Card (Magpie + OpenAI-Compatible) */}
-      <section className="relative overflow-hidden rounded-[16px] border border-info-border bg-surface p-5">
-        <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
-
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 pr-8">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Sparkles className="h-5 w-5 text-info" />
-            <h2 className="text-[16px] font-semibold text-ink">
-              大模型 API 接入（AI 批注改写）
+      {/* Group 2: AI / LLM Provider Configuration */}
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-ink-muted" />
+            <h2 className="text-xs font-semibold tracking-wide text-ink-muted">
+              大模型 API 接入（AI 改写 / 匹配 / 面试）
             </h2>
-            <Badge variant={aiConfig?.configured ? "success" : "info"}>
-              {aiConfig?.configured
-                ? `已配置 · ${aiConfig.model}`
-                : "OpenAI-Compatible / Magpie"}
+            <Badge variant={aiConfig?.configured ? "success" : "secondary"}>
+              {aiConfig?.configured ? `已配置 · ${aiConfig.model}` : "未配置"}
             </Badge>
           </div>
           <span className="font-mono text-[11px] text-ink-muted">
@@ -585,549 +584,511 @@ export function SettingsPage() {
           </span>
         </div>
 
-        <p className="mb-4 rounded-[9px] border border-border-hairline bg-surface-muted/70 px-3.5 py-2 text-xs leading-relaxed text-ink-secondary">
-          {activeEndpointHint}
-        </p>
-
-        {/* Row 1: Endpoint Dropdown + Editable Base URL */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="ai-endpoint-select"
-                className="text-[13px] font-medium text-ink"
-              >
-                模型链接（快捷下拉选择）
-              </label>
-              <Badge variant="outline" className="text-[11px]">
-                {PROVIDER_PRESETS.length + aiRecentUrls.length} 个预设
-              </Badge>
-            </div>
-            <Select
-              value={selectedEndpointDropdownValue}
-              onValueChange={handleSelectEndpoint}
-            >
-              <SelectTrigger id="ai-endpoint-select" className="h-10">
-                <SelectValue placeholder="选择模型链接预设（Magpie / DeepSeek / 通义千问等）" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectLabel>本地网关（直连回环，自动绕过系统代理）</SelectLabel>
-                  {localPresets.map((preset) => (
-                    <SelectItem key={preset.id} value={preset.baseUrl}>
-                      {preset.label} · {preset.baseUrl}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                <SelectSeparator />
-                <SelectGroup>
-                  <SelectLabel>云端 OpenAI 兼容接口</SelectLabel>
-                  {cloudPresets.map((preset) => (
-                    <SelectItem key={preset.id} value={preset.baseUrl}>
-                      {preset.label} · {preset.baseUrl}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-                {aiRecentUrls.length > 0 && (
-                  <>
-                    <SelectSeparator />
-                    <SelectGroup>
-                      <SelectLabel>已保存 / 最近使用的自定义链接</SelectLabel>
-                      {aiRecentUrls.map((url) => (
-                        <SelectItem key={url} value={url}>
-                          自定义 · {url}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </>
-                )}
-                <SelectSeparator />
-                <SelectItem value={CUSTOM_ENDPOINT_VALUE}>
-                  自定义模型链接（在右侧手动填写）
-                </SelectItem>
-              </SelectContent>
-            </Select>
+        <div className="bow-grouped-card divide-y divide-border-rule">
+          <div className="px-5 py-3.5 text-xs leading-relaxed text-ink-secondary">
+            {activeEndpointHint}
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="ai-base-url-input"
-              className="block text-[13px] font-medium text-ink"
-            >
-              Base URL（填写至 /v1，支持自定义端口或中转站）
-            </label>
-            <Input
-              ref={baseUrlInputRef}
-              id="ai-base-url-input"
-              value={aiBaseUrl}
-              onChange={(e) => {
-                aiDirtyRef.current = true;
-                setAiBaseUrl(e.target.value);
-              }}
-              placeholder="http://127.0.0.1:3425/v1"
-              className="h-10 font-mono text-[13px]"
-            />
-          </div>
-        </div>
-
-        {/* Row 2: API Key + Model Dropdown/Input */}
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* API Key */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="ai-api-key-input"
-                className="text-[13px] font-medium text-ink"
-              >
-                API Key（本地无鉴权可留空）
-              </label>
-              {aiConfig?.has_api_key && !aiClearKey && (
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-positive">
-                    <KeyRound className="h-3 w-3" />
-                    {aiConfig.api_key_masked}
-                  </span>
-                  <button
-                    type="button"
-                    title="清除已保存的 API Key"
-                    onClick={() => {
-                      setAiClearKey(true);
-                      setAiApiKey("");
-                    }}
-                    className="rounded p-0.5 text-ink-muted hover:bg-negative-soft hover:text-negative cursor-pointer"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
-              {aiClearKey && (
-                <span className="text-[11px] text-warning">
-                  保存后将清空 Key
-                </span>
-              )}
-            </div>
-            <div className="relative">
-              <Input
-                id="ai-api-key-input"
-                type={aiShowKey ? "text" : "password"}
-                value={aiApiKey}
-                onChange={(e) => {
-                  setAiApiKey(e.target.value);
-                  if (e.target.value.trim()) setAiClearKey(false);
-                }}
-                placeholder={
-                  aiConfig?.has_api_key && !aiClearKey
-                    ? "已保存，留空保持不变或输入新 Key 覆盖"
-                    : "sk-...（Magpie 本地网关若无鉴权可留空）"
-                }
-                className="h-10 pr-9 font-mono text-[13px]"
-              />
-              <button
-                type="button"
-                aria-label={aiShowKey ? "隐藏 API Key" : "显示 API Key"}
-                onClick={() => setAiShowKey((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
-              >
-                {aiShowKey ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Model Name + Fetched Model Dropdown */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="ai-model-input"
-                className="text-[13px] font-medium text-ink"
-              >
-                模型名称（Model ID）
-              </label>
-              <button
-                type="button"
-                disabled={aiFetchingModels || !aiBaseUrl.trim()}
-                onClick={() => void handleFetchModels()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-info hover:underline disabled:opacity-50 cursor-pointer"
-              >
-                {aiFetchingModels ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3 w-3" />
-                )}
-                <span>
-                  {aiModels.length > 0
-                    ? `刷新模型列表（${aiModels.length}）`
-                    : "拉取模型列表"}
-                </span>
-              </button>
-            </div>
-            <div
-              className={cn(
-                "grid gap-2",
-                aiModels.length > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
-              )}
-            >
-              {aiModels.length > 0 && (
-                <Select
-                  value={aiModels.includes(aiModel.trim()) ? aiModel.trim() : ""}
-                  onValueChange={(val) => {
-                    aiDirtyRef.current = true;
-                    setAiModel(val);
-                  }}
+          {/* Endpoint + Base URL */}
+          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="ai-endpoint-select"
+                  className="text-[13px] font-medium text-ink"
                 >
-                  <SelectTrigger
-                    aria-label="已拉取模型下拉列表"
-                    className="h-10 font-mono text-[13px]"
-                  >
-                    <SelectValue placeholder={`从列表选择（${aiModels.length} 个）`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {aiModels.map((m) => (
-                      <SelectItem key={m} value={m} className="font-mono text-xs">
-                        {m}
+                  模型链接（快捷下拉选择）
+                </label>
+                <span className="text-[11px] text-ink-muted">
+                  {PROVIDER_PRESETS.length + aiRecentUrls.length} 个预设
+                </span>
+              </div>
+              <Select
+                value={selectedEndpointDropdownValue}
+                onValueChange={handleSelectEndpoint}
+              >
+                <SelectTrigger id="ai-endpoint-select">
+                  <SelectValue placeholder="选择模型链接预设（Magpie / DeepSeek / 通义千问等）" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>本地网关（直连回环，自动绕过系统代理）</SelectLabel>
+                    {localPresets.map((preset) => (
+                      <SelectItem key={preset.id} value={preset.baseUrl}>
+                        {preset.label} · {preset.baseUrl}
                       </SelectItem>
                     ))}
-                  </SelectContent>
-                </Select>
-              )}
+                  </SelectGroup>
+                  <SelectSeparator />
+                  <SelectGroup>
+                    <SelectLabel>云端 OpenAI 兼容接口</SelectLabel>
+                    {cloudPresets.map((preset) => (
+                      <SelectItem key={preset.id} value={preset.baseUrl}>
+                        {preset.label} · {preset.baseUrl}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  {aiRecentUrls.length > 0 && (
+                    <>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>已保存 / 最近使用的自定义链接</SelectLabel>
+                        {aiRecentUrls.map((url) => (
+                          <SelectItem key={url} value={url}>
+                            自定义 · {url}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  )}
+                  <SelectSeparator />
+                  <SelectItem value={CUSTOM_ENDPOINT_VALUE}>
+                    自定义模型链接（在右侧手动填写）
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="ai-base-url-input"
+                className="block text-[13px] font-medium text-ink"
+              >
+                Base URL（填写至 /v1，支持自定义端口或中转站）
+              </label>
               <Input
-                id="ai-model-input"
-                value={aiModel}
+                ref={baseUrlInputRef}
+                id="ai-base-url-input"
+                value={aiBaseUrl}
                 onChange={(e) => {
                   aiDirtyRef.current = true;
-                  setAiModel(e.target.value);
+                  setAiBaseUrl(e.target.value);
                 }}
-                placeholder="例如 gpt-4o-mini / claude-sonnet-4-5 / deepseek-chat"
-                className="h-10 font-mono text-[13px]"
+                placeholder="http://127.0.0.1:3425/v1"
+                className="font-mono text-[13px]"
               />
             </div>
-          </div>
-        </div>
 
-        {/* Privacy Redaction + Action Row */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-border-hairline bg-surface-raised/60 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Switch
-              checked={aiRedactPii}
-              onCheckedChange={setAiRedactPii}
-              aria-label="发送前自动隐私脱敏"
-            />
-            <div>
-              <div className="text-[13px] font-semibold text-ink">
-                发送前自动隐私脱敏（推荐开启）
-              </div>
-              <p className="text-xs text-ink-muted">
-                调用模型前自动将姓名、手机号、邮箱与主页链接替换为占位符，返回候选后在本地无感还原。
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={aiTesting || !aiBaseUrl.trim()}
-              onClick={() => void handleTestAiConnection()}
-            >
-              {aiTesting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <PlugZap className="h-3.5 w-3.5 text-info" />
-              )}
-              <span>{aiTesting ? "测试中..." : "测试连通性"}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={aiSaving}
-              onClick={() => void handleSaveAiConfig()}
-            >
-              {aiSaving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              <span>{aiSaving ? "保存中..." : "保存模型配置"}</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* AI Feedback Banners */}
-        {aiTestResult?.ok && (
-          <div
-            role="status"
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-positive-border bg-positive-soft px-3.5 py-2.5 text-xs text-positive"
-          >
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                连通成功！模型 <strong className="font-mono">{aiTestResult.model}</strong>{" "}
-                响应正常（{aiTestResult.latency_ms}ms），返回：“{aiTestResult.reply_preview}”
-              </span>
-            </div>
-          </div>
-        )}
-        {aiNotice && (
-          <div
-            role="status"
-            className="mt-3 flex items-center gap-2 rounded-[9px] border border-positive-border bg-positive-soft px-3.5 py-2 text-xs text-positive"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{aiNotice}</span>
-          </div>
-        )}
-        {aiError && (
-          <div
-            role="alert"
-            className="mt-3 flex items-center gap-2 rounded-[9px] border border-negative-border bg-negative-soft px-3.5 py-2.5 text-xs text-negative"
-          >
-            <XCircle className="h-4 w-4 shrink-0" />
-            <span>{aiError}</span>
-          </div>
-        )}
-      </section>
-
-      {/* 2-Column Rich Dark Cards matching ui/3.jpeg */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Left Column: Policy + Workspace Isolation */}
-        <div className="space-y-6">
-          {/* Card 1: Export & Gate Strategy */}
-          <section className="relative overflow-hidden rounded-[16px] border border-brand-border/60 bg-surface p-5">
-            <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
-
-            <div className="mb-5 flex items-center gap-2.5 pr-8">
-              <ShieldCheck className="h-5 w-5 text-brand" />
-              <h2 className="text-[16px] font-semibold text-ink">
-                导出与门禁策略
-              </h2>
-              <Badge variant="brand">Core Policy</Badge>
-            </div>
-
-            <div className="space-y-5">
-              <div className="flex items-start justify-between gap-4 rounded-[10px] border border-border-hairline bg-surface-raised/60 p-3.5">
-                <div className="space-y-1">
-                  <div className="text-sm font-semibold text-ink">
-                    严格证据门禁（strict_evidence）
-                  </div>
-                  <p className="text-xs leading-relaxed text-ink-muted">
-                    开启后，正式导出（final）会将未关联 Claim 或证据来源不足的要点升级为阻断项；草稿预览导出（-DRAFT）不受阻断。
-                  </p>
-                </div>
-                <Switch
-                  checked={strictEvidence}
-                  onCheckedChange={setStrictEvidence}
-                  aria-label="严格证据门禁"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="default-template-select"
-                    className="text-[13px] font-medium text-ink"
-                  >
-                    默认 HTML 模板
-                  </label>
-                  <Badge variant="outline" className="text-[11px]">
-                    {htmlTemplates.length || 19} 款内置
-                  </Badge>
-                </div>
-                <Select
-                  value={defaultTemplateId}
-                  onValueChange={setDefaultTemplateId}
-                >
-                  <SelectTrigger id="default-template-select" className="h-10">
-                    <SelectValue placeholder="选择默认模板" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {htmlTemplates.length === 0 ? (
-                      <SelectItem value="asu-default">
-                        ASu 单栏高密度（默认）
-                      </SelectItem>
-                    ) : (
-                      htmlTemplates.map((tpl) => (
-                        <SelectItem key={tpl.id} value={tpl.id}>
-                          {tpl.name}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
+            {/* API Key */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
                 <label
-                  htmlFor="browser-path-input"
-                  className="block text-[13px] font-medium text-ink"
+                  htmlFor="ai-api-key-input"
+                  className="text-[13px] font-medium text-ink"
                 >
-                  导出浏览器可执行文件路径（可选）
+                  API Key（无鉴权可留空）
                 </label>
+                {aiConfig?.has_api_key && !aiClearKey && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-positive">
+                      <KeyRound className="h-3 w-3" />
+                      {aiConfig.api_key_masked}
+                    </span>
+                    <button
+                      type="button"
+                      title="清除已保存的 API Key"
+                      onClick={() => {
+                        setAiClearKey(true);
+                        setAiApiKey("");
+                      }}
+                      className="rounded p-0.5 text-ink-muted hover:bg-negative-soft hover:text-negative cursor-pointer"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+                {aiClearKey && (
+                  <span className="text-[11px] text-warning">保存后将清空 Key</span>
+                )}
+              </div>
+              <div className="relative">
                 <Input
-                  id="browser-path-input"
-                  value={browserPath}
-                  onChange={(e) => setBrowserPath(e.target.value)}
+                  id="ai-api-key-input"
+                  type={aiShowKey ? "text" : "password"}
+                  value={aiApiKey}
+                  onChange={(e) => {
+                    setAiApiKey(e.target.value);
+                    if (e.target.value.trim()) setAiClearKey(false);
+                  }}
                   placeholder={
-                    health?.browser_path
-                      ? `留空使用自动检测：${health.browser_path}`
-                      : "例如 C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+                    aiConfig?.has_api_key && !aiClearKey
+                      ? "已保存，留空保持不变或输入新 Key 覆盖"
+                      : "sk-...（Magpie 本地网关若无鉴权可留空）"
                   }
-                  className="h-10 font-mono text-[13px]"
+                  className="pr-9 font-mono text-[13px]"
                 />
+                <button
+                  type="button"
+                  aria-label={aiShowKey ? "隐藏 API Key" : "显示 API Key"}
+                  onClick={() => setAiShowKey((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  {aiShowKey ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             </div>
-          </section>
 
-          {/* Card 2: Workspace Isolation & Demo Sandbox */}
-          <section className="relative overflow-hidden rounded-[16px] border border-warning-border bg-surface p-5">
-            <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
-
-            <div className="mb-4 flex items-center gap-2.5 pr-8">
-              <FlaskConical className="h-5 w-5 text-warning" />
-              <h2 className="text-[16px] font-semibold text-ink">
-                工作区隔离与演示沙盒
-              </h2>
-              <Badge variant="warning">Sandbox & Isolation</Badge>
-            </div>
-
-            <div className="space-y-4">
+            {/* Model Name + Fetch */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="ai-model-input"
+                  className="text-[13px] font-medium text-ink"
+                >
+                  模型名称（Model ID）
+                </label>
+                <button
+                  type="button"
+                  disabled={aiFetchingModels || !aiBaseUrl.trim()}
+                  onClick={() => void handleFetchModels()}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  {aiFetchingModels ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3 w-3" />
+                  )}
+                  <span>
+                    {aiModels.length > 0
+                      ? `刷新模型列表（${aiModels.length}）`
+                      : "拉取模型列表"}
+                  </span>
+                </button>
+              </div>
               <div
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-[13px] font-medium",
-                  mode === "demo"
-                    ? "border-warning-border bg-warning-soft text-warning"
-                    : "border-positive-border bg-positive-soft text-positive",
+                  "grid gap-2",
+                  aiModels.length > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
                 )}
               >
-                <div className="flex items-center gap-2">
-                  <FlaskConical className="h-4 w-4 shrink-0" />
+                {aiModels.length > 0 && (
+                  <Select
+                    value={aiModels.includes(aiModel.trim()) ? aiModel.trim() : ""}
+                    onValueChange={(val) => {
+                      aiDirtyRef.current = true;
+                      setAiModel(val);
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="已拉取模型下拉列表"
+                      className="font-mono text-[13px]"
+                    >
+                      <SelectValue placeholder={`从列表选择（${aiModels.length} 个）`} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {aiModels.map((m) => (
+                        <SelectItem key={m} value={m} className="font-mono text-xs">
+                          {m}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Input
+                  id="ai-model-input"
+                  value={aiModel}
+                  onChange={(e) => {
+                    aiDirtyRef.current = true;
+                    setAiModel(e.target.value);
+                  }}
+                  placeholder="例如 gpt-4o-mini / deepseek-chat"
+                  className="font-mono text-[13px]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Privacy Switch + Test / Save Row */}
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={aiRedactPii}
+                onCheckedChange={setAiRedactPii}
+                aria-label="发送前自动隐私脱敏"
+              />
+              <div>
+                <div className="text-[13px] font-medium text-ink">
+                  发送前自动隐私脱敏（推荐开启）
+                </div>
+                <p className="text-xs text-ink-muted">
+                  自动将姓名、手机号、邮箱与主页链接替换为占位符，返回后本地无感还原。
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={aiTesting || !aiBaseUrl.trim()}
+                onClick={() => void handleTestAiConnection()}
+              >
+                {aiTesting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <PlugZap className="h-3.5 w-3.5 text-accent-text" />
+                )}
+                <span>{aiTesting ? "测试中..." : "测试连通性"}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="tinted"
+                size="sm"
+                disabled={aiSaving}
+                onClick={() => void handleSaveAiConfig()}
+              >
+                {aiSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                <span>{aiSaving ? "保存中..." : "保存模型配置"}</span>
+              </Button>
+            </div>
+          </div>
+
+          {(aiTestResult?.ok || aiNotice || aiError) && (
+            <div className="space-y-2 px-5 py-3.5">
+              {aiTestResult?.ok && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-[10px] border border-positive-border bg-positive-soft px-3.5 py-2 text-xs text-positive"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    当前运行模式：
-                    {mode === "demo"
-                      ? "演示沙盒模式（与真实数据物理隔离）"
-                      : "真实数据模式（正式本地数据库）"}
+                    连通成功！模型 <strong className="font-mono">{aiTestResult.model}</strong>{" "}
+                    响应正常（{aiTestResult.latency_ms}ms），返回：“{aiTestResult.reply_preview}”
                   </span>
                 </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-xs font-medium text-ink-muted">
-                  当前数据目录路径
+              )}
+              {aiNotice && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-[10px] border border-positive-border bg-positive-soft px-3.5 py-2 text-xs text-positive"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{aiNotice}</span>
                 </div>
-                <div className="rounded-[8px] border border-border-control bg-surface-muted px-3.5 py-2.5 font-mono text-[13px] break-all text-ink-secondary">
-                  {health?.workspace_dir ?? "—"}
+              )}
+              {aiError && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-[10px] border border-negative-border bg-negative-soft px-3.5 py-2 text-xs text-negative"
+                >
+                  <XCircle className="h-4 w-4 shrink-0" />
+                  <span>{aiError}</span>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <Button
-                  variant={mode === "real" ? "indigo" : "outline"}
-                  size="sm"
-                  className={cn(mode === "real" && "disabled:opacity-90")}
-                  disabled={switchingMode || mode === "real"}
-                  onClick={() => void switchMode("real")}
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  <span>切换到真实数据</span>
-                </Button>
-                <Button
-                  variant={mode === "demo" ? "default" : "outline"}
-                  size="sm"
-                  className={cn(mode === "demo" && "disabled:opacity-90")}
-                  disabled={switchingMode || mode === "demo"}
-                  onClick={() => void switchMode("demo")}
-                >
-                  <FlaskConical className="h-3.5 w-3.5" />
-                  <span>切换到演示沙盒</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-negative-border bg-negative-soft text-negative hover:bg-negative/25"
-                  disabled={loading || switchingMode}
-                  onClick={() => void resetDemo()}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>重置演示沙盒数据</span>
-                </Button>
-              </div>
+              )}
             </div>
-          </section>
+          )}
+        </div>
+      </section>
+
+      {/* Group 3: Export & Gate Strategy */}
+      <section className="space-y-2">
+        <div className="flex items-center gap-2 px-3">
+          <ShieldCheck className="h-3.5 w-3.5 text-ink-muted" />
+          <h2 className="text-xs font-semibold tracking-wide text-ink-muted">
+            导出与门禁策略
+          </h2>
         </div>
 
-        {/* Right Column: Environment Health Check */}
-        <section className="relative flex flex-col justify-between overflow-hidden rounded-[16px] border border-primary/40 bg-surface p-5">
-          <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+        <div className="bow-grouped-card divide-y divide-border-rule">
+          <div className="flex items-center justify-between gap-4 px-5 py-4">
+            <div className="space-y-0.5">
+              <div className="text-[13px] font-medium text-ink">
+                严格证据门禁（strict_evidence）
+              </div>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                开启后，正式导出（final）会将未关联 Claim 或证据来源不足的要点升级为阻断项；草稿预览导出不受阻断。
+              </p>
+            </div>
+            <Switch
+              checked={strictEvidence}
+              onCheckedChange={setStrictEvidence}
+              aria-label="严格证据门禁"
+            />
+          </div>
 
-          <div>
-            <div className="mb-5 flex flex-wrap items-center gap-2.5 pr-8">
-              <HeartPulse className="h-5 w-5 text-brand" />
-              <h2 className="text-[16px] font-semibold text-ink">
-                环境健康检查
-              </h2>
-              <Badge
-                variant={passedChecks === checks.length ? "success" : "warning"}
-                className="tabular-nums"
+          <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <label
+                htmlFor="default-template-select"
+                className="text-[13px] font-medium text-ink"
               >
-                Environment Check: {passedChecks}/{checks.length} Ready
+                默认 HTML 模板
+              </label>
+              <p className="text-xs text-ink-muted">
+                内置 {htmlTemplates.length || 19} 款专业排版母版
+              </p>
+            </div>
+            <div className="w-full sm:w-64">
+              <Select
+                value={defaultTemplateId}
+                onValueChange={setDefaultTemplateId}
+              >
+                <SelectTrigger id="default-template-select">
+                  <SelectValue placeholder="选择默认模板" />
+                </SelectTrigger>
+                <SelectContent>
+                  {htmlTemplates.length === 0 ? (
+                    <SelectItem value="asu-default">
+                      ASu 单栏高密度（默认）
+                    </SelectItem>
+                  ) : (
+                    htmlTemplates.map((tpl) => (
+                      <SelectItem key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-2 px-5 py-4">
+            <label
+              htmlFor="browser-path-input"
+              className="block text-[13px] font-medium text-ink"
+            >
+              导出浏览器可执行文件路径（可选）
+            </label>
+            <Input
+              id="browser-path-input"
+              value={browserPath}
+              onChange={(e) => setBrowserPath(e.target.value)}
+              placeholder={
+                health?.browser_path
+                  ? `留空使用自动检测：${health.browser_path}`
+                  : "例如 C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+              }
+              className="font-mono text-[13px]"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Group 4: Workspace Isolation & Demo Sandbox */}
+      <section className="space-y-2">
+        <div className="flex items-center gap-2 px-3">
+          <FlaskConical className="h-3.5 w-3.5 text-ink-muted" />
+          <h2 className="text-xs font-semibold tracking-wide text-ink-muted">
+            工作区隔离与演示沙盒
+          </h2>
+        </div>
+
+        <div className="bow-grouped-card divide-y divide-border-rule">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                {mode === "demo" ? (
+                  <FlaskConical className="h-3.5 w-3.5 text-positive" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5 text-accent-text" />
+                )}
+                <span>
+                  {mode === "demo"
+                    ? "当前为演示沙盒模式（与真实数据物理隔离）"
+                    : "当前为真实数据模式（正式本地数据库）"}
+                </span>
+              </div>
+              <p className="font-mono text-xs text-ink-muted break-all">
+                目录：{health?.workspace_dir ?? "—"}
+              </p>
+            </div>
+
+            <SegmentedControl
+              ariaLabel="设置页工作区模式"
+              value={mode}
+              disabled={switchingMode}
+              onValueChange={(next) => void switchMode(next)}
+              options={[
+                { value: "real", label: "真实数据" },
+                { value: "demo", label: "演示沙盒" },
+              ]}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+            <div className="text-xs text-ink-muted">
+              重置演示沙盒将恢复内置的虚构简历、匹配矩阵、模拟面试与多 Offer 样例，绝不影响真实数据与 .env 配置。
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-negative-border text-negative hover:bg-negative-soft"
+              disabled={loading || switchingMode}
+              onClick={() => void resetDemo()}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>重置演示沙盒数据</span>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Group 5: Environment Health Check */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-3">
+          <div className="flex items-center gap-2">
+            <HeartPulse className="h-3.5 w-3.5 text-ink-muted" />
+            <h2 className="text-xs font-semibold tracking-wide text-ink-muted">
+              本地导出环境检查
+            </h2>
+            <Badge
+              variant={passedChecks === checks.length ? "success" : "warning"}
+              className="tabular-nums"
+            >
+              {passedChecks}/{checks.length} 就绪
+            </Badge>
+          </div>
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={diagnosing}
+            onClick={() => void handleReDiagnose()}
+          >
+            <RefreshCw
+              className={cn("h-3 w-3", diagnosing && "animate-spin")}
+            />
+            <span>{diagnosing ? "检测中..." : "重新检测"}</span>
+          </Button>
+        </div>
+
+        <div className="bow-grouped-card divide-y divide-border-rule">
+          {checks.map((item) => (
+            <div
+              key={item.label}
+              className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="text-[13px] font-medium text-ink">
+                  {item.label}
+                </div>
+                <p className="text-xs text-ink-muted">{item.subtitle}</p>
+                <div className="truncate font-mono text-[11px] text-ink-secondary">
+                  {item.detail}
+                </div>
+              </div>
+              <Badge variant={item.ok ? "success" : "danger"}>
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    item.ok ? "bg-positive" : "bg-negative",
+                  )}
+                />
+                <span>{item.ok ? "已就绪" : "需检查"}</span>
               </Badge>
             </div>
-
-            <div className="space-y-3">
-              {checks.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-[12px] border border-border-hairline bg-surface-raised/75 p-4 transition-colors hover:border-border-control"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="text-[15px] font-semibold text-ink">
-                        {item.label}
-                      </div>
-                      <p className="text-xs text-ink-muted">{item.subtitle}</p>
-                    </div>
-                    <Badge variant={item.ok ? "success" : "danger"}>
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          item.ok ? "bg-positive" : "bg-negative",
-                        )}
-                      />
-                      <span>{item.ok ? "已就绪" : "需检查"}</span>
-                    </Badge>
-                  </div>
-                  <div className="mt-2.5 truncate rounded-[6px] bg-surface-muted px-2.5 py-1.5 font-mono text-xs text-ink-secondary">
-                    {item.detail}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Bottom Diagnostics Action Card */}
-          <div className="bow-brand-callout mt-5 flex flex-col items-center gap-2 rounded-[12px] border p-4 text-center">
-            <Button
-              size="default"
-              disabled={diagnosing}
-              onClick={() => void handleReDiagnose()}
-              className="px-6"
-            >
-              <RefreshCw
-                className={cn("h-4 w-4", diagnosing && "animate-spin")}
-              />
-              <span>{diagnosing ? "正在检测本地依赖..." : "重新检测环境状态"}</span>
-            </Button>
-            <p className="text-xs text-ink-secondary">
-              {passedChecks === checks.length
-                ? "本地 4 项依赖均处于就绪状态，可直接执行 HTML / PDF / LaTeX 导出。"
-                : "检测到部分本地依赖缺失，请根据上方检查结果补充配置后重试。"}
-            </p>
-          </div>
-        </section>
-      </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

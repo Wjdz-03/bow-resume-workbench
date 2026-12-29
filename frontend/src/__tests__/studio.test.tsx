@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -888,5 +890,49 @@ describe("CommentSidebar", () => {
 
     await user.click(screen.getByRole("button", { name: "删除" }));
     expect(await screen.findByText("删除请求被拒绝")).toBeInTheDocument();
+  });
+
+  it("enforces Apple HIG material and hygiene rules across StudioPage and studio subcomponents", () => {
+    const srcDir = path.resolve(__dirname, "..");
+    const canvasSrc = fs.readFileSync(
+      path.join(srcDir, "components/studio/CanvasPreview.tsx"),
+      "utf8",
+    );
+    const toolbarSrc = fs.readFileSync(
+      path.join(srcDir, "components/studio/FloatingNodeToolbar.tsx"),
+      "utf8",
+    );
+    expect(canvasSrc).toContain("bow-glass-pill");
+    expect(canvasSrc).not.toContain("BowRibbonIcon");
+    expect(toolbarSrc).toContain("bow-glass");
+
+    const studioFiles = [
+      "pages/StudioPage.tsx",
+      "components/studio/CanvasPreview.tsx",
+      "components/studio/CommentSidebar.tsx",
+      "components/studio/ResumeEditorPanel.tsx",
+      "components/studio/FloatingNodeToolbar.tsx",
+      "components/studio/TemplatePickerModal.tsx",
+      "components/studio/ExportDialog.tsx",
+      "components/studio/AiPolishDialog.tsx",
+      "components/studio/SnapshotDrawer.tsx",
+      "components/studio/ImportHtmlDialog.tsx",
+    ];
+    for (const rel of studioFiles) {
+      const content = fs.readFileSync(path.join(srcDir, rel), "utf8");
+      for (const forbidden of [
+        "BowRibbonIcon",
+        "bow-cta-gradient",
+        "bow-rose-pill",
+        "bow-cyan-btn",
+        "bow-indigo-btn",
+        "bow-ai-action-btn",
+        "bow-resolve-btn",
+      ]) {
+        expect(content, `${rel} should not contain ${forbidden}`).not.toContain(
+          forbidden,
+        );
+      }
+    }
   });
 });

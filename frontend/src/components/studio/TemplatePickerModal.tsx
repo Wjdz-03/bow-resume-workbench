@@ -203,7 +203,7 @@ export function TemplatePickerModal({
                         <div className="relative">
                           <LayoutThumbnail meta={meta} />
                           {isActive && (
-                            <span className="bow-rose-pill absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white">
+                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
                               <Check className="h-3 w-3" />
                             </span>
                           )}

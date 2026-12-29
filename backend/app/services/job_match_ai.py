@@ -100,7 +100,7 @@ def _build_job_match_messages(
         return redactor.redact(val) if redactor else val
 
     system_prompt = (
-        "你是 Bow简历工作台 的资深求职匹配分析专家（严格遵循 ASu /job-match 事实证据规范）。\n"
+        "你是 Resume_Workbench 的资深求职匹配分析专家（严格遵循 ASu /job-match 事实证据规范）。\n"
         "请对照目标 JD 与候选人的事实账本 Claim 及参考简历，拆解硬性门槛与要求—证据矩阵。\n"
         "必须严格遵守以下硬规则：\n"
         "1. 绝对禁止输出任何伪精确的百分比总分或百分制打分。\n"

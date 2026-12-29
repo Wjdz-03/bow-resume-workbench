@@ -22,7 +22,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -278,7 +277,7 @@ function ClaimMultiSelect({
                           ? "success"
                           : "warning"
                       }
-                      className="px-1.5 py-0 text-[10px]"
+                      className="px-1.5 py-0 text-[11px]"
                     >
                       {claim.verification_status}
                     </Badge>
@@ -651,16 +650,13 @@ export function MatchesPage() {
       error.includes("鉴权失败"));
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5 px-5 py-6 lg:px-7">
+    <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
-              JD 匹配台
-            </h1>
-            <BowRibbonIcon className="h-6 w-6" />
-          </div>
+          <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+            JD 匹配台
+          </h1>
           <p className="text-[13px] text-ink-muted">
             对照目标 JD 与事实账本拆解硬性门槛与 5 态证据矩阵（不给虚构总分），一键派生定制简历并自动挂载表达缺口批注
           </p>
@@ -679,9 +675,9 @@ export function MatchesPage() {
       </div>
 
       {/* Main Master-Detail Grid */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
         {/* Left: Saved JD Matches List */}
-        <aside className="flex flex-col gap-3 rounded-[16px] border border-border-hairline bg-surface p-4">
+        <aside className="bow-grouped-card flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-brand" />
@@ -751,7 +747,7 @@ export function MatchesPage() {
                       </div>
                       <Badge
                         variant={VERDICT_BADGE[item.verdict]}
-                        className="shrink-0 text-[10px]"
+                        className="shrink-0 text-[11px]"
                       >
                         {item.verdict}
                       </Badge>
@@ -765,7 +761,7 @@ export function MatchesPage() {
                         )}
                       </div>
                       {item.captured_at && (
-                        <span className="font-mono text-[10px]">
+                        <span className="font-mono text-[11px]">
                           {item.captured_at}
                         </span>
                       )}
@@ -781,7 +777,7 @@ export function MatchesPage() {
         <div className="min-w-0 space-y-5">
           {!draft ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center rounded-[16px] border border-dashed border-border-control bg-surface p-10 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-brand">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] border border-brand-border bg-brand-soft text-accent-text">
                 <Target className="h-5 w-5" />
               </div>
               <h2 className="text-base font-semibold text-ink">
@@ -805,10 +801,8 @@ export function MatchesPage() {
           ) : (
             <>
               {/* Top Meta & Primary Actions Card */}
-              <section className="relative overflow-hidden rounded-[16px] border border-brand-border/55 bg-surface p-5">
-                <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
-
-                <div className="flex flex-wrap items-start justify-between gap-4 pr-8">
+              <section className="bow-grouped-card p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <div className="space-y-1">
                       <label className="flex items-center gap-1 text-[11px] font-medium text-ink-muted">
@@ -891,7 +885,7 @@ export function MatchesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="indigo"
+                      variant={draft.matrix.length === 0 ? "default" : "tinted"}
                       size="sm"
                       disabled={analyzing || !draft.jd_text.trim()}
                       onClick={() =>
@@ -914,6 +908,7 @@ export function MatchesPage() {
 
                     <Button
                       type="button"
+                      variant={draft.matrix.length > 0 ? "default" : "outline"}
                       size="sm"
                       disabled={resumes.length === 0}
                       onClick={openDeriveDialog}
@@ -1492,11 +1487,11 @@ export function MatchesPage() {
                             {r.title}
                           </div>
                           <div className="mt-1 flex items-center gap-1.5">
-                            <Badge variant="brand" className="text-[10px]">
+                            <Badge variant="brand" className="text-[11px]">
                               {AUDIENCE_LABELS[r.audience]}
                             </Badge>
                             {r.paired_resume_id && (
-                              <Badge variant="info" className="text-[10px]">
+                              <Badge variant="info" className="text-[11px]">
                                 双版配对
                               </Badge>
                             )}
@@ -1666,7 +1661,7 @@ export function MatchesPage() {
                           {card.title}
                         </span>
                         {card.badge && (
-                          <Badge variant="brand" className="px-1.5 py-0 text-[10px]">
+                          <Badge variant="brand" className="px-1.5 py-0 text-[11px]">
                             {card.badge}
                           </Badge>
                         )}
