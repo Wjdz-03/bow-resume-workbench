@@ -46,6 +46,110 @@ _CLASSIC_SECTION_TITLES: dict[str, tuple[str, str]] = {
 
 _KNOWN_SECTIONS = tuple(_ASU_SECTION_TITLES.keys())
 
+_ASU_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
+.header-grid > div {
+  min-width: 0;
+}
+.meta-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.meta-row .meta-icon {
+  margin-top: 2.5px;
+}
+.meta-row > strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meta-row a {
+  color: inherit;
+  text-decoration: none;
+}
+.project-title {
+  overflow-wrap: anywhere;
+}
+.project-title a {
+  color: var(--blue);
+  font-size: 9.5pt;
+  font-weight: 400;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(36, 88, 184, 0.35);
+  overflow-wrap: anywhere;
+}
+li {
+  overflow-wrap: break-word;
+}
+li a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(36, 88, 184, 0.3);
+  overflow-wrap: anywhere;
+}
+"""
+
+_CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
+.resume-header > .identity {
+  min-width: 0;
+}
+.contact-grid span,
+.contact-grid a,
+.entry-head .org,
+.entry-head a,
+.bullet-list li {
+  overflow-wrap: anywhere;
+}
+.contact-grid a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(66, 75, 86, 0.35);
+}
+.entry-head a {
+  color: var(--blue);
+  font-size: 0.86em;
+  font-weight: 400;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(44, 91, 149, 0.35);
+}
+.entry-link {
+  margin: 1px 0 3px;
+  font-size: 0.88em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.entry-link a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(44, 91, 149, 0.35);
+}
+.variant-sidebar .main-column .entry-head {
+  grid-template-columns: 122px minmax(0, 1fr) minmax(88px, auto);
+  column-gap: 8px;
+}
+.variant-sidebar .main-column .entry-head .role {
+  max-width: 210px;
+}
+.bullet-list li a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(44, 91, 149, 0.3);
+}
+.code {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: #eef1f5;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.9em;
+}
+.variant-top-banner .contact-grid a {
+  color: #dbeafe;
+  border-bottom-color: rgba(219, 234, 254, 0.45);
+}
+"""
+
 _PREVIEW_INTERACTION_CSS = """/* workbench-preview-interaction */
 [data-node-id] {
   position: relative;
@@ -779,6 +883,7 @@ def _render_asu(
             '  <base href="../">\n'
             f"  <title>{title_str}</title>\n"
             '  <link rel="stylesheet" href="frame/asu/base.css">\n'
+            f"  <style data-workbench-layout-guard>\n{_ASU_LAYOUT_GUARD_CSS}  </style>\n"
             "</head>\n"
             f'<body data-page-mode="{page_mode}">\n'
             "  <!-- @ASU_TOOLBAR -->\n\n"
@@ -798,6 +903,7 @@ def _render_asu(
             '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f"  <title>{title_str}</title>\n"
             f'  <link rel="stylesheet" href="{_esc(css_href)}">\n'
+            f"  <style data-workbench-layout-guard>\n{_ASU_LAYOUT_GUARD_CSS}  </style>\n"
             f"  <style data-workbench-preview-interaction>\n{_PREVIEW_INTERACTION_CSS}</style>\n"
             "</head>\n"
             f'<body data-page-mode="{page_mode}">\n'
@@ -990,7 +1096,16 @@ def _render_classic_entry_proj(
         mode, f"projects.{proj.id}.head", comments_by_node=comments_by_node
     )
     role_text = _join_unique([proj.organization, proj.subtitle])
-    org_html = _esc(proj.name) + _render_link_suffix(proj.url)
+    org_html = _esc(proj.name)
+    cleaned_url = (proj.url or "").strip()
+    link_html = ""
+    if _is_safe_http_url(cleaned_url):
+        safe_url = _esc(cleaned_url)
+        link_html = (
+            f'<div class="entry-link">'
+            f'<a href="{safe_url}" target="_blank" rel="noopener noreferrer">{safe_url}</a>'
+            "</div>"
+        )
     lis = [
         _render_bullet_html(
             b,
@@ -1009,6 +1124,7 @@ def _render_classic_entry_proj(
         f'<strong class="org">{org_html}</strong>'
         f'<strong class="role">{_esc(role_text)}</strong>'
         "</div>"
+        f"{link_html}"
         f"{ul_html}</article>"
     )
 
@@ -1247,7 +1363,8 @@ def _render_classic(
             f'<html lang="zh-CN"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{title_str}</title>"
-            f'<link rel="stylesheet" href="../frame/base.css">{fit_style}</head>\n'
+            f'<link rel="stylesheet" href="../frame/base.css">'
+            f"\n<style data-workbench-layout-guard>\n{_CLASSIC_LAYOUT_GUARD_CSS}</style>{fit_style}</head>\n"
             f'<body class="{body_class}">\n'
             f'<main class="resume-page" contenteditable="false"{fit_attr}>\n'
             f"{header_html}\n"
@@ -1271,6 +1388,7 @@ def _render_classic(
             f"<title>{title_str}</title>"
             f'<link rel="stylesheet" href="{_esc(css_href)}">\n'
             f"<style data-workbench-preview-emulation>\n{emulation_css}</style>\n"
+            f"<style data-workbench-layout-guard>\n{_CLASSIC_LAYOUT_GUARD_CSS}</style>\n"
             f"{fit_style}"
             f"<style data-workbench-preview-interaction>\n{_PREVIEW_INTERACTION_CSS}</style>\n"
             "</head>\n"

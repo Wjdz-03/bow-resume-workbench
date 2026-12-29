@@ -26,12 +26,13 @@ def _demo_claims() -> list[ClaimRecord]:
             category="项目",
             tags=["RAG", "检索", "FastAPI"],
             source_fact=(
-                "在示例智能检索平台中构建文档切片、混合召回与重排流水线，"
-                "离线评测集包含 3 项核心回归用例，P95 延迟从 1.8s 降至 650ms。"
+                "在示例智能检索平台中负责文档解析切分、向量与关键词混合召回、重排及引用溯源流水线；"
+                "拆分异步解析与在线检索双入口，在 3 项核心回归评测集（120 条技术文档问答样本）上"
+                "将 P95 检索延迟从 1.8s 降至 650ms，Top-5 命中率提升至 91%。"
             ),
             candidate_wording=(
-                "负责示例智能检索平台的文档解析与混合检索链路，"
-                "基于 3 项核心回归用例将 P95 延迟由 1.8s 降至 650ms。"
+                "主导文档解析与混合检索链路改造，拆分异步入库与在线检索入口，"
+                "在 3 项回归评测集（120 条样本）上将 P95 延迟由 1.8s 降至 650ms，Top-5 命中率达 91%。"
             ),
             sources=[
                 ClaimSource(
@@ -45,10 +46,13 @@ def _demo_claims() -> list[ClaimRecord]:
             verification_status="已确认",
             allowed_uses=["简历", "面试"],
             interview_details=InterviewDetails(
-                decisions=["拆分异步解析与在线检索两个入口"],
-                difficulties=["长表格切片导致召回上下文断裂"],
-                verification=["固定评测脚本复跑对比"],
-                result="稳定支持示例知识库问答",
+                decisions=[
+                    "拆分异步解析入库与在线检索双入口，隔离解析耗时对查询尾延迟的影响",
+                    "采用向量与关键词混合召回加轻量重排，提升长技术文档片段精准度",
+                ],
+                difficulties=["长表格与多级标题切片易造成上下文断裂"],
+                verification=["固定 3 项回归评测集（120 条样本）复跑对比延迟与 Top-5 命中率"],
+                result="P95 延迟由 1.8s 降至 650ms，Top-5 命中率稳定在 91%",
             ),
             boundary="负责检索与编排服务，不涉及底层模型训练。",
             risk_notes=[],
@@ -59,11 +63,13 @@ def _demo_claims() -> list[ClaimRecord]:
             category="实习",
             tags=["调度", "重试", "Redis"],
             source_fact=(
-                "在示例云研发实习期间实现异步任务状态机，"
-                "补充 3 次指数退避重试与 2 类超时分级策略。"
+                "在示例云研发实习期间实现异步任务调度状态机与幂等执行保障，"
+                "设计 3 次指数退避重试、2 类超时分级策略与任务状态表防重机制，"
+                "补充 12 组故障注入用例覆盖网络抖动与 Worker 异常重启，验证重试重复执行率为 0。"
             ),
             candidate_wording=(
-                "实现异步任务状态机，设计 3 次指数退避重试与 2 类超时分级策略。"
+                "负责异步任务调度状态机与幂等保障，设计 3 次指数退避重试、2 类超时分级与状态表防重，"
+                "通过 12 组故障注入用例验证重复执行率为 0。"
             ),
             sources=[
                 ClaimSource(
@@ -77,12 +83,12 @@ def _demo_claims() -> list[ClaimRecord]:
             verification_status="已确认",
             allowed_uses=["简历", "面试"],
             interview_details=InterviewDetails(
-                decisions=["以任务状态表兜底消息幂等"],
-                difficulties=["超时重试引发重复执行"],
-                verification=["本地故障注入演练"],
-                result="通过内部验收",
+                decisions=["以任务状态表与租约校验兜底消息幂等"],
+                difficulties=["超时重试与 Worker 异常重启易引发重复执行"],
+                verification=["本地 12 组故障注入演练验证重复执行率为 0"],
+                result="稳定通过内部验收并沉淀排障日志规范",
             ),
-            boundary="仅负责任务调度模块与重试策略。",
+            boundary="仅负责任务调度模块、重试策略与状态观测，不涉及底层集群编排。",
             risk_notes=[],
             last_verified="2026-12-02",
         ),
@@ -91,11 +97,13 @@ def _demo_claims() -> list[ClaimRecord]:
             category="项目",
             tags=["SSE", "前端", "Vue"],
             source_fact=(
-                "搭建流式问答前端交互，统一约定 4 类 SSE 事件（progress/delta/final/error）"
-                "并完成引用定位展示。"
+                "搭建知识库流式问答前端与引用溯源组件，统一约定 4 类 SSE 事件协议"
+                "（progress/delta/final/error），完成增量渲染、流式中断状态清理、"
+                "来源片段高亮定位与 2 套响应式阅读视图。"
             ),
             candidate_wording=(
-                "构建 SSE 流式问答交互，定义 4 类事件协议并实现回答引用定位。"
+                "构建 SSE 流式问答交互与引用溯源组件，约定 4 类事件协议，"
+                "完成增量渲染、异常断连清理及 2 套响应式阅读视图。"
             ),
             sources=[
                 ClaimSource(
@@ -108,10 +116,10 @@ def _demo_claims() -> list[ClaimRecord]:
             verification_status="已确认",
             allowed_uses=["简历", "面试"],
             interview_details=InterviewDetails(
-                decisions=["通过增量事件与终态事件解耦渲染"],
-                difficulties=["流式中断后的状态清理"],
-                verification=["浏览器端异常断连测试"],
-                result="演示链路交互稳定",
+                decisions=["通过增量帧与终态帧解耦渲染，隔离流式内容与引用角标状态"],
+                difficulties=["流式中断与快速切换会话后的状态清理"],
+                verification=["浏览器端异常断连回归测试与 2 套视口响应式验收"],
+                result="演示链路流式交互与引用定位稳定",
             ),
             boundary="负责前端流式消费与引用高亮组件。",
             risk_notes=[],
@@ -120,9 +128,14 @@ def _demo_claims() -> list[ClaimRecord]:
         ClaimRecord(
             id="demo-claim-004",
             category="校园",
-            tags=["分享", "竞赛"],
-            source_fact="在校内软件协会组织 2 次检索工程专题分享，整理示例实践手册。",
-            candidate_wording="组织 2 次校内检索工程技术分享并沉淀实践手册。",
+            tags=["分享", "竞赛", "开源"],
+            source_fact=(
+                "在示例大学软件协会组织 2 次检索工程专题技术分享，"
+                "整理 1 份可运行示例实践手册并开源在校园笔记仓库，获校级工程创新实践二等奖。"
+            ),
+            candidate_wording=(
+                "组织 2 次校内检索工程技术分享并沉淀 1 份实践手册，获校级工程创新实践二等奖。"
+            ),
             sources=[
                 ClaimSource(
                     type="artifact",
@@ -134,28 +147,31 @@ def _demo_claims() -> list[ClaimRecord]:
             verification_status="已确认",
             allowed_uses=["简历"],
             interview_details=InterviewDetails(
-                decisions=["以可运行小案例为主线组织讲稿"],
-                difficulties=["兼顾不同年级基础"],
-                verification=["公开示例笔记仓库"],
-                result="完成 2 场分享",
+                decisions=["以可运行小案例为主线组织讲稿与演示环境"],
+                difficulties=["兼顾不同年级成员的工程基础"],
+                verification=["公开示例笔记仓库与校级竞赛获奖记录"],
+                result="完成 2 场分享并获校级工程创新实践二等奖",
             ),
-            boundary="负责材料整理与示例演示。",
+            boundary="负责材料整理、示例演示与竞赛工程模块交付。",
             risk_notes=[],
             last_verified="2026-11-28",
         ),
         ClaimRecord(
             id="demo-claim-005",
             category="实习",
-            tags=["灰度", "指标"],
-            source_fact="灰度实验中观察到检索缓存命中率有所提升，待补充最终压测口径。",
-            candidate_wording="优化检索缓存策略并跟进灰度验证表现。",
+            tags=["灰度", "缓存", "指标"],
+            source_fact=(
+                "在示例云研发灰度实验中重构检索结果二级缓存键结构，"
+                "观察到命中率有所提升，待补充最终压测口径与线上归因报告。"
+            ),
+            candidate_wording="重构检索结果二级缓存键结构并跟进灰度验证表现。",
             sources=[],
             responsibility_level="参与",
             verification_status="待确认",
             allowed_uses=["草稿"],
             interview_details=InterviewDetails(),
             boundary="缺少完整压测报告支撑。",
-            risk_notes=["未核验最终数值前不可用于正式导出"],
+            risk_notes=["未核验最终压测数值前不可用于正式导出"],
             last_verified=None,
         ),
         ClaimRecord(
@@ -187,13 +203,15 @@ def _shared_profile() -> ProfileInfo:
         name="林知远",
         target_role="AI 应用开发工程师",
         headline_items=[
-            "2027 届硕士 · AI 应用开发 · 检索增强与全栈工程",
-            "示例主页：https://example.com/lin-demo",
+            "2027 届硕士",
+            "检索增强与全栈工程",
         ],
         city="杭州市",
+        language="CET-6",
         phone="138-0000-0001",
         email="linzhiyuan@example.com",
-        wechat_or_portfolio="lin-demo",
+        wechat_or_portfolio="https://github.com/lin-demo",
+        photo="fictional-resume-photo.png",
     )
 
 
@@ -204,15 +222,69 @@ def _shared_education() -> list[EducationItem]:
             school="示例大学",
             major_degree="软件工程 · 硕士",
             dates="2024.09 - 2027.06",
-        )
+            bullets=[
+                BulletItem(
+                    id="eb-1",
+                    label="研究方向：",
+                    text="面向技术文档的检索增强生成（RAG）、多步工作流编排与分布式后端工程。",
+                ),
+            ],
+        ),
+        EducationItem(
+            id="edu-2",
+            school="示例理工大学",
+            major_degree="计算机科学与技术 · 本科",
+            dates="2020.09 - 2024.06",
+            bullets=[
+                BulletItem(
+                    id="eb-2",
+                    label="学业表现：",
+                    text="连续两年获校级学业奖学金，完成分布式存储与数据库内核课程实践。",
+                ),
+            ],
+        ),
     ]
 
 
 def _shared_skills() -> list[SkillItem]:
     return [
-        SkillItem(id="sk-1", label="编程语言：", text="Python · TypeScript · Java · SQL"),
-        SkillItem(id="sk-2", label="AI 工程：", text="RAG · LangGraph · 检索评测 · MCP"),
-        SkillItem(id="sk-3", label="工程基础：", text="FastAPI · Vue 3 · Redis · Docker · Git"),
+        SkillItem(
+            id="sk-1",
+            label="编程语言：",
+            text="Python · TypeScript · Java · SQL（熟悉异步并发编程与静态类型约束）",
+        ),
+        SkillItem(
+            id="sk-2",
+            label="AI 与检索工程：",
+            text="RAG 混合检索 · Rerank 重排 · LangGraph 工作流编排 · MCP 工具协议 · 离线回归评测",
+        ),
+        SkillItem(
+            id="sk-3",
+            label="后端与存储：",
+            text="FastAPI · Spring Boot · Redis · SQLite / PostgreSQL · 幂等状态机与重试治理",
+        ),
+        SkillItem(
+            id="sk-4",
+            label="前端与工程化：",
+            text="Vue 3 · React · SSE 流式交互 · Docker · Git · 自动化测试与 CI/CD",
+        ),
+    ]
+
+
+def _shared_school() -> list[SchoolItem]:
+    return [
+        SchoolItem(
+            id="sc-1",
+            label="技术分享：",
+            text="在示例大学软件协会组织 2 次检索工程专题技术分享，沉淀 1 份可运行实践手册并公开维护示例仓库。",
+            claim_id="demo-claim-004",
+        ),
+        SchoolItem(
+            id="sc-2",
+            label="竞赛与荣誉：",
+            text="获示例大学校级工程创新实践二等奖；参与校园开源文档工具协作，维护回归测试用例与部署文档。",
+            claim_id="demo-claim-004",
+        ),
     ]
 
 
@@ -251,17 +323,44 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                     sub_projects=[
                         SubProjectItem(
                             id="sub-1",
-                            name="异步任务调度模块",
-                            subtitle="状态机 · 超时重试",
+                            name="异步任务调度与重试引擎",
+                            subtitle="状态机 · 超时分级 · 幂等执行",
                             bullets=[
                                 BulletItem(
                                     id="sb-1",
-                                    label="可靠性：",
-                                    text="实现异步任务状态机，设计 3 次指数退避重试与 2 类超时分级策略。",
+                                    label="架构职责：",
+                                    text="负责异步任务调度状态机与执行生命周期管理，解耦任务入队、调度派发与终态回写链路。",
                                     claim_id="demo-claim-002",
-                                )
+                                ),
+                                BulletItem(
+                                    id="sb-2",
+                                    label="容错策略：",
+                                    text="设计 **3 次指数退避重试** 与 **2 类超时分级策略**，结合 `Redis` 租约与状态表防重避免重复消费。",
+                                    level=1,
+                                    claim_id="demo-claim-002",
+                                ),
+                                BulletItem(
+                                    id="sb-3",
+                                    label="稳定性验证：",
+                                    text="补充 **12 组故障注入用例** 覆盖网络抖动与 Worker 异常重启场景，验证重试重复执行率为 **0**。",
+                                    level=1,
+                                    claim_id="demo-claim-002",
+                                ),
                             ],
-                        )
+                        ),
+                        SubProjectItem(
+                            id="sub-2",
+                            name="任务可观测与异常回放",
+                            subtitle="结构化日志 · 排障规范",
+                            bullets=[
+                                BulletItem(
+                                    id="sb-4",
+                                    label="工程沉淀：",
+                                    text="统一任务状态流转日志与失败分类字段，支持按任务 ID 回放重试轨迹，顺利通过内部验收。",
+                                    claim_id="demo-claim-002",
+                                ),
+                            ],
+                        ),
                     ],
                 )
             ],
@@ -269,6 +368,7 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                 ProjectItem(
                     id="proj-1",
                     organization="示例开源项目",
+                    logo="logos/github.svg",
                     name="示例智能检索平台",
                     subtitle="文档解析 · 混合检索 · 流式问答",
                     dates="2025.01 - 2025.06",
@@ -277,27 +377,34 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                         BulletItem(
                             id="pb-1",
                             label="检索链路：",
-                            text="负责文档解析与混合检索链路，基于 3 项核心回归用例将 P95 延迟由 1.8s 降至 650ms。",
+                            text="主导文档解析切片与向量/关键词混合检索链路，基于 **3 项核心回归评测集（120 条样本）** 将 P95 延迟由 **1.8s 降至 650ms**，**Top-5 命中率达 91%**。",
                             claim_id="demo-claim-001",
                         ),
                         BulletItem(
                             id="pb-2",
+                            label="架构拆分：",
+                            text="将耗时的异步解析入库与在线检索拆分为独立 `FastAPI` 入口，针对长表格切分导致的上下文断裂补充标题锚点与重排兜底。",
+                            level=1,
+                            claim_id="demo-claim-001",
+                        ),
+                        BulletItem(
+                            id="pb-3",
                             label="流式交互：",
-                            text="构建 SSE 流式问答交互，定义 4 类事件协议并实现回答引用定位。",
+                            text="构建 `SSE` 流式问答前端交互，统一约定 **4 类事件协议**（`progress / delta / final / error`），完成增量渲染与异常断连状态清理。",
+                            claim_id="demo-claim-003",
+                        ),
+                        BulletItem(
+                            id="pb-4",
+                            label="引用溯源：",
+                            text="实现回答引用片段高亮定位与 **2 套响应式阅读视图**，支持点击角标回跳原文核对依据。",
+                            level=1,
                             claim_id="demo-claim-003",
                         ),
                     ],
                 )
             ],
             skills=_shared_skills(),
-            school=[
-                SchoolItem(
-                    id="sc-1",
-                    label="技术分享：",
-                    text="组织 2 次校内检索工程技术分享并沉淀实践手册。",
-                    claim_id="demo-claim-004",
-                )
-            ],
+            school=_shared_school(),
         ),
     )
 
@@ -322,23 +429,36 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                     sub_projects=[
                         SubProjectItem(
                             id="sub-1",
-                            name="异步任务调度模块",
-                            subtitle="稳定性建设",
+                            name="异步任务调度与稳定性建设",
+                            subtitle="核心交付 · 故障演练",
                             bullets=[
                                 BulletItem(
                                     id="sb-1",
                                     label="核心交付：",
-                                    text="实现异步任务状态机，设计 3 次指数退避重试与 2 类超时分级策略。",
+                                    text="负责异步任务调度状态机落地，设计 **3 次指数退避重试** 与 **2 类超时分级策略**，通过 **12 组故障注入演练** 保障重试重复执行率为 **0**。",
                                     claim_id="demo-claim-002",
                                 ),
                                 BulletItem(
                                     id="sb-2",
                                     label="灰度观察：",
-                                    text="优化检索缓存策略并跟进灰度验证表现。",
+                                    text="重构检索结果二级缓存键结构并跟进灰度验证表现。",
                                     claim_id="demo-claim-005",
                                 ),
                             ],
-                        )
+                        ),
+                        SubProjectItem(
+                            id="sub-2",
+                            name="研发协作与排障效率提升",
+                            subtitle="状态可观测 · 文档沉淀",
+                            bullets=[
+                                BulletItem(
+                                    id="sb-3",
+                                    label="协作交付：",
+                                    text="整理任务状态机设计文档与异常回放规范，补齐幂等状态表校验流程，协助团队顺利完成内部验收。",
+                                    claim_id="demo-claim-002",
+                                ),
+                            ],
+                        ),
                     ],
                 )
             ],
@@ -346,29 +466,35 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                 ProjectItem(
                     id="proj-1",
                     organization="示例开源项目",
+                    logo="logos/github.svg",
                     name="示例智能检索平台",
-                    subtitle="端到端问答应用",
+                    subtitle="端到端知识库问答应用",
                     dates="2025.01 - 2025.06",
                     url="https://example.com/lin-demo/retrieval-platform",
                     bullets=[
                         BulletItem(
                             id="pb-1",
                             label="效率提升：",
-                            text="基于 3 项核心回归用例将 P95 延迟由 1.8s 降至 650ms。",
+                            text="主导知识库文档解析与混合检索链路改造，基于 **3 项回归评测集（120 条样本）** 将 P95 响应延迟由 **1.8s 降至 650ms**，**Top-5 命中率提升至 91%**。",
                             claim_id="demo-claim-001",
-                        )
+                        ),
+                        BulletItem(
+                            id="pb-2",
+                            label="系统落地：",
+                            text="将文档解析入库与在线检索拆分为独立入口，解决长表格检索上下文断裂，稳定支撑知识库问答。",
+                            claim_id="demo-claim-001",
+                        ),
+                        BulletItem(
+                            id="pb-3",
+                            label="体验优化：",
+                            text="构建 `SSE` 流式问答前端交互与引用定位功能，统一 **4 类事件协议** 并适配 **2 套响应式阅读视图**，让回答支持一键追溯原文。",
+                            claim_id="demo-claim-003",
+                        ),
                     ],
                 )
             ],
             skills=_shared_skills(),
-            school=[
-                SchoolItem(
-                    id="sc-1",
-                    label="校园活动：",
-                    text="组织 2 次校内检索工程技术分享并沉淀实践手册。",
-                    claim_id="demo-claim-004",
-                )
-            ],
+            school=_shared_school(),
         ),
     )
 
@@ -393,19 +519,26 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                     sub_projects=[
                         SubProjectItem(
                             id="sub-1",
-                            name="异步任务调度模块",
-                            subtitle="状态机 · 故障注入验证",
+                            name="异步任务调度与重试引擎",
+                            subtitle="状态机 · 幂等控制 · 故障注入",
                             bullets=[
                                 BulletItem(
                                     id="sb-1",
                                     label="调度设计：",
-                                    text="实现异步任务状态机，设计 3 次指数退避重试与 2 类超时分级策略。",
+                                    text="实现异步任务全生命周期状态机，设计 **3 次指数退避重试** 与 **2 类超时分级策略**，解耦长耗时任务执行与接口响应。",
                                     claim_id="demo-claim-002",
                                 ),
                                 BulletItem(
                                     id="sb-2",
-                                    label="边界说明：",
-                                    text="通过任务状态表保障消息幂等，避免超时重放引发重复写入。",
+                                    label="幂等与边界：",
+                                    text="以任务状态表与 `Redis` 租约兜底消息幂等，防止超时重放触发重复写入；个人边界聚焦调度模块与重试治理，不涉及底层集群编排。",
+                                    level=1,
+                                    claim_id="demo-claim-002",
+                                ),
+                                BulletItem(
+                                    id="sb-3",
+                                    label="验证闭环：",
+                                    text="搭建本地故障注入测试集（**12 组用例**），覆盖网络抖动、进程中断与重复投递，重复执行率为 **0**。",
                                     level=1,
                                     claim_id="demo-claim-002",
                                 ),
@@ -418,21 +551,35 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                 ProjectItem(
                     id="proj-1",
                     organization="示例开源项目",
+                    logo="logos/github.svg",
                     name="示例智能检索平台",
-                    subtitle="FastAPI · 混合检索 · SSE",
+                    subtitle="FastAPI · 混合检索 · Rerank · SSE",
                     dates="2025.01 - 2025.06",
                     url="https://example.com/lin-demo/retrieval-platform",
                     bullets=[
                         BulletItem(
                             id="pb-1",
                             label="架构拆分：",
-                            text="负责文档解析与混合检索链路，基于 3 项核心回归用例将 P95 延迟由 1.8s 降至 650ms。",
+                            text="将离线文档解析切片与在线混合检索拆分为独立 `FastAPI` 入口，结合向量召回与重排流水线，在 **3 项回归评测集（120 条样本）** 上将 P95 延迟从 **1.8s 降至 650ms**，**Top-5 命中率达 91%**。",
                             claim_id="demo-claim-001",
                         ),
                         BulletItem(
                             id="pb-2",
+                            label="难点与边界：",
+                            text="针对长表格切分引发的语义断裂补齐结构化分段策略并固定回归脚本复跑对比；个人负责检索与编排服务，不涉及底层模型训练。",
+                            level=1,
+                            claim_id="demo-claim-001",
+                        ),
+                        BulletItem(
+                            id="pb-3",
                             label="协议设计：",
-                            text="构建 SSE 流式问答交互，定义 4 类事件协议并实现回答引用定位。",
+                            text="设计 `SSE` **4 类事件协议**（`progress / delta / final / error`），以增量帧与终态帧解耦渲染，消除流式中断后的前端状态残留。",
+                            claim_id="demo-claim-003",
+                        ),
+                        BulletItem(
+                            id="pb-4",
+                            label="溯源与验证：",
+                            text="实现回答引用片段高亮定位与 **2 套响应式阅读视图**，完成浏览器端异常断连回归测试。",
                             level=1,
                             claim_id="demo-claim-003",
                         ),
@@ -440,14 +587,7 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                 )
             ],
             skills=_shared_skills(),
-            school=[
-                SchoolItem(
-                    id="sc-1",
-                    label="技术分享：",
-                    text="组织 2 次校内检索工程技术分享并沉淀实践手册。",
-                    claim_id="demo-claim-004",
-                )
-            ],
+            school=_shared_school(),
         ),
     )
 
@@ -465,7 +605,7 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
             quote_text="将 P95 延迟由 1.8s 降至 650ms",
             author_type="user",
             severity="info",
-            body="面试前确认离线评测脚本的样本量与硬件配置说明。",
+            body="面试前确认离线评测脚本的样本量（120 条）与硬件配置口径。",
         ),
     )
     comments_repo.create(

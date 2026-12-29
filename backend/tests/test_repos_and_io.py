@@ -249,6 +249,28 @@ def test_seed_demo_workspace_is_idempotent_and_creates_paired_resumes(tmp_path: 
     ledger = export_ledger_json(claims, profile={"candidate_id": "demo-lin", "target_roles": ["AI 应用开发工程师"], "updated_at": "2026-12-01"})
     assert validate_claim_ledger_dict(ledger) == []
 
+    # Verify demo resumes have zero spurious warnings and expected gate outcomes
+    from app.services.gate_validator import evaluate_resume_gates
+
+    claims_by_id = {c.id: c for c in claims}
+    main_res = next(r for r in resumes if r.audience == "general")
+    main_gate = evaluate_resume_gates(main_res, claims_by_id)
+    assert main_gate.can_export_final is True
+    assert main_gate.blocker_count == 0
+    assert main_gate.warning_count == 0
+
+    tech_gate = evaluate_resume_gates(tech, claims_by_id, paired_resume=hr)
+    assert tech_gate.can_export_final is True
+    assert tech_gate.blocker_count == 0
+    assert tech_gate.warning_count == 0
+
+    hr_gate = evaluate_resume_gates(hr, claims_by_id, paired_resume=tech)
+    assert hr_gate.can_export_final is False
+    assert hr_gate.blocker_count == 1
+    assert hr_gate.warning_count == 0
+    assert hr_gate.issues[0].code == "UNCONFIRMED_CLAIM"
+    assert hr_gate.issues[0].claim_id == "demo-claim-005"
+
 
 def test_ledger_export_validate_and_import_roundtrip():
     original = [_make_claim("claim-101"), _make_claim("claim-102", status="待确认")]

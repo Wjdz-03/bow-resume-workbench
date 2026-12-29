@@ -590,3 +590,23 @@ def test_safe_raster_base64_data_image_is_preserved():
     content = _sample_content(photo=safe_data)
     rendered = render_resume_html(content, "asu-default", mode="preview")
     assert safe_data in rendered.html
+
+
+def test_layout_guard_css_and_classic_project_url_separation():
+    content = _sample_content()
+    for mode in ("preview", "export"):
+        asu = render_resume_html(content, "asu-default", mode=mode)
+        assert "data-workbench-layout-guard" in asu.html
+        assert ".header-grid > div" in asu.html
+        assert "flex-wrap: wrap;" in asu.html
+
+        classic = render_resume_html(content, "classic-05", mode=mode)
+        assert "data-workbench-layout-guard" in classic.html
+        assert ".variant-top-banner .contact-grid a" in classic.html
+        soup = BeautifulSoup(classic.html, "html.parser")
+        entry_link = soup.select_one("article.entry .entry-link a")
+        assert entry_link is not None
+        assert entry_link.get("href") == "https://github.com/example/atlas-docs"
+        org_el = soup.select_one("article.entry .entry-head .org")
+        assert org_el is not None
+        assert "https://github.com/example/atlas-docs" not in org_el.get_text()
