@@ -28,7 +28,7 @@ def create_app(
     cfg = config or get_config()
     workspace = WorkspaceContext(cfg)
 
-    application = FastAPI(title="Resume Workbench API", version="0.1.0")
+    application = FastAPI(title="Bow简历工作台 API", version="0.1.0")
     application.state.workspace = workspace
 
     application.add_middleware(

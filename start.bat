@@ -55,7 +55,7 @@ if not exist "frontend\dist\index.html" (
 if not defined PORT set "PORT=8765"
 set "RW_URL=http://127.0.0.1:%PORT%"
 
-echo [信息] 正在启动简历工作台：%RW_URL%
+echo [信息] 正在启动Bow简历工作台：%RW_URL%
 echo [提示] 浏览器将在服务就绪后自动打开，按 Ctrl+C 可停止服务。
 
 start "" /b powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "$url = $env:RW_URL; $health = $url + '/api/health'; $deadline = (Get-Date).AddSeconds(30); while ((Get-Date) -lt $deadline) { try { $r = Invoke-WebRequest -UseBasicParsing -Uri $health -TimeoutSec 2; if ($r.StatusCode -eq 200) { Start-Process $url; exit 0 } } catch {} Start-Sleep -Milliseconds 500 }"

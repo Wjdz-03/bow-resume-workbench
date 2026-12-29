@@ -35,23 +35,35 @@ const NAV_ITEMS = [
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];
 
-/** Bespoke folded-A4 stationery emblem in deep archival teal (#185E70) */
-function WorkbenchMark({ className }: { className?: string }) {
+/** Bespoke Bow geometric ribbon emblem for Bow简历工作台 */
+function BowLogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 28 28"
+      viewBox="0 0 32 32"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={cn("h-7 w-7", className)}
       aria-hidden="true"
     >
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="#185E70" />
       <path
-        d="M6.5 3.5h10.2L22.5 9.3V22a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 22V6a2.5 2.5 0 0 1 2.5-2.5Z"
-        fill="#185E70"
+        d="M7.5 10.6C7.5 9.1 9.1 8.2 10.4 9.0L15.4 12.6V19.4L10.4 23.0C9.1 23.8 7.5 22.9 7.5 21.4V10.6Z"
+        fill="#FFFFFF"
       />
-      <path d="M16.7 3.5V9.3h5.8L16.7 3.5Z" fill="#0F4250" />
-      <rect x="8" y="13" width="10" height="1.7" rx="0.85" fill="#F5F4F0" />
-      <rect x="8" y="16.8" width="7.2" height="1.7" rx="0.85" fill="#C7DDE3" />
+      <path
+        d="M24.5 10.6C24.5 9.1 22.9 8.2 21.6 9.0L16.6 12.6V19.4L21.6 23.0C22.9 23.8 24.5 22.9 24.5 21.4V10.6Z"
+        fill="#CFE6EC"
+      />
+      <rect
+        x="13.5"
+        y="12.8"
+        width="5"
+        height="6.4"
+        rx="2.1"
+        fill="#F4B44E"
+        stroke="#185E70"
+        strokeWidth="1.2"
+      />
     </svg>
   );
 }
@@ -106,13 +118,13 @@ function AppShellInner() {
             <TooltipTrigger asChild>
               <NavLink
                 to="/studio"
-                aria-label="ASu 简历工作台首页"
+                aria-label="Bow简历工作台首页"
                 className="flex h-9 w-9 items-center justify-center rounded-[8px] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
               >
-                <WorkbenchMark />
+                <BowLogoMark />
               </NavLink>
             </TooltipTrigger>
-            <TooltipContent side="right">ASu 简历工作台</TooltipContent>
+            <TooltipContent side="right">Bow简历工作台</TooltipContent>
           </Tooltip>
 
           <nav className="flex flex-col items-center gap-1.5" aria-label="主导航">
@@ -217,9 +229,9 @@ function AppShellInner() {
                 isStudioRoute && "hidden lg:flex",
               )}
             >
-              <WorkbenchMark className="h-6 w-6 md:hidden" />
+              <BowLogoMark className="h-6 w-6 md:hidden" />
               <span className="text-[14px] font-semibold tracking-tight text-ink">
-                ASu 简历工作台
+                Bow简历工作台
               </span>
             </NavLink>
 
@@ -365,8 +377,8 @@ function AppShellInner() {
         <SheetContent side="left" className="w-[280px] p-0">
           <SheetHeader className="border-b border-border-hairline px-5 py-4">
             <div className="flex items-center gap-2.5">
-              <WorkbenchMark className="h-6 w-6" />
-              <SheetTitle>ASu 简历工作台</SheetTitle>
+              <BowLogoMark className="h-6 w-6" />
+              <SheetTitle>Bow简历工作台</SheetTitle>
             </div>
             <SheetDescription>证据驱动的可视化简历编辑器</SheetDescription>
           </SheetHeader>

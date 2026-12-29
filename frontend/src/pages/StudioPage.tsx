@@ -1057,7 +1057,7 @@ export function StudioPage() {
       ) : (
         <div className="flex flex-1 items-center justify-center bg-desk text-[13px] text-ink-muted">
           <Loader2 className="mr-2 h-4 w-4 animate-spin text-brand" />
-          <span>正在加载简历工作台...</span>
+          <span>正在加载Bow简历工作台...</span>
         </div>
       )}
 
