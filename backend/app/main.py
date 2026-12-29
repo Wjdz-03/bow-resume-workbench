@@ -56,6 +56,14 @@ def create_app(
         dist_root = dist_dir.resolve()
         resolved_index = index_file.resolve()
 
+        @application.api_route(
+            "/api/{rest:path}",
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+            include_in_schema=False,
+        )
+        def api_not_found(rest: str) -> None:
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+
         @application.get("/{full_path:path}", include_in_schema=False)
         def serve_spa(full_path: str, request: Request) -> FileResponse:
             if full_path == "api" or full_path.startswith("api/"):

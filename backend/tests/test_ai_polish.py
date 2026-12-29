@@ -208,6 +208,18 @@ def test_fetch_models_maps_401_error_clearly() -> None:
     assert "鉴权失败" in exc_info.value.message
 
 
+def test_unknown_api_post_returns_404_instead_of_405(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    (dist_dir / "index.html").write_text("<!doctype html><html></html>", encoding="utf-8")
+    app = create_app(config=cfg, frontend_dist_dir=dist_dir)
+    with TestClient(app) as client:
+        resp = client.post("/api/does-not-exist", json={})
+        assert resp.status_code == 404
+        assert resp.json()["detail"] == "API endpoint not found"
+
+
 def test_polish_stream_redacts_pii_and_retries_fabricated_numbers(tmp_path: Path) -> None:
     db = DatabaseManager(tmp_path / "demo")
     db.init_db()

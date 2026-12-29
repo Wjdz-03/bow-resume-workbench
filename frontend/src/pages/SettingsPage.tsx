@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { AiConfigResponse, AiTestResponse } from "@/types/api";
@@ -139,8 +139,12 @@ export function SettingsPage() {
           setAiRedactPii(cfg.redact_pii);
         }
       })
-      .catch(() => {
-        // Non-fatal during initial mount or offline unit tests without /api/ai/config mock
+      .catch((err) => {
+        if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+          setAiError(
+            "检测到当前运行的后端进程为旧版本（尚未加载 /api/ai 接口）。请关闭旧窗口后重新双击 start.bat 启动最新版本。",
+          );
+        }
       });
     return () => controller.abort();
   }, []);
@@ -187,6 +191,17 @@ export function SettingsPage() {
     model: aiModel.trim(),
   });
 
+  const formatAiError = (err: unknown, fallback: string) => {
+    if (
+      err instanceof ApiError &&
+      err.status === 405 &&
+      err.message.trim().toLowerCase() === "method not allowed"
+    ) {
+      return "后端返回 Method Not Allowed（405）：旧版后端进程仍在占用 8765 端口，请重新双击 start.bat 自动重启最新后端后再试。";
+    }
+    return err instanceof Error ? err.message : fallback;
+  };
+
   const handleFetchModels = async () => {
     setAiFetchingModels(true);
     setAiError(null);
@@ -207,7 +222,7 @@ export function SettingsPage() {
         setAiNotice(`已从网关拉取 ${res.models.length} 个可用模型，点击下方标签即可选用。`);
       }
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : "拉取模型列表失败");
+      setAiError(formatAiError(err, "拉取模型列表失败"));
     } finally {
       setAiFetchingModels(false);
     }
@@ -228,7 +243,7 @@ export function SettingsPage() {
         setAiError(res.error);
       }
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : "连通性测试请求失败");
+      setAiError(formatAiError(err, "连通性测试请求失败"));
     } finally {
       setAiTesting(false);
     }
@@ -257,7 +272,7 @@ export function SettingsPage() {
       setAiClearKey(false);
       setAiNotice("大模型 API 配置已安全保存至本地 .env（真实模式与演示沙盒通用）。");
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : "保存模型配置失败");
+      setAiError(formatAiError(err, "保存模型配置失败"));
     } finally {
       setAiSaving(false);
     }

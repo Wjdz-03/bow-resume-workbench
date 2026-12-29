@@ -134,6 +134,11 @@ def _map_http_error(resp: httpx.Response, *, endpoint: str) -> LlmClientError:
             f"接口地址未找到（HTTP 404，{endpoint}）：请确认 Base URL 填写至 /v1 且模型名称正确。详情：{detail}",
             status_code=404,
         )
+    if code == 405:
+        return LlmClientError(
+            f"目标网关不支持当前请求方式（HTTP 405，{endpoint}）：请确认 Base URL 填写至 /v1；若目标网关未开放 /models 接口，可直接手动填写模型名称并点击「测试连通性」。详情：{detail}",
+            status_code=405,
+        )
     if code == 429:
         return LlmClientError(
             f"接口触发限流或配额不足（HTTP 429）：请稍后重试或检查账户额度。详情：{detail}",
