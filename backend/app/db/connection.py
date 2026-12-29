@@ -141,6 +141,7 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_resume_id ON resume_snapshots(resume_id
 CREATE INDEX IF NOT EXISTS idx_snapshots_content_hash ON resume_snapshots(content_hash);
 CREATE INDEX IF NOT EXISTS idx_comments_resume_status ON resume_comments(resume_id, status);
 CREATE INDEX IF NOT EXISTS idx_interviews_resume_id ON interview_sessions(resume_id);
+CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(status);
 """
 
 

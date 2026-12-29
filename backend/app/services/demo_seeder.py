@@ -1,9 +1,16 @@
 from app.db.connection import DatabaseManager
+from app.db.repositories.applications import ApplicationRepository
 from app.db.repositories.claims import ClaimRepository
 from app.db.repositories.comments import CommentRepository
 from app.db.repositories.interviews import InterviewSessionRepository
 from app.db.repositories.matches import JobMatchRepository
 from app.db.repositories.resumes import ResumeRepository
+from app.db.repositories.snapshots import SnapshotRepository
+from app.schemas.applications import (
+    ApplicationRecord,
+    OfferDetails,
+    OfferDimensionEntry,
+)
 from app.schemas.claims import ClaimRecord, ClaimSource, InterviewDetails
 from app.schemas.comments import CommentCreateRequest, GateIssue
 from app.schemas.interviews import (
@@ -893,5 +900,163 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
                         )
                     ],
                 ),
+            )
+        )
+
+    apps_repo = ApplicationRepository(db)
+    snap_repo = SnapshotRepository(db)
+    if apps_repo.get("demo-app-001") is None:
+        import hashlib, json
+
+        def _seed_app_snap(resume_obj: ResumeRecord, label: str) -> str:
+            dump = resume_obj.content.model_dump(mode="json")
+            c_json = json.dumps(dump, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            c_hash = hashlib.sha256(c_json.encode("utf-8")).hexdigest()
+            snap = snap_repo.create(
+                resume_id=resume_obj.id,
+                trigger_type="application",
+                label=label,
+                content_json=c_json,
+                content_hash=c_hash,
+            )
+            return str(snap["id"])
+
+        snap_nebula = _seed_app_snap(tech_resume, "投递冻结：示例星云科技 · AI 应用开发工程师")
+        snap_qinghe = _seed_app_snap(hr_resume, "投递冻结：示例青禾数科 · 智能金融研发工程师")
+        snap_chenxing = _seed_app_snap(main_resume, "投递冻结：示例辰星智算 · 后端与 Agent 工程师")
+
+        apps_repo.create(
+            ApplicationRecord(
+                id="demo-app-001",
+                company="示例星云科技",
+                role="AI 应用开发工程师",
+                applied_date="2026-11-18",
+                status="Offer",
+                resume_id=tech_resume.id,
+                snapshot_id=snap_nebula,
+                match_id="demo-match-001",
+                evidence_note="已收到正式电子 Offer 邮件，需在 2027-01-08 前书面答复。",
+                next_step="向 HR 确认该 AI 平台产品线年度编制与团队稳定性后，再与青禾数科对比拍板。",
+                offer_details=OfferDetails(
+                    city="杭州 · 滨江",
+                    deadline="2027-01-08",
+                    compensation_summary="月薪 24k × 15 薪 + 签字费 1.5w；五险一金按实缴 12%，含餐饮与房补",
+                    probation_note="试用期 3 个月，薪资不打折",
+                    benefits_note="弹性打卡、年度体检、技术会议差旅报销",
+                    uncertainties=[
+                        "企业级 RAG 产品线处于商业化爬坡期，长期组织稳定性需结合财报与 HR 沟通进一步观察"
+                    ],
+                    negotiation_points=[
+                        "可尝试以同梯队 Offer 沟通签字费或入职时间弹性",
+                        "明确绩效年终奖保底月数写入补充条款",
+                    ],
+                    dimensions={
+                        "compensation": OfferDimensionEntry(
+                            fact="总包现金占比高，月薪 24k × 15 含签字费，公积金 12%",
+                            score=5,
+                            evidence="Offer 正式邮件正文",
+                        ),
+                        "growth": OfferDimensionEntry(
+                            fact="核心 AI Agent/RAG 平台组，技术栈与个人方向高度吻合，直属架构师带教",
+                            score=4,
+                            evidence="技术二面主管交流记录",
+                        ),
+                        "team": OfferDimensionEntry(
+                            fact="工程节奏紧凑，晚 8 点左右下班，代码评审规范",
+                            score=3,
+                            evidence="团队同学交流反馈",
+                        ),
+                        "stability": OfferDimensionEntry(
+                            fact="",
+                            score=None,
+                            evidence="",
+                            pending_question="向 HR 核实该 AI 平台产品线 2027 预算规模及近一年团队流动情况",
+                        ),
+                        "personal_cost": OfferDimensionEntry(
+                            fact="杭州生活与租房成本适中，地铁通勤约 35 分钟",
+                            score=4,
+                            evidence="个人租房与通勤实测",
+                        ),
+                    },
+                ),
+            )
+        )
+        apps_repo.create(
+            ApplicationRecord(
+                id="demo-app-002",
+                company="示例青禾数科",
+                role="智能金融研发工程师",
+                applied_date="2026-11-22",
+                status="Offer",
+                resume_id=hr_resume.id,
+                snapshot_id=snap_qinghe,
+                evidence_note="已收到 HR 电话谈薪与录用意向书，待确认具体落部门时间。",
+                next_step="确认入职后是否进入知识库问答与风控 AI 小组，并与星云科技做加权取舍。",
+                offer_details=OfferDetails(
+                    city="上海 · 张江",
+                    deadline="2027-01-10",
+                    compensation_summary="月薪 19k × 14 薪 + 补充公积金 + 餐补与交通补贴",
+                    probation_note="试用期 6 个月，全额薪资",
+                    benefits_note="965 规律作息、免费三餐、员工过渡宿舍",
+                    uncertainties=[
+                        "具体业务小组需入职培训结束后双选分配，AI 相关业务占比存在不确定性"
+                    ],
+                    negotiation_points=[
+                        "定级薪资较固定，重点争取提前锁定 AI 研发方向部门意向"
+                    ],
+                    dimensions={
+                        "compensation": OfferDimensionEntry(
+                            fact="现金总包较星云低约 20%，但福利与补充公积金较全",
+                            score=3,
+                            evidence="HR 录用意向书",
+                        ),
+                        "growth": OfferDimensionEntry(
+                            fact="大平台工程规范扎实，但 AI 业务前沿度与自由度弱于初创/垂类 AI 团队",
+                            score=3,
+                            evidence="终面部门介绍",
+                        ),
+                        "team": OfferDimensionEntry(
+                            fact="965 作息规律，团队协作稳定，极少无意义加班",
+                            score=5,
+                            evidence="往届入职学长反馈",
+                        ),
+                        "stability": OfferDimensionEntry(
+                            fact="国有控股数科子公司，主营金融科技核心底座，抗周期极强",
+                            score=5,
+                            evidence="企业公开股权结构与年报",
+                        ),
+                        "personal_cost": OfferDimensionEntry(
+                            fact="上海房租偏高，但首年提供员工宿舍缓解过渡成本",
+                            score=3,
+                            evidence="HR 福利说明与个人测算",
+                        ),
+                    },
+                ),
+            )
+        )
+        apps_repo.create(
+            ApplicationRecord(
+                id="demo-app-003",
+                company="示例辰星智算",
+                role="后端与 Agent 工程实习生",
+                applied_date="2026-12-05",
+                status="面试",
+                resume_id=main_resume.id,
+                snapshot_id=snap_chenxing,
+                evidence_note="已通过在线笔试，收到技术一面视频面试邀请。",
+                next_step="在「面试追问」室针对 demo-claim-002 状态机幂等细节做一轮变体复练。",
+            )
+        )
+        apps_repo.create(
+            ApplicationRecord(
+                id="demo-app-004",
+                company="示例远帆互联",
+                role="全栈应用开发工程师",
+                applied_date="2026-12-12",
+                status="筛选中",
+                resume_id=hr_resume.id,
+                snapshot_id=snap_qinghe,
+                evidence_note="官网投递系统显示「简历初筛中」。",
+                next_step="若一周内无推进，补充投递同方向岗位。",
             )
         )

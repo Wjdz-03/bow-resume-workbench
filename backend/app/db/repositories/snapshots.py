@@ -91,3 +91,35 @@ class SnapshotRepository:
                 "SELECT * FROM resume_snapshots WHERE id = ?", (snapshot_id,)
             ).fetchone()
         return dict(row)
+
+    def update_artifacts(
+        self,
+        snapshot_id: str,
+        *,
+        export_dir: Optional[str],
+        pdf_path: Optional[str],
+        artifact_format: Optional[str],
+        primary_artifact_path: Optional[str],
+    ) -> Optional[dict[str, Any]]:
+        with self.db.connect() as conn:
+            conn.execute(
+                """
+                UPDATE resume_snapshots SET
+                    export_dir = ?,
+                    pdf_path = ?,
+                    artifact_format = ?,
+                    primary_artifact_path = ?
+                WHERE id = ?
+                """,
+                (
+                    export_dir,
+                    pdf_path,
+                    artifact_format,
+                    primary_artifact_path,
+                    snapshot_id,
+                ),
+            )
+            row = conn.execute(
+                "SELECT * FROM resume_snapshots WHERE id = ?", (snapshot_id,)
+            ).fetchone()
+        return dict(row) if row is not None else None

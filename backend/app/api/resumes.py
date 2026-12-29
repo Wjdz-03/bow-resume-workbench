@@ -489,3 +489,99 @@ def download_export(
     return FileResponse(
         artifact_path, filename=artifact_path.name, media_type=media_type
     )
+
+
+@router.get("/resumes/{resume_id}/snapshots/{snapshot_id}/preview")
+def preview_frozen_snapshot(
+    resume_id: str,
+    snapshot_id: str,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> dict[str, Any]:
+    """Render an immutable historical snapshot as HTML (never affected by later live edits)."""
+    db = ws.active_db()
+    snapshot = SnapshotRepository(db).get(snapshot_id)
+    if snapshot is None or snapshot["resume_id"] != resume_id:
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+
+    frozen_content = CanonicalResumeContent.model_validate_json(snapshot["content_json"])
+    template_id = frozen_content.template.template_id or "asu-default"
+    try:
+        meta = get_template_meta(template_id)
+        if meta.family == "latex":
+            template_id = "asu-default"
+    except KeyError:
+        template_id = "asu-default"
+
+    rendered = render_resume_html(
+        frozen_content,
+        template_id,
+        mode="preview",
+        asset_base_url="/api/assets/asu",
+        media_base_url="/api/media",
+        comments_by_node={},
+    )
+    pdf_path = snapshot.get("pdf_path")
+    has_pdf = bool(pdf_path and Path(str(pdf_path)).is_file())
+    return {
+        "snapshot": _snapshot_meta(snapshot),
+        "html": rendered.html,
+        "has_pdf": has_pdf,
+        "download_url": f"/api/exports/{snapshot_id}/download" if has_pdf else None,
+    }
+
+
+@router.post("/resumes/{resume_id}/snapshots/{snapshot_id}/export-pdf")
+def export_frozen_snapshot_pdf(
+    resume_id: str,
+    snapshot_id: str,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> dict[str, Any]:
+    """Return cached PDF or generate on-demand A4 PDF from an immutable snapshot's frozen content."""
+    db = ws.active_db()
+    snap_repo = SnapshotRepository(db)
+    snapshot = snap_repo.get(snapshot_id)
+    if snapshot is None or snapshot["resume_id"] != resume_id:
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+
+    existing_pdf = snapshot.get("pdf_path")
+    if existing_pdf and Path(str(existing_pdf)).is_file():
+        return {
+            "snapshot_id": snapshot_id,
+            "pdf_path": str(existing_pdf),
+            "download_url": f"/api/exports/{snapshot_id}/download",
+            "cached": True,
+        }
+
+    live_resume = get_resume_or_404(db, resume_id)
+    frozen_content = CanonicalResumeContent.model_validate_json(snapshot["content_json"])
+    template_id = frozen_content.template.template_id or live_resume.template_id
+    template_family = frozen_content.template.family or live_resume.template_family
+
+    frozen_resume = live_resume.model_copy(
+        update={
+            "template_id": template_id,
+            "template_family": template_family,
+            "content": frozen_content,
+        }
+    )
+    claims_by_id, paired, _ = load_gate_inputs(db, frozen_resume)
+    result = ws.export_runner().export_resume(
+        frozen_resume,
+        ExportRequest(format="pdf", mode="draft"),
+        claims_by_id,
+        paired_resume=paired,
+        strict_evidence=False,
+    )
+    snap_repo.update_artifacts(
+        snapshot_id,
+        export_dir=result.export_dir,
+        pdf_path=result.primary_artifact_path,
+        artifact_format="pdf",
+        primary_artifact_path=result.primary_artifact_path,
+    )
+    return {
+        "snapshot_id": snapshot_id,
+        "pdf_path": result.primary_artifact_path,
+        "download_url": f"/api/exports/{snapshot_id}/download",
+        "cached": False,
+    }
