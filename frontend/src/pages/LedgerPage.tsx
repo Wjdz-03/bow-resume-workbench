@@ -12,9 +12,11 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
+import { ResumeImportDialog } from "@/components/import/ResumeImportDialog";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -56,6 +58,7 @@ import type {
   ClaimSource,
   ClaimWriteInput,
   ResponsibilityLevel,
+  ResumeImportCommitResponse,
   VerificationStatus,
 } from "@/types/api";
 
@@ -200,6 +203,7 @@ export function LedgerPage() {
   const resumesCount = useWorkspaceStore((s) => s.resumes.length);
   const loading = useWorkspaceStore((s) => s.loading);
   const fetchClaims = useWorkspaceStore((s) => s.fetchClaims);
+  const fetchResumes = useWorkspaceStore((s) => s.fetchResumes);
   const upsertClaim = useWorkspaceStore((s) => s.upsertClaim);
   const deleteClaim = useWorkspaceStore((s) => s.deleteClaim);
 
@@ -223,10 +227,12 @@ export function LedgerPage() {
     kind: "success" | "error";
     title: string;
     details?: string[];
+    actionLink?: { to: string; label: string };
   } | null>(null);
   const [validating, setValidating] = useState(false);
 
   // Import dialog state
+  const [aiImportOpen, setAiImportOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
@@ -521,6 +527,27 @@ export function LedgerPage() {
     }));
   };
 
+  const handleAiImportCompleted = async (result: ResumeImportCommitResponse) => {
+    await fetchClaims();
+    if (result.resume) {
+      await fetchResumes();
+    }
+    const summaryParts = [
+      `新建 ${result.created_claims_count} 条`,
+      result.updated_claims_count > 0 ? `覆盖 ${result.updated_claims_count} 条` : "",
+      result.skipped_claims_count > 0 ? `复用跳过 ${result.skipped_claims_count} 条` : "",
+    ].filter(Boolean);
+    setBanner({
+      kind: "success",
+      title: result.resume
+        ? `AI 导入完成：${summaryParts.join("，")}，并已生成关联主简历「${result.resume.title}」（自动绑定 ${result.bound_nodes_count} 处节点）。`
+        : `AI 导入完成：已拆解写入事实账本（${summaryParts.join("，")}）。`,
+      actionLink: result.resume
+        ? { to: `/studio/${result.resume.id}`, label: "前往简历工作室查看 →" }
+        : undefined,
+    });
+  };
+
   /* 4 calm Apple HIG summary tiles */
   const kpiCards = [
     {
@@ -580,6 +607,14 @@ export function LedgerPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
+            variant="tinted"
+            size="sm"
+            onClick={() => setAiImportOpen(true)}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>AI 导入简历</span>
+          </Button>
+          <Button
             variant="outline"
             size="sm"
             disabled={validating}
@@ -634,6 +669,16 @@ export function LedgerPage() {
               )}
               <div>
                 <div className="font-medium">{banner.title}</div>
+                {banner.actionLink && (
+                  <div className="mt-1">
+                    <Link
+                      to={banner.actionLink.to}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text underline-offset-2 hover:underline"
+                    >
+                      {banner.actionLink.label}
+                    </Link>
+                  </div>
+                )}
                 {banner.details && banner.details.length > 0 && (
                   <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs leading-relaxed">
                     {banner.details.map((line, idx) => (
@@ -1425,6 +1470,13 @@ export function LedgerPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ResumeImportDialog
+        open={aiImportOpen}
+        onOpenChange={setAiImportOpen}
+        defaultMode="ledger_only"
+        onCompleted={handleAiImportCompleted}
+      />
     </div>
   );
 }

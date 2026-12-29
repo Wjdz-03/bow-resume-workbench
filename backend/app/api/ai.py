@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
 
 from app.api.deps import WorkspaceContext, get_resume_or_404, get_workspace
@@ -12,8 +12,21 @@ from app.db.repositories.comments import CommentRepository
 from app.db.repositories.matches import JobMatchRepository
 from app.db.repositories.resumes import ResumeRepository
 from app.schemas.matches import AiJobMatchRequest
+from app.schemas.resume_import import (
+    ResumeImportCommitRequest,
+    ResumeImportCommitResponse,
+)
 from app.services.ai_polish import extract_node_context, stream_polish_comment
 from app.services.job_match_ai import stream_job_match_analysis
+from app.services.resume_importer import (
+    commit_resume_import,
+    stream_resume_import_parse,
+)
+from app.services.resume_text_extractor import (
+    MAX_RESUME_UPLOAD_BYTES,
+    ResumeExtractError,
+    extract_resume_text,
+)
 from app.services.env_store import (
     LlmRuntimeConfig,
     load_llm_config,
@@ -254,3 +267,66 @@ async def analyze_job_match_sse(
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/resume-import/parse", response_model=None)
+async def parse_resume_import_sse(
+    file: Optional[UploadFile] = File(default=None),
+    pasted_text: Optional[str] = Form(default=None),
+    ws: WorkspaceContext = Depends(get_workspace),
+):
+    llm_cfg = load_llm_config(ws.config)
+    if not llm_cfg.base_url.strip() or not llm_cfg.model.strip():
+        return JSONResponse(
+            status_code=400,
+            content={
+                "code": "LLM_NOT_CONFIGURED",
+                "detail": "请先前往「设置」页配置大模型 API（Base URL 与模型）后再使用 AI 简历导入。",
+            },
+        )
+
+    raw_bytes: Optional[bytes] = None
+    filename: Optional[str] = None
+    if file is not None:
+        filename = file.filename
+        raw_bytes = await file.read(MAX_RESUME_UPLOAD_BYTES + 1)
+
+    try:
+        extracted = extract_resume_text(
+            filename=filename,
+            raw_bytes=raw_bytes,
+            pasted_text=pasted_text,
+        )
+    except ResumeExtractError as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "detail": exc.message},
+        )
+
+    existing_claims = ClaimRepository(ws.active_db()).list_all()
+    generator = stream_resume_import_parse(
+        llm_config=llm_cfg,
+        extracted=extracted,
+        existing_claims=existing_claims,
+    )
+    return StreamingResponse(
+        generator,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post(
+    "/resume-import/commit",
+    response_model=ResumeImportCommitResponse,
+    status_code=201,
+)
+def commit_resume_import_endpoint(
+    req: ResumeImportCommitRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> ResumeImportCommitResponse:
+    return commit_resume_import(db=ws.active_db(), req=req)

@@ -10,6 +10,7 @@ import type {
   AiPolishRequest,
   AiPolishSseEvent,
   AiProbeRequest,
+  AiResumeImportSseEvent,
   AiTestResponse,
   AppSettings,
   ApplicationCreateRequest,
@@ -51,6 +52,8 @@ import type {
   ResumeCloneRequest,
   ResumeCommentRecord,
   ResumeCreateRequest,
+  ResumeImportCommitRequest,
+  ResumeImportCommitResponse,
   ResumeRecord,
   ResumeUpdateRequest,
   SettingsUpdateRequest,
@@ -767,6 +770,100 @@ export const api = {
       `/api/resumes/${encodeURIComponent(resumeId)}/snapshots/${encodeURIComponent(snapshotId)}/export-pdf`,
       { method: "POST" },
     );
+  },
+
+  // AI Resume Import (Parse SSE & Two-Mode Commit)
+  async streamResumeImportParse(
+    input: { file?: File | null; pastedText?: string },
+    onEvent: (evt: AiResumeImportSseEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const formData = new FormData();
+    if (input.file) {
+      formData.append("file", input.file);
+    }
+    if (input.pastedText && input.pastedText.trim()) {
+      formData.append("pasted_text", input.pastedText);
+    }
+
+    const response = await fetch("/api/ai/resume-import/parse", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+      },
+      body: formData,
+      signal,
+    });
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = await response.text().catch(() => null);
+      }
+      throw new ApiError(
+        extractErrorMessage(payload, response.status),
+        response.status,
+        payload,
+      );
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new ApiError("浏览器不支持读取 SSE 流响应", 500, null);
+    }
+
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    const dispatchBlock = (rawBlock: string) => {
+      const block = rawBlock.trim();
+      if (!block) return;
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      try {
+        const parsed = JSON.parse(dataLines.join("\n"));
+        onEvent({ event: eventName, data: parsed } as AiResumeImportSseEvent);
+      } catch {
+        // Ignore malformed non-JSON heartbeat chunks safely.
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          dispatchBlock(part);
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        dispatchBlock(buffer);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
+  commitResumeImport(
+    req: ResumeImportCommitRequest,
+  ): Promise<ResumeImportCommitResponse> {
+    return request<ResumeImportCommitResponse>("/api/ai/resume-import/commit", {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
   },
 };
 
