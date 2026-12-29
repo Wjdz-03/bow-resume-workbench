@@ -2,10 +2,27 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { buildThemeInitScript } from "./src/themes/manifest";
+
+function bowThemeInitHtml(): Plugin {
+  return {
+    name: "bow-theme-init-html",
+    transformIndexHtml() {
+      return [
+        {
+          tag: "script",
+          attrs: { "data-bow-theme-init": "true" },
+          children: buildThemeInitScript(),
+          injectTo: "head-prepend",
+        },
+      ];
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), bowThemeInitHtml()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
