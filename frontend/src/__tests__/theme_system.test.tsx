@@ -564,14 +564,36 @@ describe("De-hardcoding hygiene & SettingsPage appearance selector", () => {
     expect(document.documentElement.dataset.theme).toBe("warm-paper");
   });
 
-  it("removes duplicated BowRibbonIcon logos and legacy button/KPI classes from SettingsPage and LedgerPage", () => {
-    const settingsSrc = fs.readFileSync(path.join(srcDir, "pages/SettingsPage.tsx"), "utf8");
-    const ledgerSrc = fs.readFileSync(path.join(srcDir, "pages/LedgerPage.tsx"), "utf8");
-    expect(settingsSrc).not.toContain("BowRibbonIcon");
-    expect(ledgerSrc).not.toContain("BowRibbonIcon");
-    expect(ledgerSrc).not.toContain("bow-rose-pill");
-    expect(ledgerSrc).not.toContain("bow-kpi-card-indigo");
-    expect(ledgerSrc).not.toContain('variant="cyan"');
-    expect(ledgerSrc).not.toContain('variant="indigo"');
+  it("removes duplicated BowRibbonIcon logos, glass-on-content misuse, and legacy theme/neon strings across all 6 pages", () => {
+    const pagesDir = path.join(srcDir, "pages");
+    const pageFiles = fs.readdirSync(pagesDir).filter((f) => f.endsWith(".tsx"));
+    expect(pageFiles.sort()).toEqual([
+      "InterviewPage.tsx",
+      "LedgerPage.tsx",
+      "MatchesPage.tsx",
+      "SettingsPage.tsx",
+      "StudioPage.tsx",
+      "TrackerPage.tsx",
+    ]);
+
+    for (const file of pageFiles) {
+      const src = fs.readFileSync(path.join(pagesDir, file), "utf8");
+      for (const forbidden of [
+        "BowRibbonIcon",
+        "midnight-ribbon",
+        "ribbon-light",
+        "bow-cta-gradient",
+        "bow-rose-pill",
+        "bow-cyan-btn",
+        "bow-indigo-btn",
+        "bow-kpi-card-indigo",
+        "bow-glass",
+        "backdrop-blur",
+      ]) {
+        expect(src, `${file} must not contain ${forbidden}`).not.toContain(
+          forbidden,
+        );
+      }
+    }
   });
 });

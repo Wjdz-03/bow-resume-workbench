@@ -132,14 +132,14 @@ export function CommentSidebar({
 
   return (
     <aside className="bow-grouped-card flex h-full flex-col overflow-hidden">
-      {/* Header matching ui/1.jpeg */}
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2.5 pt-3.5">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Header */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3.5 pb-2.5 pt-3.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <MessageSquare className="h-4 w-4 shrink-0 text-warning" />
-          <h2 className="truncate text-[14px] font-semibold text-ink">
+          <h2 className="whitespace-nowrap text-[14px] font-semibold text-ink">
             批注与门禁
           </h2>
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-warning-border bg-warning-soft px-1.5 text-xs font-semibold text-warning tabular-nums">
+          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-warning-border bg-warning-soft px-1.5 text-xs font-semibold text-warning tabular-nums">
             {counts.open}
           </span>
         </div>
@@ -149,6 +149,7 @@ export function CommentSidebar({
           disabled={syncing}
           onClick={() => void onSyncGates()}
           title="重新校验门禁并同步为批注"
+          aria-label="同步门禁意见"
         >
           <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} />
           <span>同步门禁意见</span>

@@ -411,7 +411,7 @@ export function AppShell() {
             role="dialog"
             aria-modal="true"
             aria-label="工作台导航"
-            className="bow-glass elevation-float fixed inset-y-2.5 left-2.5 z-50 flex w-[248px] flex-col rounded-[16px] border"
+            className="bow-glass bow-glass-float elevation-float fixed inset-y-2.5 left-2.5 z-50 flex w-[248px] flex-col rounded-[16px] border"
           >
             <div className="flex h-[50px] shrink-0 items-center justify-between border-b border-border-hairline px-4">
               <NavLink

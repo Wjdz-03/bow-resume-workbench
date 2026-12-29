@@ -93,15 +93,17 @@
   box-shadow: inset 0 1px 0 var(--bow-glass-highlight);
 }
 
+/* Higher-opacity frosted Liquid Glass for floating overlays & pills over dense text */
+.bow-glass-float,
 .bow-glass-pill {
-  background-color: var(--bow-glass-bg);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  background-color: var(--bow-glass-float-bg, var(--bow-glass-bg));
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid var(--bow-glass-border);
   box-shadow:
     inset 0 1px 0 var(--bow-glass-highlight),
-    0 8px 24px -10px rgba(0, 0, 0, 0.14),
-    0 1px 2px rgba(0, 0, 0, 0.05);
+    0 10px 28px -10px rgba(0, 0, 0, 0.16),
+    0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 /* Opaque Apple HIG grouped content card (never glass) */
@@ -210,6 +212,7 @@
 /* System Accessibility Preferences (Apple HIG accessibility.md & liquid-glass.md) */
 @media (prefers-reduced-transparency: reduce) {
   .bow-glass,
+  .bow-glass-float,
   .bow-glass-pill {
     background-color: var(--bow-surface-elevated);
     backdrop-filter: none;

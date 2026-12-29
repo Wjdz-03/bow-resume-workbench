@@ -235,7 +235,7 @@ export function FloatingNodeToolbar({
     <div
       ref={refs.setFloating}
       style={floatingStyles}
-      className="bow-glass elevation-float z-40 flex items-center gap-1 rounded-[12px] border p-1 text-ink"
+      className="bow-glass bow-glass-float elevation-float z-40 flex items-center gap-1 rounded-[12px] border p-1 text-ink"
       role="toolbar"
       aria-label="节点浮动工具栏"
     >

@@ -924,8 +924,8 @@ export function ResumeEditorPanel({
     <aside className="bow-grouped-card flex h-full flex-col overflow-hidden">
       <Tabs defaultValue="basic" className="flex h-full flex-col">
         {/* Apple Segmented Editor Tab Header */}
-        <div className="shrink-0 border-b border-border-hairline px-3 py-2.5">
-          <TabsList className="grid w-full grid-cols-4 gap-0.5 rounded-[10px] border-b-0 bg-surface-muted p-0.5">
+        <div className="shrink-0 border-b border-border-hairline px-2.5 py-2.5">
+          <TabsList className="grid w-full grid-cols-2 gap-0.5 rounded-[10px] border-b-0 bg-surface-muted p-0.5 xl:grid-cols-4">
             <TabsTrigger value="basic" className={pillTabCls}>
               <UserRound className="hidden h-3 w-3 2xl:inline" />
               <span>基础信息</span>

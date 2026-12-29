@@ -71,7 +71,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "bow-glass elevation-float relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-[14px] border text-ink",
+        "bow-glass bow-glass-float elevation-float relative z-50 max-h-80 min-w-[8rem] overflow-hidden rounded-[14px] border text-ink",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
         className,

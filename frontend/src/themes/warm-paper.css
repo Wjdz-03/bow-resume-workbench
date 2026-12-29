@@ -47,9 +47,10 @@
   --bow-info-soft: #eef4fb;
   --bow-info-border: #c3d8f0;
 
-  --bow-glass-bg: rgba(251, 248, 236, 0.78);
+  --bow-glass-bg: rgba(251, 248, 236, 0.84);
+  --bow-glass-float-bg: rgba(251, 248, 236, 0.94);
   --bow-glass-border: rgba(139, 126, 98, 0.22);
-  --bow-glass-highlight: rgba(255, 253, 247, 0.88);
+  --bow-glass-highlight: rgba(255, 253, 247, 0.92);
 
   --bow-overlay: rgba(43, 40, 34, 0.30);
   --bow-tooltip-bg: #2b2822;
