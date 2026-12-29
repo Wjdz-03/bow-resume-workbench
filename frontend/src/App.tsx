@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { InterviewPage } from "@/pages/InterviewPage";
 import { LedgerPage } from "@/pages/LedgerPage";
 import { MatchesPage } from "@/pages/MatchesPage";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -18,6 +19,8 @@ export function App() {
             <Route path="/matches/:matchId" element={<MatchesPage />} />
             <Route path="/studio" element={<StudioPage />} />
             <Route path="/studio/:resumeId" element={<StudioPage />} />
+            <Route path="/interview" element={<InterviewPage />} />
+            <Route path="/interview/:sessionId" element={<InterviewPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/ledger" replace />} />
           </Route>

@@ -5,6 +5,7 @@ import {
   BookOpenText,
   FlaskConical,
   Menu,
+  MessageSquareCode,
   RotateCcw,
   Settings,
   Sparkles,
@@ -33,6 +34,12 @@ const NAV_ITEMS = [
   { to: "/ledger", label: "事实账本", icon: BookOpenText, matchPrefix: "/ledger" },
   { to: "/matches", label: "JD 匹配", icon: Target, matchPrefix: "/matches" },
   { to: "/studio", label: "简历工作室", icon: Sparkles, matchPrefix: "/studio" },
+  {
+    to: "/interview",
+    label: "面试追问",
+    icon: MessageSquareCode,
+    matchPrefix: "/interview",
+  },
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];
 

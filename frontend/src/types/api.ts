@@ -614,3 +614,220 @@ export type AiJobMatchSseEvent =
       event: "error";
       data: { message: string; status?: number };
     };
+
+// Interview Grill (LangGraph Checkpointed Sessions)
+export type InterviewMode = "predict" | "grill" | "retry";
+export type InterviewSessionStatus = "active" | "completed";
+export type FeedbackPolicy = "deferred" | "immediate";
+export type HintPolicy = "on_request" | "none";
+export type ClaimType =
+  | "Ownership"
+  | "Metric"
+  | "Technical"
+  | "Architecture"
+  | "Result";
+export type ClaimAssessmentStatus =
+  | "verified"
+  | "partial"
+  | "unverified"
+  | "contradictory"
+  | "not_covered";
+export type JdCapabilityStatus = "有证据" | "部分证据" | "无证据" | "待确认";
+export type PredictedPriority = "high" | "supplement" | "pressure";
+export type TurnNextAction =
+  | "followup_deep"
+  | "followup_clarify"
+  | "downgrade"
+  | "next_claim"
+  | "review";
+export type ResumeActionAdvice =
+  | "保留"
+  | "补事实"
+  | "补知识"
+  | "降低表述强度"
+  | "暂缓使用";
+
+export interface QuestionScoringContract {
+  intent: string;
+  required_evidence: string[];
+  followup_triggers: string[];
+  stop_condition: string;
+}
+
+export interface ActiveInterviewQuestion {
+  question_id: string;
+  claim_id: string;
+  claim_type: ClaimType;
+  angle: string;
+  question: string;
+  is_followup: boolean;
+  is_retry_variant: boolean;
+  scoring_contract: QuestionScoringContract;
+  hints_given: string[];
+}
+
+export interface JdCapabilityItem {
+  capability: string;
+  resume_evidence: string;
+  status: JdCapabilityStatus;
+  interview_action: string;
+}
+
+export interface PredictedQuestion {
+  id: string;
+  claim_id: string;
+  claim_type: ClaimType;
+  priority: PredictedPriority;
+  question: string;
+  source: string;
+  intent: string;
+  must_cover: string[];
+  followup: string;
+}
+
+export interface InterviewTurn {
+  turn_index: number;
+  question_id: string;
+  claim_id: string;
+  claim_type: ClaimType;
+  angle: string;
+  question: string;
+  answer: string;
+  hints_used: string[];
+  assessment_status: ClaimAssessmentStatus;
+  evidence_found: string[];
+  missing: string[];
+  contradictions: string[];
+  next_action: TurnNextAction;
+  feedback: string;
+  retry_delta: string;
+  created_at: string;
+}
+
+export interface ClaimAssessment {
+  claim_id: string;
+  claim_type: ClaimType;
+  source_label: string;
+  node_id: string | null;
+  status: ClaimAssessmentStatus;
+  evidence_found: string[];
+  missing: string[];
+  contradictions: string[];
+  followup_depth: number;
+  consecutive_no_new_evidence: number;
+  last_question_id: string | null;
+  previous_status: ClaimAssessmentStatus | null;
+  retry_delta: string;
+}
+
+export interface ReviewClaimItem {
+  claim_id: string;
+  source_label: string;
+  status: ClaimAssessmentStatus;
+  evidence_summary: string;
+  missing: string[];
+  contradictions: string[];
+  action_advice: ResumeActionAdvice;
+  next_step: string;
+}
+
+export interface RetryQueueItem {
+  claim_id: string;
+  source_label: string;
+  reason: string;
+  recommended_angle: string;
+}
+
+export interface InterviewReviewReport {
+  scope_summary: string;
+  covered_claim_ids: string[];
+  uncovered_claim_ids: string[];
+  verified_items: ReviewClaimItem[];
+  partial_items: ReviewClaimItem[];
+  risk_items: ReviewClaimItem[];
+  next_layer_traps: string[];
+  priority_actions: string[];
+  retry_queue: RetryQueueItem[];
+  generated_at: string;
+}
+
+export interface InterviewContract {
+  role: string;
+  round: string;
+  duration_minutes: number;
+  question_budget: number;
+  max_followups_per_claim: number;
+  feedback_policy: FeedbackPolicy;
+  hint_policy: HintPolicy;
+  focus_notes: string;
+  source_session_id: string | null;
+  claim_queue: string[];
+  language: string;
+}
+
+export interface InterviewSessionRecord {
+  id: string;
+  resume_id: string;
+  match_id: string | null;
+  thread_id: string;
+  mode: InterviewMode;
+  status: InterviewSessionStatus;
+  contract: InterviewContract;
+  jd_matrix: JdCapabilityItem[];
+  predicted_questions: PredictedQuestion[];
+  pending_question: ActiveInterviewQuestion | null;
+  turns: InterviewTurn[];
+  claim_assessments: Record<string, ClaimAssessment>;
+  review_report: InterviewReviewReport | null;
+  checkpoint_ready: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiInterviewStartRequest {
+  resume_id: string;
+  match_id?: string | null;
+  mode: InterviewMode;
+  round?: string;
+  duration_minutes?: number;
+  question_budget?: number;
+  max_followups_per_claim?: number;
+  feedback_policy?: FeedbackPolicy;
+  hint_policy?: HintPolicy;
+  focus_notes?: string;
+  source_session_id?: string | null;
+  target_claim_ids?: string[];
+}
+
+export interface AiInterviewTurnRequest {
+  action: "answer" | "hint";
+  answer?: string;
+}
+
+export interface InterviewPushCommentRequest {
+  claim_id: string;
+  note?: string | null;
+}
+
+export interface InterviewPushCommentResponse {
+  comment: ResumeCommentRecord;
+  resume_id: string;
+  node_id: string;
+}
+
+export type AiInterviewSseEvent =
+  | {
+      event: "progress";
+      data: { stage: string; message: string };
+    }
+  | {
+      event: "final";
+      data: {
+        session: InterviewSessionRecord;
+        redacted_pii: boolean;
+      };
+    }
+  | {
+      event: "error";
+      data: { message: string };
+    };

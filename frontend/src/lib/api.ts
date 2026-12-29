@@ -1,6 +1,9 @@
 import type {
   AiConfigResponse,
   AiConfigUpdateRequest,
+  AiInterviewSseEvent,
+  AiInterviewStartRequest,
+  AiInterviewTurnRequest,
   AiJobMatchRequest,
   AiJobMatchSseEvent,
   AiModelsResponse,
@@ -27,6 +30,9 @@ import type {
   ImportHtmlRequest,
   ImportLedgerRequest,
   ImportLedgerResponse,
+  InterviewPushCommentRequest,
+  InterviewPushCommentResponse,
+  InterviewSessionRecord,
   JobMatchCreateRequest,
   JobMatchRecord,
   JobMatchUpdateRequest,
@@ -614,4 +620,155 @@ export const api = {
       reader.releaseLock();
     }
   },
+
+  // Interview Grill (LangGraph Checkpointed Sessions)
+  getInterviews(
+    resumeId?: string,
+    signal?: AbortSignal,
+  ): Promise<InterviewSessionRecord[]> {
+    const query = resumeId
+      ? `?resume_id=${encodeURIComponent(resumeId)}`
+      : "";
+    return request<InterviewSessionRecord[]>(`/api/interviews${query}`, {
+      signal,
+    });
+  },
+  getInterview(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<InterviewSessionRecord> {
+    return request<InterviewSessionRecord>(
+      `/api/interviews/${encodeURIComponent(sessionId)}`,
+      { signal },
+    );
+  },
+  deleteInterview(sessionId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/api/interviews/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" },
+    );
+  },
+  pushInterviewComment(
+    sessionId: string,
+    req: InterviewPushCommentRequest,
+  ): Promise<InterviewPushCommentResponse> {
+    return request<InterviewPushCommentResponse>(
+      `/api/interviews/${encodeURIComponent(sessionId)}/push-comment`,
+      {
+        method: "POST",
+        body: JSON.stringify(req),
+      },
+    );
+  },
+  async streamInterviewStart(
+    req: AiInterviewStartRequest,
+    onEvent: (evt: AiInterviewSseEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await streamInterviewSse("/api/ai/interview/start", req, onEvent, signal);
+  },
+  async streamInterviewTurn(
+    sessionId: string,
+    req: AiInterviewTurnRequest,
+    onEvent: (evt: AiInterviewSseEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await streamInterviewSse(
+      `/api/ai/interview/${encodeURIComponent(sessionId)}/turn`,
+      req,
+      onEvent,
+      signal,
+    );
+  },
+  async streamInterviewReview(
+    sessionId: string,
+    onEvent: (evt: AiInterviewSseEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await streamInterviewSse(
+      `/api/ai/interview/${encodeURIComponent(sessionId)}/review`,
+      {},
+      onEvent,
+      signal,
+    );
+  },
 };
+
+async function streamInterviewSse(
+  url: string,
+  body: unknown,
+  onEvent: (evt: AiInterviewSseEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!response.ok) {
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = await response.text().catch(() => null);
+    }
+    throw new ApiError(
+      extractErrorMessage(payload, response.status),
+      response.status,
+      payload,
+    );
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new ApiError("浏览器不支持读取 SSE 流响应", 500, null);
+  }
+
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+
+  const dispatchBlock = (rawBlock: string) => {
+    const block = rawBlock.trim();
+    if (!block) return;
+    let eventName = "message";
+    const dataLines: string[] = [];
+    for (const line of block.split(/\r?\n/)) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trimStart());
+      }
+    }
+    if (dataLines.length === 0) return;
+    try {
+      const parsed = JSON.parse(dataLines.join("\n"));
+      onEvent({ event: eventName, data: parsed } as AiInterviewSseEvent);
+    } catch {
+      // Ignore malformed chunks safely.
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() ?? "";
+      for (const part of parts) {
+        dispatchBlock(part);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      dispatchBlock(buffer);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}

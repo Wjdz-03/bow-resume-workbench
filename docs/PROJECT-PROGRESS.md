@@ -1,9 +1,9 @@
 # Bow简历工作台 · 项目进度与后续规划
 
 - **更新日期**：2026-12-29
-- **当前分支**：`feat/milestone-1-core-workbench`（最新代码提交 `6758902`）
+- **当前基线**：`main` + `feat/interview-grill`（已完成多主题体系、新「弓箭 B」Logo 与 Stage A 模拟面试追问室）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md)
-- **当前验证基线**：后端 `pytest` **126 passed / 0 skipped**（含真实 ASu HTML / Edge CDP PDF / 3 套 LaTeX 导出矩阵）；前端 `tsc --noEmit` 0 错误、`vitest` **24 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **125 passed**（含 LangGraph `AsyncSqliteSaver` 重启续面、Predict/Grill/Review/Retry 与画布批注反推）；前端 `tsc --noEmit` 0 错误、`vitest` **40 passed**、`vite build` 构建成功。
 
 ---
 
@@ -14,12 +14,12 @@
 | **1. 基础底座与启动脚本** | Milestone 1 | **已完成** | FastAPI + SQLite WAL 双工作区隔离（`workspace/` 与 `workspace_demo/`）、`start.bat` 自动重启旧进程并打开浏览器 |
 | **2. 事实账本（Claim Ledger）** | Milestone 1 | **已完成** | CRUD、分类/状态/关键词检索、引用雷达反查、ASu schema v1 JSON 无损导入/导出 |
 | **3. 可视化简历工作室（Studio）** | Milestone 1 | **已完成** | 三栏拖拽工作台、19 HTML + 3 LaTeX 全接入、1:1 A4 预览与页面平衡 QA、画布点选行内编辑与批注、双版配对、快照回滚、确定性门禁与导出、ASu HTML 导入 |
-| **4. 品牌与 UI 视觉体系** | 体验升级 | **已完成** | 更名为「Bow简历工作台」+ 蝴蝶结 SVG Logo、Bow Midnight-Ribbon 暗夜/浅色双主题、三套示例简历 A4 版式打磨（83%~87% 填充度，0 溢出） |
+| **4. 品牌与可扩展多主题体系** | 体验升级 | **已完成** | 「Bow简历工作台」新「弓箭 B」Logo 与 favicon、可扩展主题注册表（星夜丝带暗夜 / 护眼简约淡黄 / 星夜浅色）、防刷新闪屏脚本与全站 4 页去硬编码 |
 | **5. 大模型 API 接入 + 画布 AI 改写** | Milestone 3（前段） | **已完成** | 兼容 Magpie 本地网关与主流 OpenAI 协议、本机回环自动绕过 Windows 系统代理、模型链接与模型分组下拉列表、`.env` 凭据隔离、隐私脱敏、双版 Diff + 确定性数字防捏造自动打回重试 |
 | **6. JD 匹配台 + 一键派生岗位简历** | Milestone 2 + 3（中段） | **已完成** | 硬性门槛独立核验、5 态要求—证据矩阵（无伪精确总分）、AI 流式拆解 + 确定性防幻觉校验、双版一键派生、自动挂载 `JD 匹配` 批注、工作室「JD 推荐待插入 Claim 池」 |
-| **7. 模拟面试追问室（Interview Grill）** | Milestone 3（后段） | **待开发** | 数据库表 `interview_sessions` 已建好；待接 LangGraph + `checkpoints.db` 断点续面与 Predict / Grill / Review / Retry 四模式 |
-| **8. 投递进度与多 Offer 决策看板** | Milestone 2（后段） | **待开发** | 数据库表 `applications` 已建好；待实现投递漏斗、投递自动冻结不可变快照、多 Offer 加权对比视图 |
-| **9. 分支合并与版本发布收尾** | 工程收尾 | **待执行** | 合并 `feat/milestone-1-core-workbench` 至 `main` 并打里程碑标签，补齐备份与轻量化体验打磨 |
+| **7. 模拟面试追问室（Interview Grill）** | Milestone 3（后段） | **已完成** | LangGraph `StateGraph` + `AsyncSqliteSaver` 独立 `checkpoints.db` 无损断点续面；Predict / Grill / Review / Retry 四模式、答题结构提示、连续两次无新证据自动止损、无虚构总分复盘与一键推回简历画布批注 |
+| **8. 投递进度与多 Offer 决策看板** | Milestone 2（后段） | **待开发（下一优先）** | 数据库表 `applications` 已建好；待实现投递漏斗、投递自动冻结不可变快照、多 Offer 加权对比视图 |
+| **9. 工程收尾与体验打磨** | 工程收尾 | **待执行** | 完整工作区 `.zip` 备份/恢复、前端路由级代码分割优化 |
 
 ---
 
