@@ -35,7 +35,7 @@ export const THEME_REGISTRY: readonly ThemeDefinition[] = [
     shortName: "护眼简约",
     description: "低蓝光淡黄纸感背景、极细描边与浅暖点阵画布",
     colorScheme: "light",
-    swatches: ["#f4efde", "#fbf8ec", "#be3450", "#166534"],
+    swatches: ["#f4efde", "#fbf8ec", "#b82f4b", "#166534"],
     badge: "护眼",
   },
   {

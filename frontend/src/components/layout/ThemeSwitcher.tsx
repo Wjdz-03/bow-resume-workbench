@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Palette } from "lucide-react";
 import {
   Popover,
@@ -54,6 +54,33 @@ export function ThemeSwitcher({
     onSelectAfter?.();
   };
 
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+    );
+    if (buttons.length === 0) return;
+
+    event.preventDefault();
+    const currentIndex = buttons.findIndex((btn) => btn === document.activeElement);
+    let nextIndex = 0;
+
+    if (event.key === "ArrowDown") {
+      nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % buttons.length;
+    } else if (event.key === "ArrowUp") {
+      nextIndex =
+        currentIndex <= 0 ? buttons.length - 1 : currentIndex - 1;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = buttons.length - 1;
+    }
+
+    buttons[nextIndex]?.focus();
+  };
+
   if (variant === "list") {
     return (
       <div className="space-y-1.5" role="group" aria-label="选择界面主题">
@@ -78,7 +105,7 @@ export function ThemeSwitcher({
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <span className="truncate">{item.name}</span>
                     {item.badge && (
-                      <span className="rounded-full border border-border-control bg-surface px-1.5 py-0.2 text-[10px] font-medium text-ink-muted">
+                      <span className="rounded-full border border-border-control bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
                         {item.badge}
                       </span>
                     )}
@@ -119,7 +146,12 @@ export function ThemeSwitcher({
           <span className="text-[11px] text-ink-muted">即时切换 · 自动记忆</span>
         </div>
 
-        <div className="space-y-1" role="group" aria-label="可用主题列表">
+        <div
+          className="space-y-1"
+          role="group"
+          aria-label="可用主题列表"
+          onKeyDown={handleMenuKeyDown}
+        >
           {THEME_REGISTRY.map((item) => {
             const active = item.id === themeId;
             return (

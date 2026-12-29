@@ -53,8 +53,154 @@
   --bow-scrollbar-thumb-hover: rgba(244, 114, 182, 0.5);
 }
 
-/* Midnight ambient stage background */
+/* Token-backed generic defaults so any future Theme N works cleanly without dark hex leaks */
 .bow-stage-bg {
+  background-color: var(--bow-ground);
+}
+
+.bow-ribbon-line {
+  height: 1px;
+  background: var(--bow-border-hairline);
+}
+
+.bow-cta-gradient,
+.bow-rose-pill {
+  background: var(--bow-brand);
+  color: #ffffff;
+}
+
+.bow-cta-gradient:hover,
+.bow-rose-pill:hover {
+  background: var(--bow-brand-hover);
+}
+
+.bow-nav-active {
+  background: var(--bow-brand-soft);
+  color: var(--bow-brand);
+  box-shadow: inset 0 0 0 1px var(--bow-brand-border);
+}
+
+.bow-cyan-btn {
+  background: var(--bow-info);
+  color: #ffffff;
+}
+
+.bow-indigo-btn {
+  background: var(--bow-primary);
+  color: #ffffff;
+}
+
+.bow-blueprint-desk {
+  background-color: var(--bow-desk);
+}
+
+.elevation-float {
+  box-shadow: 0 8px 26px -8px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--bow-border-hairline);
+}
+
+.elevation-paper {
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.bow-kpi-card {
+  border-color: var(--bow-border-hairline);
+  background: var(--bow-surface);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.bow-kpi-title {
+  color: var(--bow-ink-secondary);
+}
+
+.bow-kpi-sub {
+  color: var(--bow-ink-muted);
+}
+
+.bow-kpi-card-indigo {
+  border-color: var(--bow-border-control);
+  background: var(--bow-surface);
+}
+.bow-kpi-card-indigo .bow-kpi-value {
+  color: var(--bow-primary);
+}
+.bow-kpi-card-indigo .bow-kpi-icon {
+  background-color: var(--bow-primary);
+  color: #ffffff;
+}
+
+.bow-kpi-card-positive {
+  border-color: var(--bow-positive-border);
+  background: var(--bow-positive-soft);
+}
+.bow-kpi-card-positive .bow-kpi-value {
+  color: var(--bow-positive);
+}
+.bow-kpi-card-positive .bow-kpi-icon {
+  background-color: var(--bow-positive);
+  color: #ffffff;
+}
+
+.bow-kpi-card-warning {
+  border-color: var(--bow-warning-border);
+  background: var(--bow-warning-soft);
+}
+.bow-kpi-card-warning .bow-kpi-value {
+  color: var(--bow-warning);
+}
+.bow-kpi-card-warning .bow-kpi-icon {
+  background-color: var(--bow-warning);
+  color: #ffffff;
+}
+
+.bow-kpi-card-negative {
+  border-color: var(--bow-negative-border);
+  background: var(--bow-negative-soft);
+}
+.bow-kpi-card-negative .bow-kpi-value {
+  color: var(--bow-negative);
+}
+.bow-kpi-card-negative .bow-kpi-icon {
+  background-color: var(--bow-negative);
+  color: #ffffff;
+}
+
+.bow-validate-btn {
+  border-color: var(--bow-border-control);
+  background-color: var(--bow-surface-raised);
+  color: var(--bow-ink);
+}
+.bow-validate-btn:hover {
+  background-color: var(--bow-surface-active);
+}
+
+.bow-brand-callout {
+  border-color: var(--bow-brand-border);
+  background: var(--bow-surface-raised);
+}
+
+.bow-ai-action-btn {
+  background: var(--bow-brand);
+  color: #ffffff;
+}
+.bow-ai-action-btn:hover {
+  background: var(--bow-brand-hover);
+}
+
+.bow-resolve-btn {
+  background-color: var(--bow-positive);
+  color: #ffffff;
+}
+.bow-resolve-btn:hover {
+  opacity: 0.9;
+}
+
+.bow-editor-tab[data-state="active"] {
+  background: var(--bow-brand);
+  color: #ffffff;
+}
+
+/* Scoped Midnight-Ribbon visual accents (never leak to ribbon-light or future themes) */
+:root[data-theme="midnight-ribbon"] .bow-stage-bg {
   background-color: var(--bow-ground);
   background-image:
     radial-gradient(ellipse 65% 45% at 15% 0%, rgba(236, 72, 153, 0.14), transparent 60%),
@@ -62,45 +208,42 @@
     radial-gradient(ellipse 50% 40% at 50% 100%, rgba(20, 184, 166, 0.08), transparent 65%);
 }
 
-/* Signature luminous ribbon divider & buttons */
-.bow-ribbon-line {
+:root[data-theme="midnight-ribbon"] .bow-ribbon-line {
   height: 2px;
   background: linear-gradient(90deg, #6366f1 0%, #a855f7 32%, #f472b6 64%, #fb7185 84%, #fbbf24 100%);
 }
 
-.bow-cta-gradient {
+:root[data-theme="midnight-ribbon"] .bow-cta-gradient {
   background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 42%, #fb7185 100%);
   box-shadow: 0 4px 16px -4px rgba(217, 70, 239, 0.45);
 }
-
-.bow-cta-gradient:hover {
+:root[data-theme="midnight-ribbon"] .bow-cta-gradient:hover {
   background: linear-gradient(135deg, #7c3aed 0%, #c026d3 42%, #f43f5e 100%);
 }
 
-.bow-nav-active {
+:root[data-theme="midnight-ribbon"] .bow-nav-active {
   background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 68%, #fb7185 100%);
   color: #ffffff;
   box-shadow: 0 4px 18px -4px rgba(236, 72, 153, 0.55);
 }
 
-.bow-rose-pill {
+:root[data-theme="midnight-ribbon"] .bow-rose-pill {
   background: linear-gradient(135deg, #f43f5e 0%, #fb7185 100%);
   color: #ffffff;
   box-shadow: 0 3px 12px -3px rgba(244, 63, 94, 0.48);
 }
 
-.bow-cyan-btn {
+:root[data-theme="midnight-ribbon"] .bow-cyan-btn {
   background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
   box-shadow: 0 3px 12px -3px rgba(6, 182, 212, 0.42);
 }
 
-.bow-indigo-btn {
+:root[data-theme="midnight-ribbon"] .bow-indigo-btn {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   box-shadow: 0 3px 12px -3px rgba(99, 102, 241, 0.42);
 }
 
-/* Blueprint drafting-mat grid behind the pure white A4 resume sheet */
-.bow-blueprint-desk {
+:root[data-theme="midnight-ribbon"] .bow-blueprint-desk {
   background-color: var(--bow-desk);
   background-image:
     linear-gradient(to right, rgba(94, 210, 224, 0.08) 1px, transparent 1px),
@@ -110,133 +253,126 @@
   background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
 }
 
-/* Tactile floating elevation for overlays & physical A4 paper */
-.elevation-float {
+:root[data-theme="midnight-ribbon"] .elevation-float {
   box-shadow: 0 8px 30px -6px rgba(5, 8, 22, 0.55), 0 0 0 1px rgba(148, 163, 184, 0.14);
 }
 
-.elevation-paper {
+:root[data-theme="midnight-ribbon"] .elevation-paper {
   box-shadow: 0 14px 36px -8px rgba(4, 12, 22, 0.58), 0 2px 6px rgba(4, 12, 22, 0.25);
 }
 
-/* Ledger KPI cards (midnight dark vivid gradients) */
-.bow-kpi-card {
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-
-.bow-kpi-title {
+:root[data-theme="midnight-ribbon"] .bow-kpi-title {
   color: #e2e8f0;
 }
 
-.bow-kpi-sub {
+:root[data-theme="midnight-ribbon"] .bow-kpi-sub {
   color: #9fb0cb;
 }
 
-.bow-kpi-card-indigo {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-indigo {
   border-color: rgba(99, 102, 241, 0.45);
   background: linear-gradient(135deg, #232952 0%, #1a1f3d 100%);
 }
-.bow-kpi-card-indigo:hover {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-indigo:hover {
   border-color: rgba(129, 140, 248, 0.8);
 }
-.bow-kpi-card-indigo.bow-kpi-active {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-indigo.bow-kpi-active {
   box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.5);
 }
-.bow-kpi-card-indigo .bow-kpi-value {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-indigo .bow-kpi-value {
   color: #a5b4fc;
 }
-.bow-kpi-card-indigo .bow-kpi-icon {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-indigo .bow-kpi-icon {
   background-color: #6366f1;
   color: #ffffff;
 }
 
-.bow-kpi-card-positive {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-positive {
   border-color: rgba(16, 185, 129, 0.45);
   background: linear-gradient(135deg, #143937 0%, #132933 100%);
 }
-.bow-kpi-card-positive:hover {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-positive:hover {
   border-color: rgba(52, 211, 153, 0.8);
 }
-.bow-kpi-card-positive.bow-kpi-active {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-positive.bow-kpi-active {
   box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.5);
 }
-.bow-kpi-card-positive .bow-kpi-value {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-positive .bow-kpi-value {
   color: #6ee7b7;
 }
-.bow-kpi-card-positive .bow-kpi-icon {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-positive .bow-kpi-icon {
   background-color: #10b981;
   color: #ffffff;
 }
 
-.bow-kpi-card-warning {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-warning {
   border-color: rgba(245, 158, 11, 0.45);
   background: linear-gradient(135deg, #3b321d 0%, #262321 100%);
 }
-.bow-kpi-card-warning:hover {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-warning:hover {
   border-color: rgba(251, 191, 36, 0.8);
 }
-.bow-kpi-card-warning.bow-kpi-active {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-warning.bow-kpi-active {
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.5);
 }
-.bow-kpi-card-warning .bow-kpi-value {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-warning .bow-kpi-value {
   color: #fde68a;
 }
-.bow-kpi-card-warning .bow-kpi-icon {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-warning .bow-kpi-icon {
   background-color: #f59e0b;
   color: #ffffff;
 }
 
-.bow-kpi-card-negative {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-negative {
   border-color: rgba(244, 63, 94, 0.45);
   background: linear-gradient(135deg, #402131 0%, #281b2a 100%);
 }
-.bow-kpi-card-negative:hover {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-negative:hover {
   border-color: rgba(251, 113, 133, 0.8);
 }
-.bow-kpi-card-negative.bow-kpi-active {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-negative.bow-kpi-active {
   box-shadow: 0 0 0 2px rgba(251, 113, 133, 0.5);
 }
-.bow-kpi-card-negative .bow-kpi-value {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-negative .bow-kpi-value {
   color: #fda4af;
 }
-.bow-kpi-card-negative .bow-kpi-icon {
+:root[data-theme="midnight-ribbon"] .bow-kpi-card-negative .bow-kpi-icon {
   background-color: #f43f5e;
   color: #ffffff;
 }
 
-/* Secondary themed surfaces & inline action buttons */
-.bow-validate-btn {
+:root[data-theme="midnight-ribbon"] .bow-validate-btn {
   border-color: rgba(99, 102, 241, 0.55);
   background-color: #202749;
   color: #c7d2fe;
 }
-.bow-validate-btn:hover {
+:root[data-theme="midnight-ribbon"] .bow-validate-btn:hover {
   background-color: #2a3360;
 }
 
-.bow-brand-callout {
+:root[data-theme="midnight-ribbon"] .bow-brand-callout {
   border-color: rgba(139, 92, 246, 0.35);
   background: linear-gradient(135deg, #231f47 0%, #1a1f39 100%);
 }
 
-.bow-ai-action-btn {
+:root[data-theme="midnight-ribbon"] .bow-ai-action-btn {
   background: linear-gradient(90deg, #6366f1 0%, #ec4899 100%);
   color: #ffffff;
   box-shadow: 0 2px 10px -3px rgba(236, 72, 153, 0.55);
 }
-.bow-ai-action-btn:hover {
+:root[data-theme="midnight-ribbon"] .bow-ai-action-btn:hover {
   opacity: 0.92;
 }
 
-.bow-resolve-btn {
+:root[data-theme="midnight-ribbon"] .bow-resolve-btn {
   background-color: #10b981;
   color: #ffffff;
 }
-.bow-resolve-btn:hover {
+:root[data-theme="midnight-ribbon"] .bow-resolve-btn:hover {
   background-color: #059669;
 }
 
-.bow-editor-tab[data-state="active"] {
+:root[data-theme="midnight-ribbon"] .bow-editor-tab[data-state="active"] {
   background: linear-gradient(90deg, #f43f5e 0%, #fb7185 100%);
   color: #ffffff;
   box-shadow: 0 3px 12px -3px rgba(244, 63, 94, 0.55);

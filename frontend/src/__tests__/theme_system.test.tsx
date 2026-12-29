@@ -173,6 +173,8 @@ describe("Modular theme CSS packages & warm-paper WCAG AA contrast", () => {
       "--bow-ink",
       "--bow-ink-muted",
       "--bow-brand",
+      "--bow-destructive",
+      "--bow-destructive-hover",
       "--bow-tooltip-bg",
       "--bow-tooltip-ink",
       "--bow-overlay",
@@ -204,7 +206,11 @@ describe("Modular theme CSS packages & warm-paper WCAG AA contrast", () => {
       ["ink-faint on surface", vars["--bow-ink-faint"], vars["--bow-surface"]],
       ["ink-faint on input-bg", vars["--bow-ink-faint"], vars["--bow-input-bg"]],
       ["ink-faint on surface-muted", vars["--bow-ink-faint"], vars["--bow-surface-muted"]],
+      ["brand on surface-active", vars["--bow-brand"], vars["--bow-surface-active"]],
+      ["ink-muted on surface-active", vars["--bow-ink-muted"], vars["--bow-surface-active"]],
+      ["ink-faint on surface-active", vars["--bow-ink-faint"], vars["--bow-surface-active"]],
       ["white on brand CTA", "#ffffff", vars["--bow-brand"]],
+      ["white on destructive CTA", "#ffffff", vars["--bow-destructive"]],
       ["brand on brand-soft", vars["--bow-brand"], vars["--bow-brand-soft"]],
       ["brand on surface", vars["--bow-brand"], vars["--bow-surface"]],
       ["positive on positive-soft", vars["--bow-positive"], vars["--bow-positive-soft"]],
@@ -220,6 +226,25 @@ describe("Modular theme CSS packages & warm-paper WCAG AA contrast", () => {
       const ratio = contrastRatio(fg, bg);
       expect(ratio, `${label} (${fg} on ${bg}) contrast ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("scopes midnight-ribbon dark hex surface overrides under :root[data-theme] so ribbon-light and future themes never inherit dark patches", () => {
+    const midnightCss = fs.readFileSync(path.join(themesDir, "midnight-ribbon.css"), "utf8");
+    const ribbonLightCss = fs.readFileSync(path.join(themesDir, "ribbon-light.css"), "utf8");
+    const buttonTsx = fs.readFileSync(path.join(srcDir, "components/ui/button.tsx"), "utf8");
+
+    // Strip all `:root[data-theme="midnight-ribbon"] ... { ... }` blocks and confirm no dark hex gradients remain unscoped
+    const withoutScopedDark = midnightCss.replace(
+      /:root\[data-theme="midnight-ribbon"\][^{]*\{[^}]*\}/g,
+      "",
+    );
+    for (const darkHex of ["#232952", "#143937", "#3b321d", "#402131", "#202749", "#231f47"]) {
+      expect(withoutScopedDark, `unscoped ${darkHex} leaks to future themes`).not.toContain(darkHex);
+    }
+
+    expect(ribbonLightCss).toContain('.bow-kpi-card-indigo .bow-kpi-icon');
+    expect(ribbonLightCss).toContain('.bow-resolve-btn');
+    expect(buttonTsx).toContain("var(--bow-destructive,var(--bow-negative))");
   });
 });
 
@@ -281,6 +306,38 @@ describe("ThemeSwitcher & AppShell integration", () => {
     expect(useThemeStore.getState().themeId).toBe("warm-paper");
     expect(warmBtn).toHaveAttribute("aria-pressed", "true");
     expect(onSelectAfter).toHaveBeenCalledTimes(1);
+
+    const badge = screen.getByText("护眼");
+    expect(badge.className).toContain("py-0.5");
+    expect(badge.className).toContain("leading-none");
+    expect(badge.className).not.toContain("py-0.2");
+  });
+
+  it("supports ArrowDown, ArrowUp, Home, and End keyboard navigation inside ThemeSwitcher popover", () => {
+    render(<ThemeSwitcher variant="popover" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "切换界面主题" }));
+    const group = screen.getByRole("group", { name: "可用主题列表" });
+    const buttons = Array.from(group.querySelectorAll("button"));
+    expect(buttons).toHaveLength(THEME_REGISTRY.length);
+
+    buttons[0].focus();
+    expect(document.activeElement).toBe(buttons[0]);
+
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(buttons[1]);
+
+    fireEvent.keyDown(group, { key: "End" });
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(buttons[0]);
+
+    fireEvent.keyDown(group, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+
+    fireEvent.keyDown(group, { key: "Home" });
+    expect(document.activeElement).toBe(buttons[0]);
   });
 });
 

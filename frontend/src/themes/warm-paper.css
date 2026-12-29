@@ -7,7 +7,7 @@
   --bow-surface-raised: #fffdf7;
   --bow-input-bg: #fffdf7;
   --bow-surface-muted: #eee8d3;
-  --bow-surface-active: #e6dec4;
+  --bow-surface-active: #ebe5cf;
   --bow-desk: #efe9d4;
   --bow-desk-border: #dfd6bc;
   --bow-desk-empty-border: #c9be9e;
@@ -20,12 +20,12 @@
   --bow-ink: #2b2822;
   --bow-ink-secondary: #4d483e;
   --bow-ink-muted: #6b6557;
-  --bow-ink-faint: #6e6758;
+  --bow-ink-faint: #686153;
 
   --bow-primary: #6d4ba8;
   --bow-primary-hover: #5a3b8f;
-  --bow-brand: #be3450;
-  --bow-brand-hover: #a52942;
+  --bow-brand: #b82f4b;
+  --bow-brand-hover: #9f253e;
   --bow-brand-soft: #fce9ee;
   --bow-brand-border: #efc2cf;
 
