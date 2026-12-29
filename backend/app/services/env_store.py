@@ -24,7 +24,7 @@ class LlmRuntimeConfig(BaseModel):
     api_key: str = ""
     model: str = ""
     redact_pii: bool = True
-    timeout_seconds: float = 45.0
+    timeout_seconds: float = 120.0
 
 
 def mask_api_key(api_key: str) -> str:
@@ -74,13 +74,22 @@ def load_llm_config(config: AppConfig) -> LlmRuntimeConfig:
         if "LLM_REDACT_PII" in file_vals
         else config.llm_redact_pii
     )
+    timeout_seconds = config.llm_timeout_seconds
+    raw_timeout = (file_vals.get("LLM_TIMEOUT_SECONDS") or "").strip()
+    if raw_timeout:
+        try:
+            parsed_timeout = float(raw_timeout)
+            if parsed_timeout > 0:
+                timeout_seconds = parsed_timeout
+        except ValueError:
+            pass
 
     return LlmRuntimeConfig(
         base_url=pick_str("LLM_BASE_URL", config.llm_base_url),
         api_key=pick_str("LLM_API_KEY", config.llm_api_key),
         model=pick_str("LLM_MODEL", config.llm_model),
         redact_pii=redact_pii,
-        timeout_seconds=config.llm_timeout_seconds,
+        timeout_seconds=timeout_seconds,
     )
 
 

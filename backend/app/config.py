@@ -61,7 +61,7 @@ class AppConfig(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = ""
     llm_redact_pii: bool = True
-    llm_timeout_seconds: float = 45.0
+    llm_timeout_seconds: float = 120.0
 
     @field_validator(
         "asu_assets_dir",

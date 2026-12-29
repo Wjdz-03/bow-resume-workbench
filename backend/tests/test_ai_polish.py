@@ -392,3 +392,14 @@ def test_node_context_and_metric_audit_helpers(tmp_path: Path) -> None:
         "200ms",
         "5000",
     ]
+
+
+def test_default_llm_timeout_is_two_minutes_and_supports_env_override(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    assert cfg.llm_timeout_seconds == 120.0
+    loaded = load_llm_config(cfg)
+    assert loaded.timeout_seconds == 120.0
+
+    cfg.env_file.write_text("LLM_TIMEOUT_SECONDS=180\n", encoding="utf-8")
+    overridden = load_llm_config(cfg)
+    assert overridden.timeout_seconds == 180.0
