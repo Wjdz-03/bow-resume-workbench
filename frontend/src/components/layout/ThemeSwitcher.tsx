@@ -27,8 +27,8 @@ function ThemeSwatches({
 }) {
   const dotCls =
     size === "sm"
-      ? "h-2.5 w-2.5 rounded-full ring-1 ring-border-strong/70"
-      : "h-3.5 w-3.5 rounded-full ring-1 ring-border-strong/70";
+      ? "h-2.5 w-2.5 rounded-full ring-1 ring-border-strong/60"
+      : "h-3.5 w-3.5 rounded-full ring-1 ring-border-strong/60";
 
   return (
     <span className="inline-flex items-center -space-x-1" aria-hidden="true">
@@ -59,12 +59,16 @@ export function ThemeSwitcher({
     if (!keys.includes(event.key)) return;
 
     const buttons = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        "button:not(:disabled)",
+      ),
     );
     if (buttons.length === 0) return;
 
     event.preventDefault();
-    const currentIndex = buttons.findIndex((btn) => btn === document.activeElement);
+    const currentIndex = buttons.findIndex(
+      (btn) => btn === document.activeElement,
+    );
     let nextIndex = 0;
 
     if (event.key === "ArrowDown") {
@@ -93,10 +97,10 @@ export function ThemeSwitcher({
               aria-pressed={active}
               onClick={() => handleSelect(item.id)}
               className={cn(
-                "flex w-full items-center justify-between gap-2.5 rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer",
+                "flex w-full items-center justify-between gap-2.5 rounded-[10px] border px-3 py-2 text-left transition-colors cursor-pointer",
                 active
                   ? "border-brand-border bg-brand-soft text-ink"
-                  : "border-border-hairline bg-surface-raised text-ink-secondary hover:border-border-control hover:bg-surface-active hover:text-ink",
+                  : "border-border-hairline bg-surface text-ink-secondary hover:bg-surface-muted/70 hover:text-ink",
               )}
             >
               <div className="flex min-w-0 items-center gap-2.5">
@@ -105,14 +109,14 @@ export function ThemeSwitcher({
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <span className="truncate">{item.name}</span>
                     {item.badge && (
-                      <span className="rounded-full border border-border-control bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
+                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
                         {item.badge}
                       </span>
                     )}
                   </div>
                 </div>
               </div>
-              {active && <Check className="h-3.5 w-3.5 shrink-0 text-brand" />}
+              {active && <Check className="h-3.5 w-3.5 shrink-0 text-accent-text" />}
             </button>
           );
         })}
@@ -127,7 +131,7 @@ export function ThemeSwitcher({
           type="button"
           aria-label="切换界面主题"
           title={`当前主题：${activeTheme.name}`}
-          className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[9px] border border-border-hairline bg-surface-muted px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-border-control hover:bg-surface-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
+          className="inline-flex h-8 shrink-0 items-center gap-2 rounded-[10px] border border-border-hairline bg-surface/85 px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:border-border-control hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 cursor-pointer"
         >
           <ThemeSwatches swatches={activeTheme.swatches} size="sm" />
           <span className="hidden whitespace-nowrap xl:inline">
@@ -137,10 +141,10 @@ export function ThemeSwitcher({
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[292px] p-2">
+      <PopoverContent align="end" className="w-[296px] p-2">
         <div className="mb-1.5 flex items-center justify-between border-b border-border-hairline px-2 pb-2 pt-1">
           <div className="flex items-center gap-1.5">
-            <Palette className="h-3.5 w-3.5 text-brand" />
+            <Palette className="h-3.5 w-3.5 text-accent-text" />
             <span className="text-xs font-semibold text-ink">界面主题</span>
           </div>
           <span className="text-[11px] text-ink-muted">即时切换 · 自动记忆</span>
@@ -161,18 +165,18 @@ export function ThemeSwitcher({
                 aria-pressed={active}
                 onClick={() => handleSelect(item.id)}
                 className={cn(
-                  "flex w-full items-start gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+                  "flex w-full items-start gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45",
                   active
                     ? "border-brand-border bg-brand-soft"
-                    : "border-transparent hover:border-border-hairline hover:bg-surface-raised",
+                    : "border-transparent hover:bg-surface-muted/70",
                 )}
               >
                 <div
-                  className="mt-0.5 flex h-8 w-10 shrink-0 flex-col overflow-hidden rounded-[6px] border border-black/15"
+                  className="mt-0.5 flex h-8 w-10 shrink-0 flex-col overflow-hidden rounded-[7px] border border-black/10"
                   aria-hidden="true"
                 >
                   <div
-                    className="h-2.5 w-full"
+                    className="h-2.5 w-full border-b border-black/5"
                     style={{ backgroundColor: item.swatches[1] }}
                   />
                   <div
@@ -196,13 +200,10 @@ export function ThemeSwitcher({
                       {item.name}
                     </span>
                     {item.badge && (
-                      <span className="rounded-full border border-border-control bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
+                      <span className="rounded-full border border-border-hairline bg-surface px-1.5 py-0.5 text-[10px] font-medium leading-none text-ink-muted">
                         {item.badge}
                       </span>
                     )}
-                    <span className="text-[10px] text-ink-faint">
-                      {item.colorScheme === "dark" ? "暗色" : "浅色"}
-                    </span>
                   </div>
                   <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">
                     {item.description}
@@ -210,7 +211,7 @@ export function ThemeSwitcher({
                 </div>
 
                 <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center">
-                  {active && <Check className="h-4 w-4 text-brand" />}
+                  {active && <Check className="h-4 w-4 text-accent-text" />}
                 </span>
               </button>
             );

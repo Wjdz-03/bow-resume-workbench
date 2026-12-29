@@ -3,7 +3,7 @@ import path from "node:path";
 import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppShell } from "@/components/layout/AppShell";
+import { AppShell, SIDEBAR_STORAGE_KEY } from "@/components/layout/AppShell";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsPage } from "@/pages/SettingsPage";
@@ -403,6 +403,63 @@ describe("ThemeSwitcher & AppShell integration", () => {
 
     fireEvent.keyDown(group, { key: "Home" });
     expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it("renders docked 3-group Liquid Glass sidebar on non-Studio routes and persists collapse toggle", () => {
+    render(
+      <MemoryRouter initialEntries={["/ledger"]}>
+        <TooltipProvider>
+          <AppShell />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+    const sidebar = screen.getByLabelText("主导航侧边栏");
+    expect(sidebar.className).toContain("bow-glass");
+    expect(screen.getByText("准备与构建")).toBeInTheDocument();
+    expect(screen.getByText("实战与决策")).toBeInTheDocument();
+    expect(screen.getByText("系统")).toBeInTheDocument();
+
+    const header = document.querySelector("header");
+    expect(header?.className).toContain("bow-glass");
+    expect(header?.textContent).toContain("事实账本");
+    expect(header?.textContent).not.toContain("Bow简历工作台");
+
+    const resetBtn = screen.getByRole("button", { name: /重置演示/ });
+    expect(resetBtn.className).not.toContain("bg-brand");
+
+    const toggleBtn = screen.getByRole("button", { name: "切换导航侧边栏" });
+    fireEvent.click(toggleBtn);
+    expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("true");
+    expect(screen.queryByLabelText("主导航侧边栏")).not.toBeInTheDocument();
+
+    fireEvent.click(toggleBtn);
+    expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("false");
+    expect(screen.getByLabelText("主导航侧边栏")).toBeInTheDocument();
+  });
+
+  it("hides docked sidebar on /studio, opens ephemeral Liquid Glass overlay on toggle, closes on Escape, and never overwrites docked preference", () => {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, "false");
+
+    render(
+      <MemoryRouter initialEntries={["/studio"]}>
+        <TooltipProvider>
+          <AppShell />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByLabelText("主导航侧边栏")).not.toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole("button", { name: "切换导航侧边栏" });
+    fireEvent.click(toggleBtn);
+
+    const overlay = screen.getByRole("dialog", { name: "工作台导航" });
+    expect(overlay.className).toContain("bow-glass");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "工作台导航" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("false");
   });
 });
 
