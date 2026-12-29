@@ -520,11 +520,18 @@ def preview_frozen_snapshot(
         media_base_url="/api/media",
         comments_by_node={},
     )
+    readonly_css = (
+        '<style data-workbench-snapshot-readonly>'
+        '[data-node-id]{cursor:default!important}'
+        '[data-node-id]:hover{outline:none!important;background-color:transparent!important}'
+        '</style>\n</head>'
+    )
+    readonly_html = rendered.html.replace("</head>", readonly_css, 1)
     pdf_path = snapshot.get("pdf_path")
     has_pdf = bool(pdf_path and Path(str(pdf_path)).is_file())
     return {
         "snapshot": _snapshot_meta(snapshot),
-        "html": rendered.html,
+        "html": readonly_html,
         "has_pdf": has_pdf,
         "download_url": f"/api/exports/{snapshot_id}/download" if has_pdf else None,
     }

@@ -12,6 +12,10 @@ import type {
   AiProbeRequest,
   AiTestResponse,
   AppSettings,
+  ApplicationCreateRequest,
+  ApplicationListResponse,
+  ApplicationRecord,
+  ApplicationUpdateRequest,
   ClaimFilterParams,
   ClaimLedgerDocument,
   ClaimRecord,
@@ -25,6 +29,8 @@ import type {
   DeriveResumeResult,
   ExportRequest,
   ExportResult,
+  FrozenSnapshotExportPdfResponse,
+  FrozenSnapshotPreviewResponse,
   GateReport,
   HealthResponse,
   ImportHtmlRequest,
@@ -37,6 +43,8 @@ import type {
   JobMatchRecord,
   JobMatchUpdateRequest,
   MediaUploadResponse,
+  OfferCompareRequest,
+  OfferCompareResponse,
   PreviewRequest,
   PreviewResponse,
   ResetDemoResponse,
@@ -690,6 +698,74 @@ export const api = {
       {},
       onEvent,
       signal,
+    );
+  },
+
+  // Applications Tracker, Frozen Snapshots & Multi-Offer Decision Comparison
+  getApplications(
+    params?: { status?: string; q?: string },
+    signal?: AbortSignal,
+  ): Promise<ApplicationListResponse> {
+    const query = new URLSearchParams();
+    if (params?.status && params.status !== "all") {
+      query.set("status", params.status);
+    }
+    if (params?.q && params.q.trim()) {
+      query.set("q", params.q.trim());
+    }
+    const qs = query.toString();
+    return request<ApplicationListResponse>(
+      `/api/applications${qs ? `?${qs}` : ""}`,
+      { signal },
+    );
+  },
+  createApplication(req: ApplicationCreateRequest): Promise<ApplicationRecord> {
+    return request<ApplicationRecord>("/api/applications", {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  },
+  updateApplication(
+    id: string,
+    patch: ApplicationUpdateRequest,
+  ): Promise<ApplicationRecord> {
+    return request<ApplicationRecord>(
+      `/api/applications/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      },
+    );
+  },
+  deleteApplication(id: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/api/applications/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  },
+  compareOffers(req: OfferCompareRequest): Promise<OfferCompareResponse> {
+    return request<OfferCompareResponse>("/api/applications/compare-offers", {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  },
+  previewFrozenSnapshot(
+    resumeId: string,
+    snapshotId: string,
+    signal?: AbortSignal,
+  ): Promise<FrozenSnapshotPreviewResponse> {
+    return request<FrozenSnapshotPreviewResponse>(
+      `/api/resumes/${encodeURIComponent(resumeId)}/snapshots/${encodeURIComponent(snapshotId)}/preview`,
+      { signal },
+    );
+  },
+  exportFrozenSnapshotPdf(
+    resumeId: string,
+    snapshotId: string,
+  ): Promise<FrozenSnapshotExportPdfResponse> {
+    return request<FrozenSnapshotExportPdfResponse>(
+      `/api/resumes/${encodeURIComponent(resumeId)}/snapshots/${encodeURIComponent(snapshotId)}/export-pdf`,
+      { method: "POST" },
     );
   },
 };

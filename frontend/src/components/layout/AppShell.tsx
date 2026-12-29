@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   AlertCircle,
   BookOpenText,
+  BriefcaseBusiness,
   FlaskConical,
   Menu,
   MessageSquareCode,
@@ -39,6 +40,12 @@ const NAV_ITEMS = [
     label: "面试追问",
     icon: MessageSquareCode,
     matchPrefix: "/interview",
+  },
+  {
+    to: "/tracker",
+    label: "投递与 Offer",
+    icon: BriefcaseBusiness,
+    matchPrefix: "/tracker",
   },
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];
@@ -117,7 +124,7 @@ export function AppShell() {
                     to={to}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-semibold transition-colors",
+                      "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 xl:px-3.5 text-[13px] font-semibold transition-colors",
                       isActive
                         ? "bow-nav-active"
                         : "text-ink-secondary hover:bg-surface-raised hover:text-ink",

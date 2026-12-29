@@ -1,9 +1,9 @@
 # Bow简历工作台 · 项目进度与后续规划
 
 - **更新日期**：2026-12-29
-- **当前基线**：`main` + `feat/interview-grill`（已完成多主题体系、新「弓箭 B」Logo 与 Stage A 模拟面试追问室）
+- **当前基线**：`main` + `feat/tracker-and-offer`（已完成多主题体系、新「弓箭 B」Logo、Stage A 模拟面试追问室与 Stage B 投递进度与多 Offer 决策看板）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md)
-- **当前验证基线**：后端 `pytest` **125 passed**（含 LangGraph `AsyncSqliteSaver` 重启续面、Predict/Grill/Review/Retry 与画布批注反推）；前端 `tsc --noEmit` 0 错误、`vitest` **40 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **128 passed**（含 LangGraph `AsyncSqliteSaver` 重启续面、投递冻结不可变快照与多 Offer 缺项排除加权算法）；前端 `tsc --noEmit` 0 错误、`vitest` **42 passed**、`vite build` 构建成功。
 
 ---
 
@@ -18,8 +18,8 @@
 | **5. 大模型 API 接入 + 画布 AI 改写** | Milestone 3（前段） | **已完成** | 兼容 Magpie 本地网关与主流 OpenAI 协议、本机回环自动绕过 Windows 系统代理、模型链接与模型分组下拉列表、`.env` 凭据隔离、隐私脱敏、双版 Diff + 确定性数字防捏造自动打回重试 |
 | **6. JD 匹配台 + 一键派生岗位简历** | Milestone 2 + 3（中段） | **已完成** | 硬性门槛独立核验、5 态要求—证据矩阵（无伪精确总分）、AI 流式拆解 + 确定性防幻觉校验、双版一键派生、自动挂载 `JD 匹配` 批注、工作室「JD 推荐待插入 Claim 池」 |
 | **7. 模拟面试追问室（Interview Grill）** | Milestone 3（后段） | **已完成** | LangGraph `StateGraph` + `AsyncSqliteSaver` 独立 `checkpoints.db` 无损断点续面；Predict / Grill / Review / Retry 四模式、答题结构提示、连续两次无新证据自动止损、无虚构总分复盘与一键推回简历画布批注 |
-| **8. 投递进度与多 Offer 决策看板** | Milestone 2（后段） | **待开发（下一优先）** | 数据库表 `applications` 已建好；待实现投递漏斗、投递自动冻结不可变快照、多 Offer 加权对比视图 |
-| **9. 工程收尾与体验打磨** | 工程收尾 | **待执行** | 完整工作区 `.zip` 备份/恢复、前端路由级代码分割优化 |
+| **8. 投递进度与多 Offer 决策看板** | Milestone 2（后段） | **已完成** | 7 态投递漏斗 CRUD 与检索；创建/绑定简历自动冻结不可变快照（复用同 `content_hash` 缓存 PDF，支持冻结快照预览与按需补导出 A4 PDF）；5 维度自定义权重多 Offer 对比（缺失维度显式记 `待确认` 并排除出加权分母，输出“选 A 放弃什么 / 选 B 放弃什么”取舍清单、不确定性与谈判要点，并支持一键写回决策结论） |
+| **9. 工程收尾与体验打磨** | 工程收尾 | **待执行（下一优先）** | 完整工作区 `.zip` 备份/恢复、前端路由级代码分割优化 |
 
 ---
 
@@ -31,9 +31,8 @@
 flowchart LR
     A["事实账本 (/ledger)\n沉淀已确认 Claim 与证据来源"] --> B["JD 匹配台 (/matches)\nAI/手工拆解硬门槛与 5 态矩阵"]
     B -->|"一键派生 (-hr / -tech / 双版)"| C["简历工作室 (/studio)\n命中经历自动置顶 + 表达缺口自动挂批注"]
-    C -->|"右侧卡片点「AI 改写」"| D["Magpie / LLM 双版 Diff\n隐私脱敏 + 确定性数字防捏造校验"]
-    D -->|"采纳前自动备份快照"| C
-    C -->|"确定性门禁通过 + A4 QA 绿标"| E["多格式导出\n离线 HTML / 精确 A4 PDF / Overleaf LaTeX"]
+    C -->|"画布 AI 改写 / 多格式导出"| D["面试追问室 (/interview)\nLangGraph 断点续面 + 风险点推回画布"]
+    D -->|"投递冻结不可变快照"| E["投递与 Offer 看板 (/tracker)\n7 态漏斗 + 5 维权重取舍对比"]
 ```
 
 ### 2. 已落地关键模块与代表性提交
@@ -63,7 +62,7 @@ flowchart LR
 
 当前数据库表结构（`interview_sessions`、`applications`）已在初始化脚本 [connection.py](../backend/app/db/connection.py) 中预建完成，后续开发**无需破坏性改库**。推荐按以下 3 个阶段稳步推进：
 
-### 阶段 A：模拟面试追问室（Interview Grill）—— 推荐下一优先
+### 阶段 A：模拟面试追问室（Interview Grill）—— 已完成
 
 **目标**：把简历和 JD 匹配中的高风险点直接变成可断点续面的实战模拟面试，帮用户真正吃透每一条写进简历的项目细节。
 
@@ -73,31 +72,24 @@ flowchart LR
      - `POST /api/interviews` / `GET /api/interviews` / `GET /api/interviews/{id}`：创建、列出与加载历史面试会话（关联 `resume_id` 与可选 `match_id`）。
      - `POST /api/ai/interview/start`（SSE）：初始化面试契约（轮次、岗位、优先考察 Claim 队列），`predict` 模式直接输出 5 类高概率追问清单（Ownership / Metric / Technical / Architecture / Result）；`grill` / `retry` 模式提出第 1 题并进入 `interrupt` 等待回答。
      - `POST /api/ai/interview/{sid}/turn`（SSE）：接收用户回答，结合对应 Claim 的 `source_fact`、`boundary` 与 `interview_details` 评估掌握度（`已验证 / 部分验证 / 未验证 / 存在矛盾`），动态决定深挖、降阶或切换下一条 Claim。
-     - `POST /api/ai/interview/{sid}/review`（SSE）：基于实际问答证据生成复盘报告与薄弱项清单（不给虚构百分制总分），并支持一键发起 `retry` 变体复练。
+     - `POST /api/ai/interview/{sid}/review`（SSE）：基于实际问答证据生成复盘报告与薄弱项清单（不给虚构百分制总分），并支持一键发起 `retry` 变体复练与 `POST /api/interviews/{sid}/push-comment` 推回简历画布批注。
 2. **前端实现**
-   - 顶栏新增 **`面试追问`** 入口（`/interview` 与 `/interview/:sessionId`）。
-   - `InterviewPage.tsx` 采用双栏布局：左栏一次一问流式问答区 + 模式切换（Predict / Grill / Review / Retry），右栏实时展示本次面试契约与各 Claim 验证状态卡片（点击可查看原事实与边界提示）。
-3. **验收标准**
-   - 模拟追问进行到第 2 轮时关闭页面或重启后端，重新打开该会话能从原 Claim 队列和进度无损续面；
-   - 存在答错或与账本数字矛盾时，右栏准确标出 `存在矛盾` 并在复盘报告给出针对性补强动作。
+   - 顶栏新增 **`面试追问`** 入口（`/interview` 与 `/interview/:sessionId`），预置演示会话 `demo-interview-001`。
 
 ---
 
-### 阶段 B：投递进度与多 Offer 决策看板（Tracker & Offer）
+### 阶段 B：投递进度与多 Offer 决策看板（Tracker & Offer）—— 已完成
 
 **目标**：形成「改简历 → 投递留档 → 跟进推进 → Offer 决策」的完整秋招/实习闭环，确保永远能查到当初投给某家公司的是哪一版简历。
 
 1. **后端实现**
-   - 新增 `backend/app/schemas/applications.py`、`backend/app/db/repositories/applications.py`、`backend/app/api/applications.py`：
-     - `GET/POST/PUT/DELETE /api/applications`：支持按状态、公司、岗位筛选与漏斗统计。
-     - **投递自动冻结快照**：创建或关联 `resume_id` 时同步写入不可变 `resume_snapshots`（`trigger_type="application"`）；若同 `content_hash` 已有正式导出 PDF 则直接复用 `pdf_path`，否则保持轻量不阻塞，查看历史记录时再按需调用 `POST /api/resumes/{id}/snapshots/{sid}/export-pdf` 补生成并缓存。
-     - `POST /api/applications/compare-offers`：多 Offer 加权对比接口（支持薪资结构、成长空间、团队、稳定性、城市/通勤等自定义维度权重；缺失字段显式记 `待确认` 并排除出加权分母，绝不按 0 分混算，输出“选 A 放弃什么 / 选 B 放弃什么”对照结论）。
+   - 新增 `backend/app/schemas/applications.py`、`backend/app/db/repositories/applications.py`、`backend/app/services/offer_comparator.py`、`backend/app/api/applications.py`：
+     - `GET/POST/PUT/DELETE /api/applications`：支持按 7 态状态、公司、岗位筛选与漏斗统计。
+     - **投递自动冻结快照**：创建或关联 `resume_id` 时同步写入不可变 `resume_snapshots`（`trigger_type="application"`）；若同 `content_hash` 已有正式导出 PDF 则直接复用 `pdf_path`，否则保持轻量不阻塞，查看历史记录时可通过 `GET /api/resumes/{id}/snapshots/{sid}/preview` 预览冻结 HTML，并按需调用 `POST /api/resumes/{id}/snapshots/{sid}/export-pdf` 补生成并缓存 A4 PDF。
+     - `POST /api/applications/compare-offers`：多 Offer 加权对比接口（支持薪资结构、成长空间、团队、稳定性、个人成本 5 维度自定义权重并透明归一化；缺失字段显式记 `待确认` 并排除出加权分母，绝不按 0 分混算，输出“选 A 放弃什么 / 选 B 放弃什么”取舍清单、不确定性与谈判要点）。
 2. **前端实现**
-   - 顶栏新增 **`投递与 Offer`** 入口（`/tracker`）。
-   - `TrackerPage.tsx` 提供顶部漏斗统计卡片（`已投递 / 筛选中 / 测评中 / 面试 / Offer / 拒绝/已结束 / 待确认`）、可检索投递进度表、历史冻结快照预览弹窗，以及 ≥2 个 Offer 时可切换的 **Offer 决策对比视图**。
-3. **验收标准**
-   - 投递后修改主简历，回到投递记录中查看当时简历快照内容完全不变，且可一键补导出当时的 A4 PDF；
-   - Offer 对比中任一维度留空时明确标为 `待确认` 且提示其对决策的影响边界。
+   - 顶栏新增 **`投递与 Offer`** 入口（`/tracker`），演示沙盒预置 4 条虚构投递记录（含 2 个可对比 Offer 及对应冻结快照）。
+   - `TrackerPage.tsx` 提供顶部 7 态漏斗统计卡片、可检索投递进度表、只读冻结快照预览与按需导出弹窗，以及 **Offer 决策对比视图**（支持权重自定义、五维对照表、待确认提醒与一键将决策结论写回 Offer 记录）。
 
 ---
 

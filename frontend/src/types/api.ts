@@ -831,3 +831,160 @@ export type AiInterviewSseEvent =
       event: "error";
       data: { message: string };
     };
+
+// Application Tracker & Multi-Offer Decision Comparison
+export type ApplicationStatus =
+  | "已投递"
+  | "筛选中"
+  | "测评中"
+  | "面试"
+  | "Offer"
+  | "拒绝/已结束"
+  | "待确认";
+
+export type OfferDimensionKey =
+  | "compensation"
+  | "growth"
+  | "team"
+  | "stability"
+  | "personal_cost";
+
+export interface OfferDimensionEntry {
+  fact: string;
+  score: number | null;
+  evidence: string;
+  pending_question: string;
+}
+
+export interface OfferDetails {
+  city: string;
+  deadline: string;
+  compensation_summary: string;
+  probation_note: string;
+  benefits_note: string;
+  uncertainties: string[];
+  negotiation_points: string[];
+  decision_conclusion: string;
+  dimensions: Partial<Record<OfferDimensionKey, OfferDimensionEntry>>;
+}
+
+export interface ApplicationRecord {
+  id: string;
+  company: string;
+  role: string;
+  applied_date: string | null;
+  status: ApplicationStatus;
+  resume_id: string | null;
+  snapshot_id: string | null;
+  match_id: string | null;
+  evidence_note: string;
+  next_step: string;
+  offer_details: OfferDetails;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApplicationListResponse {
+  items: ApplicationRecord[];
+  funnel_counts: Record<ApplicationStatus, number>;
+  total: number;
+}
+
+export interface ApplicationCreateRequest {
+  company: string;
+  role: string;
+  applied_date?: string | null;
+  status?: ApplicationStatus;
+  resume_id?: string | null;
+  match_id?: string | null;
+  evidence_note?: string;
+  next_step?: string;
+  offer_details?: OfferDetails;
+}
+
+export interface ApplicationUpdateRequest {
+  company?: string;
+  role?: string;
+  applied_date?: string | null;
+  status?: ApplicationStatus;
+  resume_id?: string | null;
+  match_id?: string | null;
+  evidence_note?: string;
+  next_step?: string;
+  offer_details?: OfferDetails;
+  refreeze_snapshot?: boolean;
+}
+
+export interface OfferCompareRequest {
+  application_ids: string[];
+  weights?: Record<OfferDimensionKey, number>;
+}
+
+export interface OfferDimensionBreakdown {
+  dimension: OfferDimensionKey;
+  label: string;
+  weight_pct: number;
+  fact: string;
+  score: number | null;
+  evidence: string;
+  pending_question: string;
+  warning: string;
+}
+
+export interface OfferCompareEntry {
+  application_id: string;
+  company: string;
+  role: string;
+  city: string;
+  deadline: string;
+  compensation_summary: string;
+  weighted_score: number | null;
+  covered_dimensions: OfferDimensionKey[];
+  missing_dimensions: OfferDimensionKey[];
+  covered_weight_pct: number;
+  breakdown: OfferDimensionBreakdown[];
+  uncertainties: string[];
+  negotiation_points: string[];
+}
+
+export interface PendingConfirmationItem {
+  application_id: string;
+  company: string;
+  dimension: OfferDimensionKey;
+  dimension_label: string;
+  weight_pct: number;
+  question: string;
+  impact_note: string;
+}
+
+export interface OfferTradeoffItem {
+  chosen_id: string;
+  chosen_label: string;
+  kept_advantages: string[];
+  given_up: string[];
+}
+
+export interface OfferCompareResponse {
+  scale_note: string;
+  normalized_weights: Record<OfferDimensionKey, number>;
+  weight_note: string;
+  ranking_status: "ranked" | "insufficient_or_close";
+  ranking_summary: string;
+  offers: OfferCompareEntry[];
+  pending_confirmations: PendingConfirmationItem[];
+  tradeoffs: OfferTradeoffItem[];
+}
+
+export interface FrozenSnapshotPreviewResponse {
+  snapshot: SnapshotSummary;
+  html: string;
+  has_pdf: boolean;
+  download_url: string | null;
+}
+
+export interface FrozenSnapshotExportPdfResponse {
+  snapshot_id: string;
+  pdf_path: string;
+  download_url: string;
+  cached: boolean;
+}
