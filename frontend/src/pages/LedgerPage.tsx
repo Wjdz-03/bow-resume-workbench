@@ -16,8 +16,8 @@ import {
   Upload,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { BowRibbonIcon } from "@/components/ui/bow-icon";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Dialog,
   DialogContent,
@@ -521,7 +521,7 @@ export function LedgerPage() {
     }));
   };
 
-  /* 4 theme-adaptive KPI cards */
+  /* 4 calm Apple HIG summary tiles */
   const kpiCards = [
     {
       label: "全部条目",
@@ -530,7 +530,8 @@ export function LedgerPage() {
       targetFilter: "all" as StatusFilter,
       active: statusFilter === "all",
       icon: Layers,
-      cardCls: "bow-kpi-card bow-kpi-card-indigo",
+      iconCls: "bg-brand-soft text-accent-text",
+      valueCls: "text-ink",
     },
     {
       label: "已确认",
@@ -539,7 +540,8 @@ export function LedgerPage() {
       targetFilter: "已确认" as StatusFilter,
       active: statusFilter === "已确认",
       icon: Check,
-      cardCls: "bow-kpi-card bow-kpi-card-positive",
+      iconCls: "bg-positive-soft text-positive",
+      valueCls: "text-positive",
     },
     {
       label: "待确认",
@@ -548,7 +550,8 @@ export function LedgerPage() {
       targetFilter: "待确认" as StatusFilter,
       active: statusFilter === "待确认",
       icon: Clock,
-      cardCls: "bow-kpi-card bow-kpi-card-warning",
+      iconCls: "bg-warning-soft text-warning",
+      valueCls: "text-warning",
     },
     {
       label: "已过期 / 不采用",
@@ -557,23 +560,21 @@ export function LedgerPage() {
       targetFilter: "已过期" as StatusFilter,
       active: statusFilter === "已过期" || statusFilter === "不采用",
       icon: Ban,
-      cardCls: "bow-kpi-card bow-kpi-card-negative",
+      iconCls: "bg-negative-soft text-negative",
+      valueCls: "text-negative",
     },
   ];
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
-      {/* Page Header Row */}
+    <div className="mx-auto max-w-[1260px] space-y-5 px-5 py-6 lg:px-7">
+      {/* Clean Page Header (1 prominent CTA + restrained secondary actions) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <div className="flex items-center gap-2">
-            <BowRibbonIcon className="h-6 w-6" />
-            <h1 className="text-[24px] font-bold tracking-tight text-ink">
-              事实账本
-            </h1>
-          </div>
+        <div className="space-y-1">
+          <h1 className="text-[22px] font-semibold tracking-tight text-ink">
+            事实账本
+          </h1>
           <p className="text-[13px] text-ink-muted">
-            简历唯一事实源管理 · 严格记录原始证据、责任边界与面试追问细节
+            简历唯一事实源管理 · 记录原始证据、责任边界与面试追问细节
           </p>
         </div>
 
@@ -581,15 +582,14 @@ export function LedgerPage() {
           <Button
             variant="outline"
             size="sm"
-            className="bow-validate-btn"
             disabled={validating}
             onClick={() => void handleValidateLedger()}
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+            <ShieldCheck className="h-3.5 w-3.5 text-accent-text" />
             <span>{validating ? "校验中..." : "校验账本"}</span>
           </Button>
           <Button
-            variant="cyan"
+            variant="outline"
             size="sm"
             onClick={() => {
               setImportErrors([]);
@@ -600,7 +600,7 @@ export function LedgerPage() {
             <span>导入 JSON</span>
           </Button>
           <Button
-            variant="indigo"
+            variant="outline"
             size="sm"
             onClick={() => void handleExportLedger()}
           >
@@ -619,7 +619,7 @@ export function LedgerPage() {
         <div
           role="status"
           className={cn(
-            "rounded-[10px] border px-4 py-3 text-[13px]",
+            "rounded-[12px] border px-4 py-3 text-[13px]",
             banner.kind === "success"
               ? "border-positive-border bg-positive-soft text-positive"
               : "border-negative-border bg-negative-soft text-negative",
@@ -654,8 +654,8 @@ export function LedgerPage() {
         </div>
       )}
 
-      {/* 4 Theme-Adaptive KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* 4 Calm Apple Summary Tiles */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -663,60 +663,54 @@ export function LedgerPage() {
               key={card.label}
               onClick={() => setStatusFilter(card.targetFilter)}
               className={cn(
-                "relative flex cursor-pointer flex-col justify-between rounded-[14px] border p-4",
-                card.cardCls,
-                card.active && "bow-kpi-active",
+                "bow-grouped-card flex cursor-pointer flex-col justify-between p-4 text-left transition-colors",
+                card.active
+                  ? "border-brand-border bg-brand-soft/45"
+                  : "hover:border-border-control",
               )}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="bow-kpi-title text-[13px] font-medium">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-ink-muted">
                   {card.label}
                 </span>
-                <span className="bow-kpi-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]">
-                  <Icon className="h-4 w-4" strokeWidth={2.2} />
+                <span
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]",
+                    card.iconCls,
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
                 </span>
               </div>
-              <div className="bow-kpi-value mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums">
+              <div
+                className={cn(
+                  "mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums",
+                  card.valueCls,
+                )}
+              >
                 {card.value}
               </div>
-              <div className="bow-kpi-sub mt-2.5 text-xs">{card.sub}</div>
+              <div className="mt-2 text-xs text-ink-muted">{card.sub}</div>
             </div>
           );
         })}
       </div>
 
-      {/* Filter & Search Toolbar Container */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border-hairline bg-surface px-3.5 py-2.5">
-        <div
-          className="inline-flex flex-wrap items-center gap-1"
-          role="group"
-          aria-label="按核验状态筛选"
-        >
-          {STATUS_OPTIONS.map((status) => {
-            const label = status === "all" ? "全部状态" : status;
-            const active = statusFilter === status;
-            return (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatusFilter(status)}
-                className={cn(
-                  "h-8 rounded-[8px] px-3 text-[13px] font-medium transition-colors cursor-pointer",
-                  active
-                    ? "bow-rose-pill text-white"
-                    : "text-ink-muted hover:bg-surface-raised hover:text-ink",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+      {/* Filter & Search Bar */}
+      <div className="bow-grouped-card flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
+        <SegmentedControl
+          ariaLabel="按核验状态筛选"
+          value={statusFilter}
+          onValueChange={setStatusFilter}
+          options={STATUS_OPTIONS.map((status) => ({
+            value: status,
+            label: status === "all" ? "全部状态" : status,
+          }))}
+        />
 
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-40 text-[13px]" aria-label="按分类筛选">
+            <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="按分类筛选">
               <SelectValue placeholder="全部分类" />
             </SelectTrigger>
             <SelectContent>
@@ -729,7 +723,7 @@ export function LedgerPage() {
             </SelectContent>
           </Select>
 
-          <div className="relative w-full min-w-[230px] max-w-sm">
+          <div className="relative w-full min-w-[220px] max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
             <Input
               value={searchQuery}
@@ -741,8 +735,8 @@ export function LedgerPage() {
         </div>
       </div>
 
-      {/* Claims Table matching ui/2.jpeg */}
-      <div className="overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
+      {/* Apple Grouped Claims Table */}
+      <div className="bow-grouped-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
@@ -798,7 +792,7 @@ export function LedgerPage() {
                         {claim.id}
                       </div>
                       <div className="mt-1.5">
-                        <span className="inline-flex items-center rounded-[5px] border border-brand-border bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">
+                        <span className="inline-flex items-center rounded-full border border-brand-border bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-accent-text">
                           {claim.category || "未分类"}
                         </span>
                       </div>

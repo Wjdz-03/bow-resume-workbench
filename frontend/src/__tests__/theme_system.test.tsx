@@ -563,4 +563,15 @@ describe("De-hardcoding hygiene & SettingsPage appearance selector", () => {
     expect(useThemeStore.getState().themeId).toBe("warm-paper");
     expect(document.documentElement.dataset.theme).toBe("warm-paper");
   });
+
+  it("removes duplicated BowRibbonIcon logos and legacy button/KPI classes from SettingsPage and LedgerPage", () => {
+    const settingsSrc = fs.readFileSync(path.join(srcDir, "pages/SettingsPage.tsx"), "utf8");
+    const ledgerSrc = fs.readFileSync(path.join(srcDir, "pages/LedgerPage.tsx"), "utf8");
+    expect(settingsSrc).not.toContain("BowRibbonIcon");
+    expect(ledgerSrc).not.toContain("BowRibbonIcon");
+    expect(ledgerSrc).not.toContain("bow-rose-pill");
+    expect(ledgerSrc).not.toContain("bow-kpi-card-indigo");
+    expect(ledgerSrc).not.toContain('variant="cyan"');
+    expect(ledgerSrc).not.toContain('variant="indigo"');
+  });
 });
