@@ -1,16 +1,26 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   AlertCircle,
-  Database,
+  BookOpenText,
   FileText,
-  FlaskConical,
+  Menu,
   RotateCcw,
   Settings,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  HeaderSlotProvider,
+  useHeaderSlots,
+} from "@/components/layout/HeaderSlotContext";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
@@ -20,13 +30,37 @@ import { cn } from "@/lib/utils";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
 const NAV_ITEMS = [
-  { to: "/ledger", label: "事实账本", icon: Database, matchPrefix: "/ledger" },
+  { to: "/ledger", label: "事实账本", icon: BookOpenText, matchPrefix: "/ledger" },
   { to: "/studio", label: "简历工作室", icon: FileText, matchPrefix: "/studio" },
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];
 
-export function AppShell() {
+/** Bespoke folded-A4 stationery emblem in deep archival teal (#185E70) */
+function WorkbenchMark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("h-7 w-7", className)}
+      aria-hidden="true"
+    >
+      <path
+        d="M6.5 3.5h10.2L22.5 9.3V22a2.5 2.5 0 0 1-2.5 2.5H6.5A2.5 2.5 0 0 1 4 22V6a2.5 2.5 0 0 1 2.5-2.5Z"
+        fill="#185E70"
+      />
+      <path d="M16.7 3.5V9.3h5.8L16.7 3.5Z" fill="#0F4250" />
+      <rect x="8" y="13" width="10" height="1.7" rx="0.85" fill="#F5F4F0" />
+      <rect x="8" y="16.8" width="7.2" height="1.7" rx="0.85" fill="#C7DDE3" />
+    </svg>
+  );
+}
+
+function AppShellInner() {
   const location = useLocation();
+  const slots = useHeaderSlots();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   const mode = useWorkspaceStore((s) => s.mode);
   const health = useWorkspaceStore((s) => s.health);
   const initialized = useWorkspaceStore((s) => s.initialized);
@@ -44,6 +78,10 @@ export function AppShell() {
     }
   }, [initialized, init]);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
   const envReady =
     health !== null &&
     health.asu_assets_ok &&
@@ -52,180 +90,358 @@ export function AppShell() {
     Boolean(health.browser_path);
 
   const isStudioRoute = location.pathname.startsWith("/studio");
+  const currentNav =
+    NAV_ITEMS.find((item) => location.pathname.startsWith(item.matchPrefix)) ??
+    NAV_ITEMS[1];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-[11px] font-bold tracking-tight text-white shadow-xs"
-              aria-hidden="true"
-            >
-              RW
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-slate-900">
-              简历工作台
-            </span>
-          </div>
+    <div className="flex h-screen w-full overflow-hidden bg-ground text-ink">
+      {/* Left Slim Archival Icon Rail (Desktop >= md, flush on stone ground) */}
+      <aside
+        aria-label="主导航栏"
+        className="hidden w-[58px] shrink-0 flex-col items-center justify-between py-2.5 md:flex"
+      >
+        <div className="flex flex-col items-center gap-4">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <NavLink
+                to="/studio"
+                aria-label="ASu 简历工作台首页"
+                className="flex h-9 w-9 items-center justify-center rounded-[8px] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+              >
+                <WorkbenchMark />
+              </NavLink>
+            </TooltipTrigger>
+            <TooltipContent side="right">ASu 简历工作台</TooltipContent>
+          </Tooltip>
 
-          <nav className="flex items-center gap-1" aria-label="主导航">
+          <nav className="flex flex-col items-center gap-1.5" aria-label="主导航">
             {NAV_ITEMS.map(({ to, label, icon: Icon, matchPrefix }) => {
               const isActive = location.pathname.startsWith(matchPrefix);
               return (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
-                    isActive
-                      ? "bg-brand-soft text-brand"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </NavLink>
+                <Tooltip key={to}>
+                  <TooltipTrigger asChild>
+                    <NavLink
+                      to={to}
+                      aria-label={label}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "relative flex h-9 w-9 items-center justify-center rounded-[8px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
+                        isActive
+                          ? "bg-surface-active text-brand"
+                          : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                      )}
+                    >
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                    </NavLink>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{label}</TooltipContent>
+                </Tooltip>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        {/* Bottom environment readiness indicator */}
+        <div className="flex flex-col items-center gap-2 pb-1">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="hidden items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 sm:flex">
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    health === null
-                      ? "bg-slate-300"
-                      : envReady
-                        ? "bg-emerald-500"
-                        : "bg-amber-500",
-                  )}
-                />
-                <span>
-                  {health === null
-                    ? "检测中"
+              <NavLink
+                to="/settings"
+                aria-label={
+                  health === null
+                    ? "正在检测导出环境"
                     : envReady
                       ? "导出环境就绪"
-                      : "环境需检查"}
-                </span>
-              </div>
+                      : "导出环境需检查"
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface-muted"
+              >
+                <span
+                  className={cn(
+                    "h-2.5 w-2.5 rounded-full ring-2 ring-ground",
+                    health === null
+                      ? "bg-border-strong"
+                      : envReady
+                        ? "bg-positive"
+                        : "bg-[#b4690e]",
+                  )}
+                />
+              </NavLink>
             </TooltipTrigger>
-            <TooltipContent>
+            <TooltipContent side="right">
               {health === null ? (
                 "正在读取后端健康状态"
               ) : (
-                <div className="space-y-0.5 text-[11px]">
-                  <div>ASu 模板资源：{health.asu_assets_ok ? "就绪" : "缺失"}</div>
-                  <div>导出脚本：{health.asu_scripts_ok ? "就绪" : "缺失"}</div>
-                  <div>Node 运行时：{health.node_ok ? "就绪" : "缺失"}</div>
-                  <div>浏览器：{health.browser_path ? "已检测到" : "未检测到"}</div>
+                <div className="space-y-1 text-xs">
+                  <div className="font-medium">
+                    {envReady ? "导出环境就绪" : "部分导出环境需检查"}
+                  </div>
+                  <div className="text-white/80">
+                    ASu 模板资源：{health.asu_assets_ok ? "就绪" : "缺失"}
+                  </div>
+                  <div className="text-white/80">
+                    导出脚本：{health.asu_scripts_ok ? "就绪" : "缺失"}
+                  </div>
+                  <div className="text-white/80">
+                    Node 运行时：{health.node_ok ? "就绪" : "缺失"}
+                  </div>
+                  <div className="text-white/80">
+                    无头浏览器：{health.browser_path ? "已检测到" : "未检测到"}
+                  </div>
                 </div>
               )}
             </TooltipContent>
           </Tooltip>
+        </div>
+      </aside>
 
-          <div
-            className="inline-flex h-8 items-center rounded-md border border-slate-200 bg-slate-100/80 p-0.5"
-            role="group"
-            aria-label="工作区模式切换"
-          >
+      {/* Main Column: Flush 48px Top Bar + Inset Crisp White Sheet */}
+      <div className="flex min-w-0 flex-1 flex-col md:pb-2 md:pr-2">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 md:pl-1.5 md:pr-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {/* Mobile / Narrow drawer trigger */}
             <button
               type="button"
-              disabled={switchingMode}
-              onClick={() => {
-                if (mode !== "real") void switchMode("real");
-              }}
+              aria-label="打开导航菜单"
+              onClick={() => setMobileNavOpen(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-ink-secondary transition-colors hover:bg-surface-active md:hidden cursor-pointer"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+
+            <NavLink
+              to="/studio"
               className={cn(
-                "h-full rounded px-2.5 text-xs font-medium transition-all cursor-pointer disabled:cursor-not-allowed",
-                mode === "real"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900",
+                "flex shrink-0 items-center gap-2 focus-visible:outline-none",
+                isStudioRoute && "hidden lg:flex",
               )}
             >
-              真实数据
-            </button>
-            <button
-              type="button"
-              disabled={switchingMode}
-              onClick={() => {
-                if (mode !== "demo") void switchMode("demo");
-              }}
+              <WorkbenchMark className="h-6 w-6 md:hidden" />
+              <span className="text-[14px] font-semibold tracking-tight text-ink">
+                ASu 简历工作台
+              </span>
+            </NavLink>
+
+            {!isStudioRoute && (
+              <div className="hidden items-center gap-2 sm:flex">
+                <span className="text-border-strong" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[13px] font-medium text-ink-muted">
+                  {currentNav.label}
+                </span>
+              </div>
+            )}
+
+            {/* Studio left slot mounts right into the unified top frame bar */}
+            <div
+              ref={(el) => slots?.setLeftEl(el)}
               className={cn(
-                "inline-flex h-full items-center gap-1 rounded px-2.5 text-xs font-medium transition-all cursor-pointer disabled:cursor-not-allowed",
-                mode === "demo"
-                  ? "bg-white text-brand shadow-xs"
-                  : "text-slate-600 hover:text-slate-900",
+                "min-w-0 flex-1 items-center gap-1.5",
+                isStudioRoute ? "flex" : "hidden",
               )}
-            >
-              <FlaskConical className="h-3 w-3" />
-              <span>演示沙盒</span>
-            </button>
+            />
           </div>
 
-          {mode === "demo" && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading || switchingMode}
-              onClick={() => void resetDemo()}
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Workspace mode segmented toggle */}
+            <div
+              className={cn(
+                "items-center rounded-[6px] border border-border-hairline bg-surface-muted p-0.5",
+                isStudioRoute ? "hidden xl:inline-flex" : "hidden sm:inline-flex",
+              )}
+              role="group"
+              aria-label="工作区模式切换"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>重置演示</span>
-            </Button>
+              <button
+                type="button"
+                disabled={switchingMode}
+                onClick={() => {
+                  if (mode !== "real") void switchMode("real");
+                }}
+                className={cn(
+                  "h-6 rounded-[4px] px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed",
+                  mode === "real"
+                    ? "bg-white text-ink"
+                    : "text-ink-muted hover:text-ink",
+                )}
+              >
+                真实数据
+              </button>
+              <button
+                type="button"
+                disabled={switchingMode}
+                onClick={() => {
+                  if (mode !== "demo") void switchMode("demo");
+                }}
+                className={cn(
+                  "h-6 rounded-[4px] px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed",
+                  mode === "demo"
+                    ? "bg-white text-brand"
+                    : "text-ink-muted hover:text-ink",
+                )}
+              >
+                演示沙盒
+              </button>
+            </div>
+
+            {mode === "demo" && !isStudioRoute && (
+              <span className="hidden items-center rounded-[4px] border border-border-hairline bg-surface-muted px-2 py-1 text-xs font-medium text-ink-muted lg:inline-flex">
+                演示沙盒 · 物理隔离
+              </span>
+            )}
+
+            {mode === "demo" && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size={isStudioRoute ? "icon-sm" : "xs"}
+                    className={cn(
+                      "border-border-control bg-white",
+                      isStudioRoute ? "hidden h-7 w-7 xl:inline-flex" : "h-7",
+                    )}
+                    disabled={loading || switchingMode}
+                    onClick={() => void resetDemo()}
+                    aria-label="重置演示"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {!isStudioRoute && (
+                      <span className="hidden sm:inline">重置演示</span>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>重置演示沙盒数据（与真实数据隔离）</TooltipContent>
+              </Tooltip>
+            )}
+
+            {/* Studio right slot mounts directly into the unified top bar */}
+            <div
+              ref={(el) => slots?.setRightEl(el)}
+              className={cn(
+                "shrink-0 items-center gap-1.5",
+                isStudioRoute ? "flex" : "hidden",
+              )}
+            />
+          </div>
+        </header>
+
+        {/* Inset White Workspace Sheet (16px radius, 1px hairline edge, zero shadow) */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border-hairline bg-white md:rounded-[16px] md:border">
+          {error && (
+            <div
+              role="alert"
+              className="flex shrink-0 items-center justify-between border-b border-negative-border bg-negative-soft px-4 py-2 text-xs text-negative"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="关闭错误提示"
+                onClick={clearError}
+                className="rounded p-1 text-negative transition-colors hover:bg-white/60 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
-        </div>
-      </header>
 
-      {mode === "demo" && (
-        <div className="flex h-8 shrink-0 items-center justify-between border-b border-brand-border bg-brand-soft/70 px-4 text-xs text-brand">
-          <div className="flex items-center gap-2">
-            <Badge variant="brand" className="py-0 text-[11px]">
-              沙盒
-            </Badge>
-            <span>
-              当前为演示沙盒工作区，所有数据均为虚构示例，与真实数据物理隔离。
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={switchingMode}
-            onClick={() => void switchMode("real")}
-            className="font-medium underline-offset-2 hover:underline cursor-pointer"
+          <main
+            className={cn(
+              "min-h-0 flex-1",
+              isStudioRoute ? "overflow-hidden" : "overflow-y-auto",
+            )}
           >
-            切回真实数据
-          </button>
+            <Outlet />
+          </main>
         </div>
-      )}
+      </div>
 
-      {error && (
-        <div className="flex shrink-0 items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            <span>{error}</span>
+      {/* Mobile / Narrow Screen Navigation Sheet */}
+      <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <SheetContent side="left" className="w-[280px] p-0">
+          <SheetHeader className="border-b border-border-hairline px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <WorkbenchMark className="h-6 w-6" />
+              <SheetTitle>ASu 简历工作台</SheetTitle>
+            </div>
+            <SheetDescription>证据驱动的可视化简历编辑器</SheetDescription>
+          </SheetHeader>
+
+          <div className="flex flex-1 flex-col justify-between p-4">
+            <nav className="space-y-1" aria-label="移动导航">
+              {NAV_ITEMS.map(({ to, label, icon: Icon, matchPrefix }) => {
+                const isActive = location.pathname.startsWith(matchPrefix);
+                return (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={cn(
+                      "flex h-10 items-center gap-2.5 rounded-[8px] px-3 text-sm font-medium transition-colors",
+                      isActive
+                        ? "bg-surface-active text-ink"
+                        : "text-ink-muted hover:bg-surface-raised hover:text-ink",
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "h-4 w-4",
+                        isActive ? "text-brand" : "text-ink-muted",
+                      )}
+                    />
+                    <span>{label}</span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+
+            <div className="space-y-3 border-t border-border-hairline pt-4">
+              <div className="text-xs font-medium text-ink-muted">工作区模式</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  variant={mode === "real" ? "default" : "outline"}
+                  size="sm"
+                  disabled={switchingMode}
+                  onClick={() => void switchMode("real")}
+                >
+                  真实数据
+                </Button>
+                <Button
+                  variant={mode === "demo" ? "accent" : "outline"}
+                  size="sm"
+                  disabled={switchingMode}
+                  onClick={() => void switchMode("demo")}
+                >
+                  演示沙盒
+                </Button>
+              </div>
+              {mode === "demo" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={loading || switchingMode}
+                  onClick={() => void resetDemo()}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>重置演示数据</span>
+                </Button>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            aria-label="关闭错误提示"
-            onClick={clearError}
-            className="rounded p-0.5 text-rose-500 hover:bg-rose-100 hover:text-rose-700 cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      <main
-        className={cn(
-          "min-h-0 flex-1",
-          isStudioRoute ? "overflow-hidden" : "overflow-y-auto",
-        )}
-      >
-        <Outlet />
-      </main>
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+export function AppShell() {
+  return (
+    <HeaderSlotProvider>
+      <AppShellInner />
+    </HeaderSlotProvider>
   );
 }

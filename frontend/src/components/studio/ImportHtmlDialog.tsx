@@ -86,10 +86,10 @@ export function ImportHtmlDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-700">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-ink-secondary">
                 简历标题（可选）
               </label>
               <Input
@@ -98,8 +98,8 @@ export function ImportHtmlDialog({
                 placeholder="例如：后端实习导入稿"
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-700">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-ink-secondary">
                 目标岗位（可选）
               </label>
               <Input
@@ -111,7 +111,7 @@ export function ImportHtmlDialog({
           </div>
 
           <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-slate-700">
+            <label className="text-xs font-medium text-ink-secondary">
               HTML 内容
             </label>
             <div>
@@ -142,7 +142,7 @@ export function ImportHtmlDialog({
           />
 
           {error && (
-            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div className="rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative">
               {error}
             </div>
           )}

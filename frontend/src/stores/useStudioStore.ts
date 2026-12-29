@@ -51,6 +51,8 @@ export interface StudioHighlightRequest {
   nonce: number;
 }
 
+export type StudioZoomMode = "auto" | 0.75 | 0.9 | 1.0;
+
 export interface StudioState {
   resume: ResumeRecord | null;
   previewHtml: string;
@@ -67,7 +69,7 @@ export interface StudioState {
   loadError: string | null;
   undoStack: CanonicalResumeContent[];
   redoStack: CanonicalResumeContent[];
-  zoom: 0.75 | 0.9 | 1.0;
+  zoom: StudioZoomMode;
   saveSeq: number;
 
   loadResume: (resumeId: string) => Promise<void>;
@@ -92,7 +94,7 @@ export interface StudioState {
   updateSelectedNodeText: (label: string | undefined, text: string) => void;
   bindSelectedNodeClaim: (claimId: string | null) => void;
   setQaPages: (pages: QaPageMetric[]) => void;
-  setZoom: (zoom: 0.75 | 0.9 | 1.0) => void;
+  setZoom: (zoom: StudioZoomMode) => void;
   addComment: (req: CommentCreateRequest) => Promise<ResumeCommentRecord | null>;
   updateCommentStatus: (
     commentId: string,
@@ -122,7 +124,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   loadError: null,
   undoStack: [],
   redoStack: [],
-  zoom: 0.9,
+  zoom: "auto",
   saveSeq: 0,
 
   cancelPendingSaves: () => {

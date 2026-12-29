@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
-import { cn, formatShortDate } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import {
   registerWorkspaceResetHook,
   useWorkspaceStore,
@@ -54,7 +54,9 @@ import type {
   VerificationStatus,
 } from "@/types/api";
 
-const STATUS_OPTIONS: Array<"all" | VerificationStatus> = [
+type StatusFilter = "all" | VerificationStatus;
+
+const STATUS_OPTIONS: StatusFilter[] = [
   "all",
   "已确认",
   "待确认",
@@ -63,13 +65,13 @@ const STATUS_OPTIONS: Array<"all" | VerificationStatus> = [
 ];
 
 const RESPONSIBILITY_OPTIONS: ResponsibilityLevel[] = [
-  "参与",
-  "负责模块",
-  "主导方案或交付",
   "项目负责人",
+  "主导方案或交付",
+  "负责模块",
+  "参与",
 ];
 
-const ALLOWED_USE_CHOICES = ["简历", "面试", "自我介绍", "投递表"];
+const ALLOWED_USE_CHOICES = ["简历", "面试", "自我介绍", "不对外展示"];
 
 const STATUS_BADGE_VARIANT: Record<VerificationStatus, BadgeProps["variant"]> = {
   已确认: "success",
@@ -114,7 +116,7 @@ function emptyDraft(): ClaimDraft {
     result: "",
     boundary: "",
     riskNotesText: "",
-    lastVerified: "",
+    lastVerified: new Date().toISOString().slice(0, 10),
   };
 }
 
@@ -148,24 +150,24 @@ function splitLines(text: string): string[] {
 
 function splitTags(text: string): string[] {
   return text
-    .split(/[,，]/)
-    .map((item) => item.trim())
+    .split(/[,，\s]+/)
+    .map((t) => t.trim())
     .filter(Boolean);
 }
 
 function draftToPayload(draft: ClaimDraft): ClaimWriteInput {
   return {
-    id: draft.id.trim() || undefined,
-    category: draft.category.trim(),
+    ...(draft.id.trim() ? { id: draft.id.trim() } : {}),
+    category: draft.category.trim() || "未分类",
     tags: splitTags(draft.tagsText),
     source_fact: draft.sourceFact.trim(),
     candidate_wording: draft.candidateWording.trim(),
     sources: draft.sources
       .map((s) => ({
-        type: s.type.trim() || "note",
+        type: s.type.trim() || "other",
         location: s.location.trim(),
         public: Boolean(s.public),
-        note: s.note?.trim() || null,
+        note: s.note?.trim() ?? "",
       }))
       .filter((s) => s.location.length > 0),
     responsibility_level: draft.responsibilityLevel,
@@ -183,6 +185,11 @@ function draftToPayload(draft: ClaimDraft): ClaimWriteInput {
   };
 }
 
+function formatShortDate(raw?: string | null): string {
+  if (!raw) return "—";
+  return raw.slice(0, 10);
+}
+
 export function LedgerPage() {
   const claims = useWorkspaceStore((s) => s.claims);
   const loading = useWorkspaceStore((s) => s.loading);
@@ -190,9 +197,7 @@ export function LedgerPage() {
   const upsertClaim = useWorkspaceStore((s) => s.upsertClaim);
   const deleteClaim = useWorkspaceStore((s) => s.deleteClaim);
 
-  const [statusFilter, setStatusFilter] = useState<"all" | VerificationStatus>(
-    "all",
-  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -448,7 +453,11 @@ export function LedgerPage() {
         title: `已成功导入 ${res.imported_count} 条事实（模式：${importMode === "merge" ? "合并" : "替换"}）`,
       });
     } catch (err) {
-      if (err instanceof ApiError && typeof err.payload === "object" && err.payload !== null) {
+      if (
+        err instanceof ApiError &&
+        typeof err.payload === "object" &&
+        err.payload !== null
+      ) {
         const errors = (err.payload as { errors?: unknown }).errors;
         if (Array.isArray(errors)) {
           setImportErrors(errors.map(String));
@@ -506,16 +515,48 @@ export function LedgerPage() {
     }));
   };
 
+  const summaryCells: Array<{
+    label: string;
+    value: number;
+    targetFilter: StatusFilter;
+    active: boolean;
+  }> = [
+    {
+      label: "全部条目",
+      value: counts.total,
+      targetFilter: "all",
+      active: statusFilter === "all",
+    },
+    {
+      label: "已确认",
+      value: counts.confirmed,
+      targetFilter: "已确认",
+      active: statusFilter === "已确认",
+    },
+    {
+      label: "待确认",
+      value: counts.pending,
+      targetFilter: "待确认",
+      active: statusFilter === "待确认",
+    },
+    {
+      label: "已过期 / 不采用",
+      value: counts.inactive,
+      targetFilter: "已过期",
+      active: statusFilter === "已过期" || statusFilter === "不采用",
+    },
+  ];
+
   return (
-    <div className="mx-auto max-w-[1280px] space-y-5 px-6 py-6">
-      {/* Page header */}
+    <div className="mx-auto max-w-[1260px] space-y-6 px-5 py-6 md:px-7 md:py-7">
+      {/* Page Header Row */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-ink">
             事实账本
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            所有简历条目的唯一事实源（Claim Ledger）：记录原始证据、责任边界与面试追问细节。
+          <p className="mt-1 text-[13px] text-ink-muted">
+            简历条目的唯一事实源（Claim Ledger）：记录原始证据、责任边界与面试追问细节。
           </p>
         </div>
 
@@ -555,27 +596,28 @@ export function LedgerPage() {
         </div>
       </div>
 
-      {/* Operation banner */}
+      {/* Operation Banner */}
       {banner && (
         <div
+          role="status"
           className={cn(
-            "rounded-lg border px-4 py-3 text-xs",
+            "rounded-[8px] border px-4 py-3 text-[13px]",
             banner.kind === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-800",
+              ? "border-positive-border bg-positive-soft text-positive"
+              : "border-negative-border bg-negative-soft text-negative",
           )}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2">
               {banner.kind === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               ) : (
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               )}
               <div>
                 <div className="font-medium">{banner.title}</div>
                 {banner.details && banner.details.length > 0 && (
-                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed">
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs leading-relaxed">
                     {banner.details.map((line, idx) => (
                       <li key={idx}>{line}</li>
                     ))}
@@ -586,7 +628,7 @@ export function LedgerPage() {
             <button
               type="button"
               onClick={() => setBanner(null)}
-              className="text-[11px] underline-offset-2 hover:underline cursor-pointer"
+              className="shrink-0 text-xs font-medium underline-offset-2 hover:underline cursor-pointer"
             >
               收起
             </button>
@@ -594,37 +636,37 @@ export function LedgerPage() {
         </div>
       )}
 
-      {/* Summary strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          { label: "全部条目", value: counts.total, tone: "text-slate-900" },
-          { label: "已确认", value: counts.confirmed, tone: "text-emerald-700" },
-          { label: "待确认", value: counts.pending, tone: "text-amber-700" },
-          { label: "已过期 / 不采用", value: counts.inactive, tone: "text-slate-600" },
-        ].map((metric) => (
+      {/* Unified 4-Cell Hairline-Divided Evidence Readiness Strip */}
+      <div className="grid grid-cols-2 divide-y divide-border-hairline overflow-hidden rounded-[8px] border border-border-hairline bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {summaryCells.map((cell) => (
           <div
-            key={metric.label}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-xs"
+            key={cell.label}
+            onClick={() => setStatusFilter(cell.targetFilter)}
+            className={cn(
+              "relative cursor-pointer px-5 py-4 transition-colors hover:bg-surface-raised",
+              cell.active && "bg-surface-raised/70",
+            )}
           >
-            <div className="text-[11px] font-medium text-slate-500">
-              {metric.label}
+            <div className="text-xs font-medium text-ink-muted">
+              {cell.label}
             </div>
-            <div
-              className={cn(
-                "mt-1 text-2xl font-semibold tracking-tight tabular-nums",
-                metric.tone,
-              )}
-            >
-              {metric.value}
+            <div className="mt-1.5 text-[28px] font-normal leading-none tracking-tight text-ink tabular-nums">
+              {cell.value}
             </div>
+            {cell.active && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[2px] bg-brand"
+              />
+            )}
           </div>
         ))}
       </div>
 
-      {/* Filters toolbar */}
+      {/* Filter & Search Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-slate-100/80 p-0.5"
+          className="inline-flex flex-wrap items-center gap-1"
           role="group"
           aria-label="按核验状态筛选"
         >
@@ -638,10 +680,10 @@ export function LedgerPage() {
                 aria-pressed={active}
                 onClick={() => setStatusFilter(status)}
                 className={cn(
-                  "rounded px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
+                  "h-8 rounded-[6px] px-3 text-[13px] font-medium transition-colors cursor-pointer",
                   active
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900",
+                    ? "bg-surface-active text-ink"
+                    : "text-ink-muted hover:bg-surface-raised hover:text-ink",
                 )}
               >
                 {label}
@@ -652,7 +694,7 @@ export function LedgerPage() {
 
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="h-8 w-36 text-xs" aria-label="按分类筛选">
+            <SelectTrigger className="h-8 w-36 text-[13px]" aria-label="按分类筛选">
               <SelectValue placeholder="全部分类" />
             </SelectTrigger>
             <SelectContent>
@@ -666,125 +708,131 @@ export function LedgerPage() {
           </Select>
 
           <div className="relative w-full min-w-[220px] max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索 ID、标签、事实或边界..."
-              className="h-8 pl-8 text-xs"
+              className="h-8 pl-8 text-[13px]"
             />
           </div>
         </div>
       </div>
 
-      {/* Claims table */}
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-medium text-slate-500">
-                <th className="w-40 px-4 py-2.5">编号 / 分类</th>
-                <th className="px-4 py-2.5">候选表述与原始事实</th>
-                <th className="w-32 px-4 py-2.5">责任层级</th>
-                <th className="w-24 px-4 py-2.5">核验状态</th>
-                <th className="w-44 px-4 py-2.5">标签</th>
-                <th className="w-28 px-4 py-2.5 text-right">最近核验</th>
+      {/* Editorial Rule-Divided Claims Table (no header fill band, no zebra striping) */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-border-hairline text-xs font-medium text-ink-muted">
+              <th className="w-44 py-2.5 pr-4 font-medium">编号 / 分类</th>
+              <th className="py-2.5 pr-5 font-medium">候选表述与原始事实</th>
+              <th className="w-32 py-2.5 pr-4 font-medium">责任层级</th>
+              <th className="w-24 py-2.5 pr-4 font-medium">核验状态</th>
+              <th className="w-44 py-2.5 pr-4 font-medium">标签</th>
+              <th className="w-28 py-2.5 text-right font-medium">最近核验</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-rule">
+            {loading && claims.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="py-14 text-center text-[13px] text-ink-muted"
+                >
+                  正在加载事实账本...
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading && claims.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-12 text-center text-xs text-slate-400"
-                  >
-                    正在加载事实账本...
+            ) : filteredClaims.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="py-14 text-center text-[13px] text-ink-muted"
+                >
+                  {claims.length === 0
+                    ? "当前工作区暂无事实条目，点击右上角「新增事实」开始录入。"
+                    : "没有符合当前筛选条件的事实条目。"}
+                </td>
+              </tr>
+            ) : (
+              filteredClaims.map((claim) => (
+                <tr
+                  key={claim.id}
+                  tabIndex={0}
+                  onClick={() => openEditDrawer(claim)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openEditDrawer(claim);
+                    }
+                  }}
+                  className="group cursor-pointer transition-colors hover:bg-surface-raised focus-visible:bg-brand-soft/45 focus-visible:outline-none"
+                >
+                  <td className="py-3.5 pr-4 align-top">
+                    <div className="whitespace-nowrap font-mono text-[13px] font-medium text-brand">
+                      {claim.id}
+                    </div>
+                    <div className="mt-1 text-xs text-ink-muted">
+                      {claim.category || "未分类"}
+                    </div>
+                  </td>
+                  <td className="py-3.5 pr-5 align-top">
+                    <div className="line-clamp-2 text-[14px] font-medium leading-snug text-ink">
+                      {claim.candidate_wording}
+                    </div>
+                    <div className="mt-1 line-clamp-1 text-[13px] text-ink-muted">
+                      {claim.source_fact}
+                    </div>
+                  </td>
+                  <td className="py-3.5 pr-4 align-top">
+                    <span className="text-[13px] text-ink-secondary">
+                      {claim.responsibility_level}
+                    </span>
+                  </td>
+                  <td className="py-3.5 pr-4 align-top">
+                    <Badge variant={STATUS_BADGE_VARIANT[claim.verification_status]}>
+                      {claim.verification_status}
+                    </Badge>
+                  </td>
+                  <td className="py-3.5 pr-4 align-top">
+                    <div className="flex flex-wrap gap-1.5">
+                      {claim.tags.length === 0 ? (
+                        <span className="text-xs text-ink-faint">—</span>
+                      ) : (
+                        claim.tags.slice(0, 3).map((tag) => (
+                          <Badge
+                            key={tag}
+                            variant="outline"
+                            className="border-border-hairline px-2 py-0.5 text-xs font-normal text-ink-secondary"
+                          >
+                            {tag}
+                          </Badge>
+                        ))
+                      )}
+                      {claim.tags.length > 3 && (
+                        <span className="self-center text-xs tabular-nums text-ink-muted">
+                          +{claim.tags.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3.5 text-right align-top">
+                    <span className="whitespace-nowrap tabular-nums text-[13px] text-ink-muted">
+                      {formatShortDate(claim.last_verified)}
+                    </span>
                   </td>
                 </tr>
-              ) : filteredClaims.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-12 text-center text-xs text-slate-500"
-                  >
-                    {claims.length === 0
-                      ? "当前工作区暂无事实条目，点击右上角「新增事实」开始录入。"
-                      : "没有符合当前筛选条件的事实条目。"}
-                  </td>
-                </tr>
-              ) : (
-                filteredClaims.map((claim) => (
-                  <tr
-                    key={claim.id}
-                    tabIndex={0}
-                    onClick={() => openEditDrawer(claim)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        openEditDrawer(claim);
-                      }
-                    }}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/90 focus-visible:bg-brand-soft/40 focus-visible:outline-none"
-                  >
-                    <td className="px-4 py-3 align-top">
-                      <div className="font-mono text-xs font-medium text-brand">
-                        {claim.id}
-                      </div>
-                      <div className="mt-1 text-[11px] text-slate-500">
-                        {claim.category || "未分类"}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="line-clamp-2 text-[13px] font-medium leading-snug text-slate-900">
-                        {claim.candidate_wording}
-                      </div>
-                      <div className="mt-1 line-clamp-1 text-xs text-slate-500">
-                        {claim.source_fact}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <span className="text-xs text-slate-700">
-                        {claim.responsibility_level}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <Badge variant={STATUS_BADGE_VARIANT[claim.verification_status]}>
-                        {claim.verification_status}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex flex-wrap gap-1">
-                        {claim.tags.length === 0 ? (
-                          <span className="text-[11px] text-slate-300">—</span>
-                        ) : (
-                          claim.tags.slice(0, 3).map((tag) => (
-                            <Badge
-                              key={tag}
-                              variant="outline"
-                              className="px-1.5 py-0 text-[11px] font-normal text-slate-600"
-                            >
-                              {tag}
-                            </Badge>
-                          ))
-                        )}
-                        {claim.tags.length > 3 && (
-                          <span className="self-center text-[11px] tabular-nums text-slate-400">
-                            +{claim.tags.length - 3}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right align-top">
-                      <span className="tabular-nums text-xs text-slate-500">
-                        {formatShortDate(claim.last_verified)}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Quiet table summary footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline pt-3 text-xs text-ink-muted">
+        <span className="tabular-nums">
+          当前显示 {filteredClaims.length} / {claims.length} 条事实记录
+        </span>
+        <span>点击任意一行可展开编辑原始证据、责任边界与面试追问细节</span>
       </div>
 
       {/* Slide-over Claim Editor Drawer */}
@@ -808,16 +856,19 @@ export function LedgerPage() {
 
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
             {drawerError && (
-              <div className="flex items-center gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-[13px] text-negative"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{drawerError}</span>
               </div>
             )}
 
             {/* Metadata grid */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   编号（ID）
                 </label>
                 <Input
@@ -826,24 +877,25 @@ export function LedgerPage() {
                   onChange={(e) => setDraft((p) => ({ ...p, id: e.target.value }))}
                   placeholder="留空自动生成"
                   className={cn(
-                    "font-mono text-xs",
-                    !isNewClaim && "bg-slate-50 text-slate-600",
+                    "font-mono text-[13px]",
+                    !isNewClaim && "bg-surface-raised text-ink-muted",
                   )}
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">分类</label>
+                <label className="text-xs font-medium text-ink-secondary">
+                  分类
+                </label>
                 <Input
                   value={draft.category}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, category: e.target.value }))
                   }
                   placeholder="如：项目 / 实习 / 竞赛"
-                  className="text-xs"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   核验状态
                 </label>
                 <Select
@@ -855,22 +907,22 @@ export function LedgerPage() {
                     }))
                   }
                 >
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {(["已确认", "待确认", "已过期", "不采用"] as VerificationStatus[]).map(
-                      (status) => (
-                        <SelectItem key={status} value={status}>
-                          {status}
-                        </SelectItem>
-                      ),
-                    )}
+                    {(
+                      ["已确认", "待确认", "已过期", "不采用"] as VerificationStatus[]
+                    ).map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {status}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   责任层级
                 </label>
                 <Select
@@ -882,7 +934,7 @@ export function LedgerPage() {
                     }))
                   }
                 >
-                  <SelectTrigger className="text-xs">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -895,7 +947,7 @@ export function LedgerPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   最近核验日期
                 </label>
                 <Input
@@ -904,11 +956,11 @@ export function LedgerPage() {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, lastVerified: e.target.value }))
                   }
-                  className="tabular-nums text-xs"
+                  className="tabular-nums"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   标签（逗号分隔）
                 </label>
                 <Input
@@ -917,13 +969,14 @@ export function LedgerPage() {
                     setDraft((p) => ({ ...p, tagsText: e.target.value }))
                   }
                   placeholder="RAG, FastAPI, 缓存"
-                  className="text-xs"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-medium text-slate-700">允许用途</div>
+              <div className="text-xs font-medium text-ink-secondary">
+                允许用途
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {ALLOWED_USE_CHOICES.map((choice) => {
                   const active = draft.allowedUses.includes(choice);
@@ -933,10 +986,10 @@ export function LedgerPage() {
                       type="button"
                       onClick={() => toggleAllowedUse(choice)}
                       className={cn(
-                        "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                        "rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                         active
                           ? "border-brand-border bg-brand-soft text-brand"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                          : "border-border-control bg-white text-ink-secondary hover:bg-surface-raised",
                       )}
                     >
                       {choice}
@@ -949,9 +1002,9 @@ export function LedgerPage() {
             <Separator />
 
             {/* Core wording */}
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   原始事实（source_fact）
                 </label>
                 <Textarea
@@ -960,12 +1013,12 @@ export function LedgerPage() {
                     setDraft((p) => ({ ...p, sourceFact: e.target.value }))
                   }
                   placeholder="完整记录当时的背景、动作、真实数字和证据来源。"
-                  className="min-h-[80px] text-xs"
+                  className="min-h-[84px]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   候选表述（candidate_wording）
                 </label>
                 <Textarea
@@ -977,12 +1030,12 @@ export function LedgerPage() {
                     }))
                   }
                   placeholder="可安全写入简历的精炼表述，不夸大个人职责或指标。"
-                  className="min-h-[72px] text-xs"
+                  className="min-h-[76px]"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700">
+                <label className="text-xs font-medium text-ink-secondary">
                   责任边界（boundary）
                 </label>
                 <Textarea
@@ -991,7 +1044,7 @@ export function LedgerPage() {
                     setDraft((p) => ({ ...p, boundary: e.target.value }))
                   }
                   placeholder="明确哪些部分由本人完成、哪些部分不属于本人职责。"
-                  className="min-h-[60px] text-xs"
+                  className="min-h-[64px]"
                 />
               </div>
             </div>
@@ -1000,11 +1053,11 @@ export function LedgerPage() {
 
             {/* Interview details */}
             <div className="space-y-3">
-              <div className="text-xs font-semibold text-slate-800">
+              <div className="text-[13px] font-semibold text-ink">
                 面试追问细节（每行一条）
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-600">
+                <label className="text-xs font-medium text-ink-muted">
                   关键决策（decisions）
                 </label>
                 <Textarea
@@ -1012,35 +1065,41 @@ export function LedgerPage() {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, decisionsText: e.target.value }))
                   }
-                  className="min-h-[60px] text-xs"
+                  className="min-h-[64px]"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-600">
+                <label className="text-xs font-medium text-ink-muted">
                   难点与卡点（difficulties）
                 </label>
                 <Textarea
                   value={draft.difficultiesText}
                   onChange={(e) =>
-                    setDraft((p) => ({ ...p, difficultiesText: e.target.value }))
+                    setDraft((p) => ({
+                      ...p,
+                      difficultiesText: e.target.value,
+                    }))
                   }
-                  className="min-h-[60px] text-xs"
+                  className="min-h-[64px]"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-600">
+                <label className="text-xs font-medium text-ink-muted">
                   验证方式（verification）
                 </label>
                 <Textarea
                   value={draft.verificationText}
                   onChange={(e) =>
-                    setDraft((p) => ({ ...p, verificationText: e.target.value }))
+                    setDraft((p) => ({
+                      ...p,
+                      verificationText: e.target.value,
+                    }))
                   }
-                  className="min-h-[60px] text-xs"
+                  className="min-h-[64px]"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-600">
+                <label className="text-xs font-medium text-ink-muted">
                   阶段结果（result）
                 </label>
                 <Input
@@ -1048,7 +1107,6 @@ export function LedgerPage() {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, result: e.target.value }))
                   }
-                  className="text-xs"
                 />
               </div>
             </div>
@@ -1058,7 +1116,7 @@ export function LedgerPage() {
             {/* Sources */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-semibold text-slate-800">
+                <div className="text-[13px] font-semibold text-ink">
                   证据来源（sources）
                 </div>
                 <Button
@@ -1072,7 +1130,7 @@ export function LedgerPage() {
                 </Button>
               </div>
               {draft.sources.length === 0 ? (
-                <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/70 px-3 py-3 text-xs text-slate-400">
+                <div className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-3 py-3 text-xs text-ink-muted">
                   暂未添加来源记录。
                 </div>
               ) : (
@@ -1080,7 +1138,7 @@ export function LedgerPage() {
                   {draft.sources.map((source, idx) => (
                     <div
                       key={idx}
-                      className="space-y-2 rounded-md border border-slate-200 bg-slate-50/60 p-3"
+                      className="space-y-2 rounded-[8px] bg-surface-raised p-3"
                     >
                       <div className="grid grid-cols-[110px_1fr_auto] items-center gap-2">
                         <Input
@@ -1106,7 +1164,7 @@ export function LedgerPage() {
                           aria-label="移除来源"
                           onClick={() => removeSource(idx)}
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-slate-400" />
+                          <Trash2 className="h-3.5 w-3.5 text-ink-muted" />
                         </Button>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -1116,16 +1174,16 @@ export function LedgerPage() {
                             updateSource(idx, { note: e.target.value })
                           }
                           placeholder="说明备注（可选）"
-                          className="h-7 text-[11px]"
+                          className="h-8 text-xs"
                         />
-                        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                        <label className="flex shrink-0 items-center gap-1.5 text-xs text-ink-secondary cursor-pointer">
                           <input
                             type="checkbox"
                             checked={source.public}
                             onChange={(e) =>
                               updateSource(idx, { public: e.target.checked })
                             }
-                            className="rounded border-slate-300 text-brand"
+                            className="rounded border-border-control accent-[#185E70]"
                           />
                           <span>公开</span>
                         </label>
@@ -1137,7 +1195,7 @@ export function LedgerPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-700">
+              <label className="text-xs font-medium text-ink-secondary">
                 风险备注（risk_notes，每行一条）
               </label>
               <Textarea
@@ -1145,7 +1203,7 @@ export function LedgerPage() {
                 onChange={(e) =>
                   setDraft((p) => ({ ...p, riskNotesText: e.target.value }))
                 }
-                className="min-h-[56px] text-xs"
+                className="min-h-[60px]"
               />
             </div>
 
@@ -1154,13 +1212,13 @@ export function LedgerPage() {
               <>
                 <Separator />
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-800">
+                  <div className="text-[13px] font-semibold text-ink">
                     简历引用位置
                   </div>
                   {loadingRefs ? (
-                    <div className="text-xs text-slate-400">正在查询引用...</div>
+                    <div className="text-xs text-ink-muted">正在查询引用...</div>
                   ) : references.length === 0 ? (
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-ink-muted">
                       当前未被任何简历引用。
                     </div>
                   ) : (
@@ -1169,17 +1227,17 @@ export function LedgerPage() {
                         <Link
                           key={`${ref.resume_id}-${ref.node_id}-${idx}`}
                           to={`/studio/${ref.resume_id}`}
-                          className="flex items-start justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs transition-colors hover:border-brand-border hover:bg-brand-soft/40"
+                          className="flex items-start justify-between gap-3 rounded-[8px] border border-border-hairline bg-white px-3 py-2.5 text-xs transition-colors hover:border-brand-border hover:bg-brand-soft/40"
                         >
                           <div className="min-w-0">
-                            <div className="font-medium text-slate-900">
+                            <div className="font-medium text-ink">
                               {ref.resume_title}
                             </div>
-                            <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                            <div className="mt-0.5 truncate font-mono text-xs text-ink-muted">
                               {ref.node_id}
                             </div>
                           </div>
-                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                          <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-muted" />
                         </Link>
                       ))}
                     </div>
@@ -1191,8 +1249,9 @@ export function LedgerPage() {
 
           <SheetFooter>
             <div>
-              {!isNewClaim && editingId && (
-                confirmDelete ? (
+              {!isNewClaim &&
+                editingId &&
+                (confirmDelete ? (
                   <div className="flex items-center gap-1.5">
                     <Button
                       variant="destructive"
@@ -1214,14 +1273,13 @@ export function LedgerPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    className="text-negative hover:bg-negative-soft hover:text-negative"
                     onClick={() => setConfirmDelete(true)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>删除</span>
                   </Button>
-                )
-              )}
+                ))}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -1255,15 +1313,15 @@ export function LedgerPage() {
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100/80 p-0.5">
+              <div className="inline-flex items-center gap-1 rounded-[6px] border border-border-hairline bg-surface-muted p-0.5">
                 <button
                   type="button"
                   onClick={() => setImportMode("merge")}
                   className={cn(
-                    "rounded px-2.5 py-1 text-xs font-medium cursor-pointer",
+                    "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                     importMode === "merge"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600",
+                      ? "bg-white text-ink"
+                      : "text-ink-muted hover:text-ink",
                   )}
                 >
                   合并（保留现有）
@@ -1272,10 +1330,10 @@ export function LedgerPage() {
                   type="button"
                   onClick={() => setImportMode("replace")}
                   className={cn(
-                    "rounded px-2.5 py-1 text-xs font-medium cursor-pointer",
+                    "rounded-[4px] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                     importMode === "replace"
-                      ? "bg-white text-rose-700 shadow-xs"
-                      : "text-slate-600",
+                      ? "bg-white text-negative"
+                      : "text-ink-muted hover:text-ink",
                   )}
                 >
                   全量替换
@@ -1313,9 +1371,9 @@ export function LedgerPage() {
             />
 
             {importErrors.length > 0 && (
-              <div className="max-h-36 overflow-y-auto rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <div className="max-h-36 overflow-y-auto rounded-[6px] border border-negative-border bg-negative-soft p-3 text-xs text-negative">
                 <div className="font-medium">导入校验未通过：</div>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   {importErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}

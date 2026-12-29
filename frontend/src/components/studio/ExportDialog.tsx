@@ -140,7 +140,7 @@ export function ExportDialog({
           <DialogTitle className="flex items-center gap-2">
             <Download className="h-4 w-4 text-brand" />
             <span>导出简历</span>
-            <Badge variant="outline" className="text-[11px] font-normal">
+            <Badge variant="outline" className="font-normal">
               {AUDIENCE_LABELS[resume.audience]}
             </Badge>
           </DialogTitle>
@@ -153,10 +153,10 @@ export function ExportDialog({
           {!blockedReport && !result && (blockerCount > 0 || warningCount > 0) && (
             <div
               className={cn(
-                "flex items-center gap-2 rounded-md border px-3 py-2 text-xs",
+                "flex items-center gap-2 rounded-[8px] border px-3.5 py-2.5 text-[13px]",
                 blockerCount > 0
-                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                  : "border-amber-200 bg-amber-50 text-amber-800",
+                  ? "border-negative-border bg-negative-soft text-negative"
+                  : "border-warning-border bg-warning-soft text-warning",
               )}
             >
               {blockerCount > 0 ? (
@@ -171,8 +171,8 @@ export function ExportDialog({
           )}
 
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-700">导出格式</label>
-            <div className="grid grid-cols-3 gap-2">
+            <label className="text-[13px] font-medium text-ink">导出格式</label>
+            <div className="grid grid-cols-3 gap-2.5">
               {FORMAT_OPTIONS.map(({ value, label, desc, icon: Icon }) => {
                 const active = format === value;
                 return (
@@ -186,22 +186,22 @@ export function ExportDialog({
                       }
                     }}
                     className={cn(
-                      "flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-all cursor-pointer",
+                      "flex flex-col items-start gap-1.5 rounded-[8px] border p-3 text-left transition-colors cursor-pointer",
                       active
-                        ? "border-brand bg-brand-soft/50 ring-1 ring-brand/30"
-                        : "border-slate-200 bg-white hover:bg-slate-50",
+                        ? "border-brand bg-brand-soft/45"
+                        : "border-border-hairline bg-white hover:bg-surface-raised",
                     )}
                   >
                     <Icon
                       className={cn(
                         "h-4 w-4",
-                        active ? "text-brand" : "text-slate-500",
+                        active ? "text-brand" : "text-ink-muted",
                       )}
                     />
-                    <span className="text-xs font-semibold text-slate-900">
+                    <span className="text-[13px] font-semibold text-ink">
                       {label}
                     </span>
-                    <span className="text-[11px] leading-snug text-slate-500">
+                    <span className="text-xs leading-snug text-ink-muted">
                       {desc}
                     </span>
                   </button>
@@ -211,21 +211,21 @@ export function ExportDialog({
           </div>
 
           {format === "latex" && (
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
-              <div className="text-xs font-medium text-slate-700">
+            <div className="space-y-2 rounded-[8px] bg-surface-raised p-3.5">
+              <div className="text-xs font-medium text-ink-secondary">
                 选择 LaTeX 母版
               </div>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {LATEX_TEMPLATES.map((tpl) => {
                   const active = latexTemplateId === tpl.id;
                   return (
                     <label
                       key={tpl.id}
                       className={cn(
-                        "flex cursor-pointer items-start gap-2 rounded-md border p-2 transition-colors",
+                        "flex cursor-pointer items-start gap-2 rounded-[6px] border p-2.5 transition-colors",
                         active
                           ? "border-brand bg-white"
-                          : "border-slate-200 bg-white/70 hover:bg-white",
+                          : "border-border-hairline bg-white/80 hover:bg-white",
                       )}
                     >
                       <input
@@ -239,13 +239,13 @@ export function ExportDialog({
                             clearOutcome();
                           }
                         }}
-                        className="mt-0.5 accent-[#2458B8]"
+                        className="mt-0.5 accent-[#185E70]"
                       />
                       <div>
-                        <div className="text-xs font-medium text-slate-900">
+                        <div className="text-xs font-medium text-ink">
                           {tpl.name}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="mt-0.5 text-[11px] leading-snug text-ink-muted">
                           {tpl.desc}
                         </div>
                       </div>
@@ -257,8 +257,8 @@ export function ExportDialog({
           )}
 
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-700">导出模式</label>
-            <div className="grid grid-cols-2 gap-2">
+            <label className="text-[13px] font-medium text-ink">导出模式</label>
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -268,14 +268,16 @@ export function ExportDialog({
                   }
                 }}
                 className={cn(
-                  "rounded-md border px-3 py-2 text-left transition-colors cursor-pointer",
+                  "rounded-[8px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                   mode === "final"
-                    ? "border-brand bg-brand-soft/50 text-brand"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                    ? "border-brand bg-brand-soft/45 text-ink"
+                    : "border-border-hairline bg-white text-ink-secondary hover:bg-surface-raised",
                 )}
               >
-                <div className="text-xs font-semibold">正式投递版</div>
-                <div className="text-[11px] opacity-80">严格通过门禁校验</div>
+                <div className="text-[13px] font-semibold">正式投递版</div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  严格通过门禁校验
+                </div>
               </button>
               <button
                 type="button"
@@ -286,22 +288,26 @@ export function ExportDialog({
                   }
                 }}
                 className={cn(
-                  "rounded-md border px-3 py-2 text-left transition-colors cursor-pointer",
+                  "rounded-[8px] border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                   mode === "draft"
-                    ? "border-amber-400 bg-amber-50 text-amber-900"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                    ? "border-warning-border bg-warning-soft text-warning"
+                    : "border-border-hairline bg-white text-ink-secondary hover:bg-surface-raised",
                 )}
               >
-                <div className="text-xs font-semibold">内部草稿版 (-DRAFT)</div>
-                <div className="text-[11px] opacity-80">跳过阻断供内部审阅</div>
+                <div className="text-[13px] font-semibold">
+                  内部草稿版 (-DRAFT)
+                </div>
+                <div className="mt-0.5 text-xs opacity-85">
+                  跳过阻断供内部审阅
+                </div>
               </button>
             </div>
           </div>
 
           {blockedReport && (
-            <div className="space-y-2.5 rounded-lg border border-rose-200 bg-rose-50/90 p-3">
+            <div className="space-y-2.5 rounded-[8px] border border-negative-border bg-negative-soft p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-800">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-negative">
                   <ShieldAlert className="h-4 w-4 shrink-0" />
                   <span>
                     正式导出被门禁阻断（{blockedReport.blocker_count} 项阻断）
@@ -312,7 +318,7 @@ export function ExportDialog({
                   variant="outline"
                   disabled={exporting}
                   onClick={() => void executeExport("draft")}
-                  className="border-rose-300 bg-white text-rose-700 hover:bg-rose-50"
+                  className="border-negative-border bg-white text-negative hover:bg-negative-soft"
                 >
                   改导出草稿版
                 </Button>
@@ -321,21 +327,22 @@ export function ExportDialog({
                 {blockedReport.issues.map((issue, idx) => (
                   <li
                     key={`${issue.code}-${issue.node_id}-${idx}`}
-                    className="flex items-start justify-between gap-2 rounded border border-rose-200/80 bg-white px-2.5 py-2 text-xs"
+                    className="flex items-start justify-between gap-2 rounded-[6px] border border-negative-border bg-white px-3 py-2 text-xs"
                   >
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-1.5">
                         <Badge
-                          variant={issue.severity === "blocker" ? "danger" : "warning"}
-                          className="px-1.5 py-0 text-[10px]"
+                          variant={
+                            issue.severity === "blocker" ? "danger" : "warning"
+                          }
                         >
                           {issue.severity === "blocker" ? "阻断" : "告警"}
                         </Badge>
-                        <span className="truncate font-mono text-[10px] text-slate-400">
+                        <span className="truncate font-mono text-[11px] text-ink-muted">
                           {issue.node_id}
                         </span>
                       </div>
-                      <p className="text-slate-800">{issue.message}</p>
+                      <p className="text-[13px] text-ink">{issue.message}</p>
                     </div>
                     <Button
                       size="xs"
@@ -356,22 +363,22 @@ export function ExportDialog({
           )}
 
           {errorMessage && !blockedReport && (
-            <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <div className="rounded-[6px] border border-negative-border bg-negative-soft px-3.5 py-2.5 text-[13px] text-negative">
               {errorMessage}
             </div>
           )}
 
           {result && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+            <div className="flex items-center justify-between gap-3 rounded-[8px] border border-positive-border bg-positive-soft p-3.5">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-positive">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>导出成功</span>
-                  <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                  <Badge variant="success">
                     {result.mode === "draft" ? "草稿版" : "正式版"}
                   </Badge>
                 </div>
-                <p className="truncate font-mono text-xs text-emerald-900">
+                <p className="truncate font-mono text-xs text-ink">
                   {result.filename}
                 </p>
               </div>

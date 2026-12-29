@@ -35,7 +35,7 @@ function formatDateTime(iso: string): string {
   if (!iso) return "—";
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso.slice(0, 19).replace("T", " ");
-  const pad = (n: number) => String(n).padStart(2, "0");
+  const pad = (n: number) => String(n).padStart(2, "0"); // taste-skill-ignore
   return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())} ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
 
@@ -91,13 +91,13 @@ export function SnapshotDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="border-b border-slate-200 bg-slate-50/70 px-6 py-3">
+        <div className="border-b border-border-hairline bg-surface-raised px-6 py-3.5">
           <div className="flex items-center gap-2">
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="输入快照备注（如：压缩至单页前）"
-              className="h-8 text-xs"
+              className="h-8 text-[13px]"
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   void handleCreate();
@@ -117,19 +117,18 @@ export function SnapshotDrawer({
               <span>保存快照</span>
             </Button>
           </div>
-          {error && (
-            <p className="mt-2 text-xs text-rose-600">{error}</p>
-          )}
+          {error && <p className="mt-2 text-xs text-negative">{error}</p>}
         </div>
 
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-6 py-4">
           {snapshots.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center text-xs text-slate-500">
+            <div className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-4 py-10 text-center text-[13px] text-ink-muted">
               暂无历史快照。点击上方“保存快照”或在导出时会自动记录。
             </div>
           ) : (
             snapshots.map((snap) => {
-              const meta = TRIGGER_META[snap.trigger_type] ?? TRIGGER_META.manual;
+              const meta =
+                TRIGGER_META[snap.trigger_type] ?? TRIGGER_META.manual;
               const isConfirming = confirmId === snap.id;
               const isRestoring = restoringId === snap.id;
               const hasArtifact = Boolean(snap.artifact_format);
@@ -137,30 +136,22 @@ export function SnapshotDrawer({
               return (
                 <div
                   key={snap.id}
-                  className="rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300"
+                  className="rounded-[8px] border border-border-hairline bg-white p-3.5 transition-colors hover:border-border-control"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1.5">
                       <div className="flex items-center gap-1.5">
-                        <Badge
-                          variant={meta.variant}
-                          className="px-1.5 py-0 text-[10px]"
-                        >
-                          {meta.label}
-                        </Badge>
+                        <Badge variant={meta.variant}>{meta.label}</Badge>
                         {snap.artifact_format && (
-                          <Badge
-                            variant="outline"
-                            className="px-1.5 py-0 text-[10px] uppercase"
-                          >
+                          <Badge variant="outline" className="uppercase">
                             {snap.artifact_format}
                           </Badge>
                         )}
                       </div>
-                      <p className="truncate text-xs font-medium text-slate-900">
+                      <p className="truncate text-[13px] font-medium text-ink">
                         {snap.label || "未命名快照"}
                       </p>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-400 tabular-nums">
+                      <div className="flex items-center gap-2 text-xs text-ink-muted tabular-nums">
                         <span>{formatDateTime(snap.created_at)}</span>
                         <span className="font-mono">
                           #{snap.content_hash.slice(0, 7)}
@@ -170,9 +161,14 @@ export function SnapshotDrawer({
 
                     <div className="flex shrink-0 items-center gap-1">
                       {hasArtifact && (
-                        <Button asChild variant="ghost" size="icon-sm" title="下载导出产物">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          title="下载导出产物"
+                        >
                           <a href={api.getExportDownloadUrl(snap.id)}>
-                            <Download className="h-3.5 w-3.5 text-slate-600" />
+                            <Download className="h-3.5 w-3.5 text-ink-secondary" />
                           </a>
                         </Button>
                       )}

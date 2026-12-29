@@ -15,22 +15,19 @@ const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[1px]",
-      className,
-    )}
+    className={cn("fixed inset-0 z-50 bg-[#141517]/28 transition-opacity", className)}
     {...props}
   />
 ));
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col bg-white shadow-2xl border-slate-200 outline-none",
+  "elevation-float fixed z-50 flex flex-col bg-white border-border-hairline text-ink outline-none",
   {
     variants: {
       side: {
-        right: "inset-y-0 right-0 h-full w-full max-w-[540px] border-l",
-        left: "inset-y-0 left-0 h-full w-full max-w-[440px] border-r",
+        right: "inset-y-0 right-0 h-full w-full max-w-[560px] border-l",
+        left: "inset-y-0 left-0 h-full w-full max-w-[320px] border-r",
         top: "inset-x-0 top-0 border-b",
         bottom: "inset-x-0 bottom-0 border-t",
       },
@@ -59,7 +56,7 @@ const SheetContent = React.forwardRef<
       {children}
       <SheetPrimitive.Close
         aria-label="关闭抽屉"
-        className="absolute right-4 top-4 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+        className="absolute right-4 top-4 rounded-[6px] p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 cursor-pointer"
       >
         <X className="h-4 w-4" />
       </SheetPrimitive.Close>
@@ -75,7 +72,7 @@ function SheetHeader({
   return (
     <div
       className={cn(
-        "flex flex-col space-y-1 border-b border-slate-200 px-6 py-4 pr-12",
+        "flex flex-col space-y-1 border-b border-border-hairline px-6 py-4 pr-12",
         className,
       )}
       {...props}
@@ -90,7 +87,7 @@ function SheetFooter({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-6 py-3",
+        "flex items-center justify-between gap-2 border-t border-border-hairline bg-surface-raised px-6 py-3.5",
         className,
       )}
       {...props}
@@ -104,7 +101,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("text-base font-semibold tracking-tight text-slate-900", className)}
+    className={cn("text-base font-semibold tracking-tight text-ink", className)}
     {...props}
   />
 ));
@@ -116,7 +113,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Description
     ref={ref}
-    className={cn("text-xs text-slate-500", className)}
+    className={cn("text-[13px] text-ink-muted", className)}
     {...props}
   />
 ));

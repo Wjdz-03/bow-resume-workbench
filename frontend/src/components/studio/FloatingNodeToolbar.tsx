@@ -24,10 +24,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  getNodeText,
-  type SelectedNodeInfo,
-} from "@/lib/previewProtocol";
+import { getNodeText, type SelectedNodeInfo } from "@/lib/previewProtocol";
 import { cn } from "@/lib/utils";
 import type {
   CanonicalResumeContent,
@@ -140,7 +137,6 @@ export function FloatingNodeToolbar({
     setClaimQuery("");
   }, [selectedNode?.nodeId]);
 
-  // Keep draft synchronized when user opens the inline editor popover.
   const openEditPopover = (open: boolean) => {
     if (open && selectedNode) {
       setEditLabel(nodeInfo?.label ?? "");
@@ -236,84 +232,75 @@ export function FloatingNodeToolbar({
     <div
       ref={refs.setFloating}
       style={floatingStyles}
-      className="z-40 flex items-center gap-1 rounded-lg border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-xs"
+      className="elevation-float z-40 flex items-center gap-1 rounded-[10px] border border-border-hairline bg-white p-1"
       role="toolbar"
       aria-label="节点浮动工具栏"
     >
-      <span
-        className="max-w-[140px] truncate px-1.5 font-mono text-[10px] text-slate-400"
-        title={selectedNode.nodeId}
-      >
-        {selectedNode.nodeId}
-      </span>
-
-      <div className="h-4 w-px bg-slate-200" />
-
       {/* 1. Inline Edit */}
       <Popover open={activePopover === "edit"} onOpenChange={openEditPopover}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
-            <Pencil className="h-3 w-3 text-brand" />
+          <Button variant="ghost" size="xs" className="gap-1.5 text-ink">
+            <Pencil className="h-3.5 w-3.5 text-brand" />
             <span>行内编辑</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-96 space-y-2.5 p-3" align="start">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-900">行内编辑</span>
-            <span className="font-mono text-[10px] text-slate-400">
+        <PopoverContent className="w-96 space-y-3 p-4" align="start">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-ink">行内编辑</span>
+            <span className="truncate font-mono text-xs text-ink-muted">
               {selectedNode.nodeId}
             </span>
           </div>
 
           {!nodeInfo?.editable ? (
-            <p className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+            <p className="rounded-[6px] border border-border-hairline bg-surface-raised px-3 py-2.5 text-xs leading-relaxed text-ink-muted">
               此节点为标题组合行，请在左侧「经历与项目」中编辑机构、岗位与时间。你仍可直接添加批注。
             </p>
           ) : (
             <>
               {nodeInfo.hasLabel && (
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-slate-600">
+                  <label className="text-xs font-medium text-ink-secondary">
                     加粗前缀标签（可选）
                   </label>
                   <Input
                     value={editLabel}
                     onChange={(e) => setEditLabel(e.target.value)}
-                    className="h-8 text-xs"
+                    className="h-8 text-[13px]"
                     placeholder="如：核心架构："
                   />
                 </div>
               )}
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-slate-600">
+                  <label className="text-xs font-medium text-ink-secondary">
                     正文内容
                   </label>
-                  <div className="flex items-center gap-0.5 rounded border border-slate-200 bg-slate-50 p-0.5">
+                  <div className="flex items-center gap-0.5 rounded-[5px] border border-border-hairline bg-surface-raised p-0.5">
                     <button
                       type="button"
                       title="加粗 (**文本**)"
                       onClick={() => applyFormat("**", "**", "重点文案")}
-                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
                     >
-                      <Bold className="h-3 w-3" />
+                      <Bold className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       title="行内代码 (`代码`)"
                       onClick={() => applyFormat("`", "`", "code")}
-                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
                     >
-                      <Code2 className="h-3 w-3" />
+                      <Code2 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       title="插入链接 ([文字](https://))"
                       onClick={() => applyFormat("[", "](https://)", "链接说明")}
-                      className="rounded p-1 text-slate-600 hover:bg-white hover:text-brand cursor-pointer"
+                      className="rounded p-1 text-ink-muted transition-colors hover:bg-white hover:text-brand cursor-pointer"
                     >
-                      <Link2 className="h-3 w-3" />
+                      <Link2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -321,7 +308,7 @@ export function FloatingNodeToolbar({
                   ref={textareaRef}
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
-                  className="min-h-[96px] text-xs leading-relaxed"
+                  className="min-h-[96px] text-[13px] leading-relaxed"
                 />
               </div>
 
@@ -342,25 +329,39 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
+      <div className="h-4 w-px bg-border-hairline" />
+
       {/* 2. Add Comment */}
       <Popover
         open={activePopover === "comment"}
         onOpenChange={(open) => setActivePopover(open ? "comment" : null)}
       >
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
-            <MessageSquarePlus className="h-3 w-3 text-amber-600" />
+          <Button variant="ghost" size="xs" className="gap-1.5 text-ink">
+            <MessageSquarePlus className="h-3.5 w-3.5 text-warning" />
             <span>添加意见</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-80 space-y-2.5 p-3" align="start">
-          <div className="text-xs font-semibold text-slate-900">添加审阅意见</div>
-          <div className="flex items-center gap-1">
+        <PopoverContent className="w-80 space-y-3 p-4" align="start">
+          <div className="text-[13px] font-semibold text-ink">添加审阅意见</div>
+          <div className="flex items-center gap-1.5">
             {(
               [
-                { value: "info", label: "意见", cls: "border-brand bg-brand-soft text-brand" },
-                { value: "warning", label: "告警", cls: "border-amber-300 bg-amber-50 text-amber-800" },
-                { value: "blocker", label: "阻断", cls: "border-rose-300 bg-rose-50 text-rose-700" },
+                {
+                  value: "info",
+                  label: "意见",
+                  cls: "border-brand-border bg-brand-soft text-brand",
+                },
+                {
+                  value: "warning",
+                  label: "告警",
+                  cls: "border-warning-border bg-warning-soft text-warning",
+                },
+                {
+                  value: "blocker",
+                  label: "阻断",
+                  cls: "border-negative-border bg-negative-soft text-negative",
+                },
               ] as const
             ).map((opt) => (
               <button
@@ -368,10 +369,10 @@ export function FloatingNodeToolbar({
                 type="button"
                 onClick={() => setCommentSeverity(opt.value)}
                 className={cn(
-                  "rounded border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
+                  "rounded-[5px] border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                   commentSeverity === opt.value
                     ? opt.cls
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                    : "border-border-control bg-white text-ink-secondary hover:bg-surface-raised",
                 )}
               >
                 {opt.label}
@@ -382,16 +383,16 @@ export function FloatingNodeToolbar({
             value={commentBody}
             onChange={(e) => setCommentBody(e.target.value)}
             placeholder="例如：补充具体的并发量边界或验证方式..."
-            className="min-h-[76px] text-xs"
+            className="min-h-[80px] text-[13px]"
           />
           <Input
             value={commentSuggested}
             onChange={(e) => setCommentSuggested(e.target.value)}
             placeholder="可选：建议替换文案"
-            className="h-8 text-xs"
+            className="h-8 text-[13px]"
           />
           {commentError && (
-            <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] text-rose-700">
+            <p className="rounded-[6px] border border-negative-border bg-negative-soft px-2.5 py-1.5 text-xs text-negative">
               {commentError}
             </p>
           )}
@@ -414,47 +415,51 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
+      <div className="h-4 w-px bg-border-hairline" />
+
       {/* 3. Claim Evidence */}
       <Popover
         open={activePopover === "claim"}
         onOpenChange={(open) => setActivePopover(open ? "claim" : null)}
       >
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="xs" className="gap-1 text-slate-800">
+          <Button variant="ghost" size="xs" className="gap-1.5 text-ink">
             <ShieldCheck
               className={cn(
-                "h-3 w-3",
+                "h-3.5 w-3.5",
                 isDanglingClaim
-                  ? "text-rose-600"
+                  ? "text-negative"
                   : boundClaim
                     ? boundClaim.verification_status === "已确认"
-                      ? "text-emerald-600"
-                      : "text-amber-600"
-                    : "text-slate-400",
+                      ? "text-positive"
+                      : "text-warning"
+                    : "text-ink-muted",
               )}
             />
-            <span className={cn(isDanglingClaim && "text-rose-700")}>
+            <span
+              className={cn(
+                selectedClaimId && "font-mono",
+                isDanglingClaim ? "text-negative" : "text-ink-secondary",
+              )}
+            >
               {selectedClaimId ?? "绑定证据"}
             </span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-96 space-y-3 p-3" align="end">
+        <PopoverContent className="w-96 space-y-3 p-4" align="end">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-900">
+            <span className="text-[13px] font-semibold text-ink">
               Claim 证据核验
             </span>
             {boundClaim && (
-              <Badge
-                variant={CLAIM_STATUS_VARIANT[boundClaim.verification_status]}
-                className="px-1.5 py-0 text-[10px]"
-              >
+              <Badge variant={CLAIM_STATUS_VARIANT[boundClaim.verification_status]}>
                 {boundClaim.verification_status}
               </Badge>
             )}
           </div>
 
           {isDanglingClaim ? (
-            <div className="space-y-2 rounded-md border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
+            <div className="space-y-2.5 rounded-[8px] border border-negative-border bg-negative-soft p-3 text-xs text-negative">
               <p className="leading-relaxed font-medium">
                 {`引用的证据 ID "${selectedClaimId}" 在账本中不存在，正式导出将被拦截`}
               </p>
@@ -462,7 +467,7 @@ export function FloatingNodeToolbar({
                 <Button
                   size="xs"
                   variant="outline"
-                  className="border-rose-300 bg-white text-rose-700 hover:bg-rose-50"
+                  className="border-negative-border bg-white text-negative hover:bg-negative-soft"
                   onClick={() => {
                     onBindClaim(null);
                     setActivePopover(null);
@@ -473,31 +478,31 @@ export function FloatingNodeToolbar({
               )}
             </div>
           ) : boundClaim ? (
-            <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 text-xs">
+            <div className="space-y-2.5 rounded-[8px] bg-surface-raised p-3 text-xs">
               <div>
-                <div className="text-[10px] font-medium text-slate-500">
+                <div className="text-xs font-medium text-ink-muted">
                   原始事实 ({boundClaim.id})
                 </div>
-                <p className="mt-0.5 leading-relaxed text-slate-800">
+                <p className="mt-1 leading-relaxed text-ink">
                   {boundClaim.source_fact}
                 </p>
               </div>
               {boundClaim.boundary && (
                 <div>
-                  <div className="text-[10px] font-medium text-slate-500">
+                  <div className="text-xs font-medium text-ink-muted">
                     责任与结论边界
                   </div>
-                  <p className="mt-0.5 leading-relaxed text-slate-700">
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
                     {boundClaim.boundary}
                   </p>
                 </div>
               )}
               {boundClaim.sources.length > 0 && (
                 <div>
-                  <div className="text-[10px] font-medium text-slate-500">
+                  <div className="text-xs font-medium text-ink-muted">
                     来源引用
                   </div>
-                  <ul className="mt-0.5 space-y-0.5 font-mono text-[10px] text-slate-600">
+                  <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-secondary">
                     {boundClaim.sources.map((src, i) => (
                       <li key={`${src.location}-${i}`} className="truncate">
                         [{src.type}] {src.location}
@@ -520,7 +525,7 @@ export function FloatingNodeToolbar({
               )}
             </div>
           ) : (
-            <p className="rounded-md border border-dashed border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-500">
+            <p className="rounded-[8px] border border-dashed border-border-control bg-surface-raised px-3 py-2.5 text-xs text-ink-muted">
               {nodeInfo?.supportsClaim
                 ? "当前要点尚未绑定证据，可从下方账本中选择一条关联。"
                 : "此节点类型不支持直接绑定 Claim 证据。"}
@@ -528,14 +533,14 @@ export function FloatingNodeToolbar({
           )}
 
           {nodeInfo?.supportsClaim && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Input
                 value={claimQuery}
                 onChange={(e) => setClaimQuery(e.target.value)}
                 placeholder="搜索 Claim 编号或事实关键词..."
-                className="h-8 text-xs"
+                className="h-8 text-[13px]"
               />
-              <div className="max-h-44 space-y-1 overflow-y-auto">
+              <div className="max-h-44 space-y-1.5 overflow-y-auto">
                 {filteredClaims.map((claim) => {
                   const isCurrent = boundClaim?.id === claim.id;
                   return (
@@ -547,23 +552,23 @@ export function FloatingNodeToolbar({
                         setActivePopover(null);
                       }}
                       className={cn(
-                        "flex w-full items-start justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors cursor-pointer",
+                        "flex w-full items-start justify-between gap-2 rounded-[6px] border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer",
                         isCurrent
-                          ? "border-brand bg-brand-soft/60"
-                          : "border-slate-200 bg-white hover:bg-slate-50",
+                          ? "border-brand-border bg-brand-soft/60"
+                          : "border-border-hairline bg-white hover:bg-surface-raised",
                       )}
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-[10px] font-semibold text-slate-700">
+                        <div className="font-mono text-xs font-medium text-brand">
                           {claim.id}
                         </div>
-                        <p className="line-clamp-2 text-[11px] text-slate-600">
+                        <p className="mt-0.5 line-clamp-2 text-xs text-ink-secondary">
                           {claim.source_fact}
                         </p>
                       </div>
                       <Badge
                         variant={CLAIM_STATUS_VARIANT[claim.verification_status]}
-                        className="shrink-0 px-1.5 py-0 text-[10px]"
+                        className="shrink-0"
                       >
                         {claim.verification_status}
                       </Badge>
@@ -571,7 +576,7 @@ export function FloatingNodeToolbar({
                   );
                 })}
                 {filteredClaims.length === 0 && (
-                  <p className="py-3 text-center text-[11px] text-slate-400">
+                  <p className="py-3 text-center text-xs text-ink-muted">
                     无匹配的 Claim 记录
                   </p>
                 )}
@@ -581,13 +586,13 @@ export function FloatingNodeToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="h-4 w-px bg-slate-200" />
+      <div className="h-4 w-px bg-border-hairline" />
 
       <button
         type="button"
         aria-label="关闭节点工具栏"
         onClick={onClose}
-        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+        className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
       >
         <X className="h-3.5 w-3.5" />
       </button>

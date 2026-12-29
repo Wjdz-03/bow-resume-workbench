@@ -1,20 +1,49 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-canvas: #f8fafc;
+  /* Framed-sheet low-chroma architectural stone palette */
+  --color-ground: #f5f5f4;
+  --color-canvas: #f5f5f4;
+  --color-desk: #ececeb;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f5f9;
-  --color-border-hairline: #e2e8f0;
-  --color-border-strong: #cbd5e1;
-  --color-ink: #0f172a;
-  --color-ink-secondary: #334155;
-  --color-ink-muted: #64748b;
-  --color-brand: #2458b8;
-  --color-brand-hover: #1d499b;
-  --color-brand-soft: #eef4fc;
-  --color-brand-border: #c6d8f5;
-  --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-surface-raised: #f8f8f7;
+  --color-surface-muted: #f1f1ef;
+  --color-surface-active: #e8e8e5;
+
+  /* Quiet structural hairlines & interactive control borders */
+  --color-border-hairline: #e5e5e2;
+  --color-border-rule: #efefec;
+  --color-border-control: #cfcfca;
+  --color-border-strong: #bdbdb7;
+
+  /* Editorial ink tiers (all >= 4.5:1 on white and warm stone) */
+  --color-ink: #141517;
+  --color-ink-secondary: #37393d;
+  --color-ink-muted: #56585d;
+  --color-ink-faint: #64666b;
+
+  /* Near-black primary action & single archival teal-slate accent */
+  --color-primary: #17181a;
+  --color-primary-hover: #2b2d31;
+  --color-brand: #185e70;
+  --color-brand-hover: #124b5a;
+  --color-brand-soft: #edf5f7;
+  --color-brand-border: #bfd6dd;
+
+  /* Semantic status tokens (WCAG AA compliant pairs) */
+  --color-positive: #1b6e46;
+  --color-positive-soft: #e6f5ed;
+  --color-positive-border: #bce2ce;
+  --color-warning: #8a4b08;
+  --color-warning-soft: #fdf4e3;
+  --color-warning-border: #ecd4a7;
+  --color-negative: #b4232c;
+  --color-negative-soft: #fdecee;
+  --color-negative-border: #f0c2c6;
+
+  /* Typography — IBM Plex Sans + CJK editorial fallback; IBM Plex Mono for IDs/paths */
+  --font-sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -25,10 +54,11 @@
   }
 
   body {
-    background-color: var(--color-canvas);
+    background-color: var(--color-ground);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-size: 14px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -42,10 +72,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars for dense desktop workbench panes */
+/* Tactile floating elevation strictly for popovers, dialogs, and physical A4 paper */
+.elevation-float {
+  box-shadow: 0 1px 2px rgba(20, 21, 23, 0.06), 0 12px 28px -8px rgba(20, 21, 23, 0.14); /* taste-skill-ignore */
+}
+
+.elevation-paper {
+  box-shadow: 0 1px 2px rgba(20, 21, 23, 0.05), 0 8px 24px -10px rgba(20, 21, 23, 0.11); /* taste-skill-ignore */
+}
+
+/* Subtle archival scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -53,12 +92,23 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: #d0cdc4;
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: #aba79c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -44,7 +44,7 @@ function makeFictionalContent(): CanonicalResumeContent {
       political_status: "",
       language: "英语六级",
       phone: "138 0000 1234",
-      email: "linzhixing@example.com",
+      email: "linzhixing@demo-lab.invalid",
       wechat_or_portfolio: "https://github.com/example-lin",
       photo: "",
     },
@@ -71,7 +71,7 @@ function makeFictionalContent(): CanonicalResumeContent {
             id: "sub-1",
             name: "任务调度网关",
             subtitle: "Go / Redis",
-            url: "https://example.com/scheduler",
+            url: "https://demo-lab.invalid/scheduler",
             bullets: [
               {
                 id: "sb-1",

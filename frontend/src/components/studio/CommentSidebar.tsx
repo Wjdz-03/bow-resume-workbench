@@ -1,13 +1,9 @@
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  Ban,
   CheckCircle2,
   EyeOff,
-  MessageSquare,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   Trash2,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -27,7 +23,10 @@ interface CommentSidebarProps {
   activeTab?: CommentFilterTab;
   onTabChange?: (tab: CommentFilterTab) => void;
   onHighlightNode: (nodeId: string) => void;
-  onUpdateStatus: (commentId: string, status: CommentStatus) => void | Promise<void>;
+  onUpdateStatus: (
+    commentId: string,
+    status: CommentStatus,
+  ) => void | Promise<void>;
   onDelete: (commentId: string) => void | Promise<void>;
   onSyncGates: () => void | Promise<void>;
   syncing?: boolean;
@@ -36,27 +35,23 @@ interface CommentSidebarProps {
 const SEVERITY_STYLE: Record<
   CommentSeverity,
   {
-    border: string;
     accent: string;
     badge: BadgeProps["variant"];
     label: string;
   }
 > = {
   info: {
-    border: "border-brand-border/90 hover:border-brand/60",
     accent: "bg-brand",
     badge: "brand",
     label: "意见",
   },
   warning: {
-    border: "border-amber-200 hover:border-amber-400",
-    accent: "bg-amber-500",
+    accent: "bg-[#d98a1c]",
     badge: "warning",
     label: "告警",
   },
   blocker: {
-    border: "border-rose-200 hover:border-rose-400",
-    accent: "bg-rose-600",
+    accent: "bg-negative",
     badge: "danger",
     label: "门禁阻断",
   },
@@ -127,13 +122,13 @@ export function CommentSidebar({
 
   return (
     <aside className="flex h-full flex-col bg-white">
-      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-3 py-2.5">
-        <div className="flex items-center gap-1.5">
-          <MessageSquare className="h-3.5 w-3.5 text-brand" />
-          <h2 className="text-xs font-semibold text-slate-900">批注与门禁</h2>
-          <Badge variant="secondary" className="px-1.5 py-0 text-[10px] tabular-nums">
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="truncate text-sm font-semibold text-ink">批注与门禁</h2>
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-muted px-1.5 text-xs font-medium text-ink-secondary tabular-nums">
             {counts.open}
-          </Badge>
+          </span>
         </div>
         <Button
           variant="outline"
@@ -147,33 +142,35 @@ export function CommentSidebar({
         </Button>
       </div>
 
-      <div className="shrink-0 border-b border-slate-200 bg-slate-50/60 px-2.5 py-2">
+      {/* Clean framed-sheet underline tabs */}
+      <div className="shrink-0 overflow-x-auto px-4">
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as CommentFilterTab)}
         >
-          <TabsList className="grid h-8 w-full grid-cols-4 gap-0.5">
-            <TabsTrigger value="open" className="px-1 text-[11px]">
+          <TabsList className="w-full justify-between gap-2">
+            <TabsTrigger value="open" className="px-0.5 py-2 text-xs">
               全部未解决
             </TabsTrigger>
-            <TabsTrigger value="user" className="px-1 text-[11px]">
+            <TabsTrigger value="user" className="px-0.5 py-2 text-xs">
               人工意见
             </TabsTrigger>
-            <TabsTrigger value="gate" className="px-1 text-[11px]">
+            <TabsTrigger value="gate" className="px-0.5 py-2 text-xs">
               门禁拦截
             </TabsTrigger>
-            <TabsTrigger value="resolved" className="px-1 text-[11px]">
+            <TabsTrigger value="resolved" className="px-0.5 py-2 text-xs">
               已解决
             </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
+      {/* Review cards list (16px padding keeps all text safely inside margins) */}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {actionError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700"
+            className="flex items-center justify-between gap-2 rounded-[6px] border border-negative-border bg-negative-soft px-3 py-2 text-xs text-negative"
           >
             <span>{actionError}</span>
             <button
@@ -186,11 +183,12 @@ export function CommentSidebar({
             </button>
           </div>
         )}
+
         {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-4 py-10 text-center">
-            <CheckCircle2 className="mb-2 h-5 w-5 text-emerald-500" />
-            <p className="text-xs font-medium text-slate-700">当前筛选下暂无记录</p>
-            <p className="mt-1 text-[11px] text-slate-500">
+          <div className="flex flex-col items-center justify-center rounded-[8px] border border-dashed border-border-control bg-surface-raised px-4 py-10 text-center">
+            <CheckCircle2 className="mb-2 h-5 w-5 text-positive" />
+            <p className="text-[13px] font-medium text-ink">当前筛选下暂无记录</p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-muted">
               点击画布中的任意段落可添加批注，或点击上方同步门禁意见。
             </p>
           </div>
@@ -213,70 +211,62 @@ export function CommentSidebar({
                   }
                 }}
                 className={cn(
-                  "group relative overflow-hidden rounded-lg border bg-white p-2.5 pl-3.5 text-left transition-all cursor-pointer",
-                  isClosed
-                    ? "border-slate-200 bg-slate-50/60 opacity-80"
-                    : sev.border,
+                  "group relative overflow-hidden rounded-[8px] border border-border-hairline bg-white p-3.5 pl-4 text-left transition-colors hover:border-border-control cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25",
+                  isClosed && "bg-surface-raised opacity-80",
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute inset-y-0 left-0 w-1",
-                    isClosed ? "bg-slate-300" : sev.accent,
+                    "absolute inset-y-0 left-0 w-[3px]",
+                    isClosed ? "bg-border-strong" : sev.accent,
                   )}
                 />
 
-                <div className="mb-1.5 flex items-center justify-between gap-1.5">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <Badge
-                      variant={isClosed ? "muted" : sev.badge}
-                      className="px-1.5 py-0 text-[10px]"
-                    >
-                      {comment.severity === "blocker" ? (
-                        <Ban className="h-2.5 w-2.5" />
-                      ) : comment.severity === "warning" ? (
-                        <AlertTriangle className="h-2.5 w-2.5" />
-                      ) : isGate ? (
-                        <ShieldAlert className="h-2.5 w-2.5" />
-                      ) : null}
-                      <span>{isGate && comment.severity !== "blocker" ? "门禁" : sev.label}</span>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={isClosed ? "muted" : sev.badge}>
+                      {isGate && comment.severity !== "blocker"
+                        ? "门禁"
+                        : sev.label}
                     </Badge>
-                    <Badge variant="outline" className="px-1.5 py-0 text-[10px] text-slate-500">
-                      {isGate ? "门禁" : comment.author_type === "ai_match" ? "匹配" : "人工"}
-                    </Badge>
+                    <span className="text-xs text-ink-muted">
+                      {isGate
+                        ? "门禁"
+                        : comment.author_type === "ai_match"
+                          ? "匹配"
+                          : "人工"}
+                    </span>
                     {comment.status === "dismissed" && (
-                      <Badge variant="muted" className="px-1.5 py-0 text-[10px]">
-                        已忽略
-                      </Badge>
-                    )}
-                    {comment.claim_id && (
-                      <span className="font-mono text-[10px] text-slate-400">
-                        {comment.claim_id}
-                      </span>
+                      <Badge variant="muted">已忽略</Badge>
                     )}
                   </div>
+                  {comment.claim_id && (
+                    <span className="font-mono text-xs text-ink-muted">
+                      {comment.claim_id}
+                    </span>
+                  )}
                 </div>
 
                 {comment.quote_text && (
-                  <p className="mb-1 line-clamp-2 rounded bg-slate-100/80 px-1.5 py-1 text-[11px] text-slate-600">
+                  <p className="mb-2 line-clamp-2 rounded-[5px] bg-surface-raised px-2 py-1.5 text-xs leading-relaxed text-ink-muted">
                     “{comment.quote_text}”
                   </p>
                 )}
 
-                <p className="text-xs leading-relaxed text-slate-900">
+                <p className="text-[13px] leading-relaxed text-ink">
                   {comment.body}
                 </p>
 
                 {comment.suggested_text && (
-                  <p className="mt-1.5 rounded border border-emerald-200/70 bg-emerald-50/70 px-1.5 py-1 text-[11px] text-emerald-800">
+                  <p className="mt-2 rounded-[5px] border border-positive-border bg-positive-soft px-2.5 py-1.5 text-xs leading-relaxed text-positive">
                     建议：{comment.suggested_text}
                   </p>
                 )}
 
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-rule pt-2">
                   <span
-                    className="truncate font-mono text-[10px] text-slate-400"
+                    className="min-w-0 truncate font-mono text-[11px] text-ink-faint"
                     title={comment.node_id}
                   >
                     {comment.node_id}
@@ -291,8 +281,10 @@ export function CommentSidebar({
                           type="button"
                           title="标记已解决"
                           aria-label="标记已解决"
-                          onClick={() => void handleUpdateStatus(comment.id, "resolved")}
-                          className="rounded p-1 text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
+                          onClick={() =>
+                            void handleUpdateStatus(comment.id, "resolved")
+                          }
+                          className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-positive-soft hover:text-positive cursor-pointer"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         </button>
@@ -300,8 +292,10 @@ export function CommentSidebar({
                           type="button"
                           title="忽略"
                           aria-label="忽略"
-                          onClick={() => void handleUpdateStatus(comment.id, "dismissed")}
-                          className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                          onClick={() =>
+                            void handleUpdateStatus(comment.id, "dismissed")
+                          }
+                          className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink cursor-pointer"
                         >
                           <EyeOff className="h-3.5 w-3.5" />
                         </button>
@@ -311,8 +305,10 @@ export function CommentSidebar({
                         type="button"
                         title="重新打开"
                         aria-label="重新打开"
-                        onClick={() => void handleUpdateStatus(comment.id, "open")}
-                        className="rounded p-1 text-slate-400 transition-colors hover:bg-brand-soft hover:text-brand cursor-pointer"
+                        onClick={() =>
+                          void handleUpdateStatus(comment.id, "open")
+                        }
+                        className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-brand-soft hover:text-brand cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>
@@ -322,7 +318,7 @@ export function CommentSidebar({
                       title="删除"
                       aria-label="删除"
                       onClick={() => void handleDelete(comment.id)}
-                      className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                      className="rounded-[5px] p-1 text-ink-muted transition-colors hover:bg-negative-soft hover:text-negative cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
