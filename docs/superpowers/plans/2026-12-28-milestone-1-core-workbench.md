@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13 (`uv`), FastAPI, Pydantic v2, SQLite3, BeautifulSoup4, pytest, httpx; Node.js v24 (`npm`), React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand, React Router, `react-resizable-panels`, `@floating-ui/react`, `@dnd-kit`, Vitest.
 
-**Spec:** [resume-workbench-design.md](file:///e:/ideas/Resume_Workbench/docs/resume-workbench-design.md)（本计划覆盖 **Milestone 1**；Milestone 2 与 Milestone 3 在 Milestone 1 验收通过后各自作为独立计划展开）
+**Spec:** [resume-workbench-design.md](../../resume-workbench-design.md)（本计划覆盖 **Milestone 1**；Milestone 2 与 Milestone 3 在 Milestone 1 验收通过后各自作为独立计划展开）
 
 ---
 
@@ -501,7 +501,7 @@ from app.schemas.comments import ExportRequest
 def test_latex_builder_escapes_special_chars_and_strips_template_only_comments(tmp_path: Path, tpl_id: str):
     cfg = AppConfig(workspace_dir=tmp_path / "ws")
     content = CanonicalResumeContent(
-        profile=ProfileInfo(name="王博", target_role="C++ & AI_Dev", photo=""),
+        profile=ProfileInfo(name="林知远", target_role="C++ & AI_Dev", photo=""),
         projects=[
             ProjectItem(
                 id="p1",
@@ -511,7 +511,7 @@ def test_latex_builder_escapes_special_chars_and_strips_template_only_comments(t
             )
         ],
     )
-    art = build_latex_bundle(content, tpl_id, cfg.asu_assets_dir, tmp_path / "media", tmp_path / "out", "王博-简历-hr")
+    art = build_latex_bundle(content, tpl_id, cfg.asu_assets_dir, tmp_path / "media", tmp_path / "out", "林知远-简历-hr")
     tex = art.tex_path.read_text(encoding="utf-8")
     assert "@@TEMPLATE-ONLY" not in tex
     assert r"\textbf{C++}" in tex
@@ -540,9 +540,9 @@ def test_export_runner_builds_html_and_pdf_with_chinese_path_and_readonly_assets
     before_mtimes = {p: p.stat().st_mtime for p in cfg.asu_assets_dir.rglob("*") if p.is_file()}
 
     rec = ResumeRecord(
-        id="r1", title="王博 AI 全栈", target_role="AI 全栈", audience="hr",
+        id="r1", title="林知远 AI 全栈", target_role="AI 全栈", audience="hr",
         template_family="asu", template_id="asu-default",
-        content=CanonicalResumeContent(profile=ProfileInfo(name="王博", target_role="AI 全栈")),
+        content=CanonicalResumeContent(profile=ProfileInfo(name="林知远", target_role="AI 全栈")),
     )
     runner = ExportRunner(cfg, db)
     res = runner.export_resume(rec, ExportRequest(format="pdf", mode="final"), claims_by_id={}, paired_resume=None, strict_evidence=False)

@@ -152,7 +152,7 @@ describe("SettingsPage Magpie LLM API configuration", () => {
       api_key_masked: "",
       redact_pii: true,
       configured: false,
-      env_file: "E:\\ideas\\Resume_Workbench\\.env",
+      env_file: ".env",
     });
     const fetchModelsSpy = vi.spyOn(api, "fetchAiModels").mockResolvedValue({
       base_url: "http://127.0.0.1:3425/v1",
@@ -174,7 +174,7 @@ describe("SettingsPage Magpie LLM API configuration", () => {
       api_key_masked: "",
       redact_pii: true,
       configured: true,
-      env_file: "E:\\ideas\\Resume_Workbench\\.env",
+      env_file: ".env",
     });
 
     render(

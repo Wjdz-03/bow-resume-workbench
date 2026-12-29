@@ -12,7 +12,7 @@ _DEFAULT_ASU_SKILLS = Path.home() / ".agents" / "skills"
 _DEFAULT_ASU_SCRIPTS = Path.home() / ".agents" / "scripts"
 _DEFAULT_WORKSPACE_DIR = PROJECT_ROOT / "workspace"
 _DEFAULT_DEMO_WORKSPACE_DIR = PROJECT_ROOT / "workspace_demo"
-_DEFAULT_PREFERRED_TEMP_DIR = Path("E:/Antigravity_Temp/resume_workbench")
+_DEFAULT_PREFERRED_TEMP_DIR = Path(tempfile.gettempdir()) / "resume_workbench"
 
 
 def _default_path_for(field_name: str) -> Path:

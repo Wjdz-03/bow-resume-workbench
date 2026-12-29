@@ -1,9 +1,9 @@
 # Resume_Workbench · 项目进度与后续规划
 
 - **更新日期**：2026-12-29
-- **当前基线**：`main` + `feat/ai-resume-import`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench` 与 **AI 导入既有简历并拆解入库**）
+- **当前基线**：`main`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench`、AI 导入既有简历并拆解入库与公开仓库前安全审查）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md) · [2026-12-29-ai-resume-import-design.md](./superpowers/specs/2026-12-29-ai-resume-import-design.md)
-- **当前验证基线**：后端 `pytest` **149 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **59 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **150 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **59 passed**、`vite build` 构建成功。
 
 ---
 
@@ -43,8 +43,8 @@ flowchart LR
    - 内置 `data-workbench-layout-guard` 样式护栏，修复 ASu 页眉长标签撞击证件照、Classic 窄栏项目链接折行、深蓝顶栏链接对比度等问题。
    - 演示沙盒（`workspace_demo`）预置 6 条虚构 Claim、3 套单页平衡示例简历（填充度 `83%`~`87%`，`0px` 溢出）与 1 条完整 JD 匹配样例（`demo-match-001`）。
 
-2. **品牌与视觉设计（`21a20ae` → `5c77a43` → `446e0b0`）**
-   - 统一升级为 **Bow简历工作台** 暗夜蓝紫 + 粉紫丝带主题（支持顶栏一键切换暗夜/浅色模式），中栏采用蓝图制图垫衬托纯白 A4 实体纸张与底部悬浮 QA/缩放胶囊。
+2. **品牌、Apple HIG 界面体系与新图标（`97355f8`）**
+   - 软件正式命名为 **`Resume_Workbench`** 并替换浅底 macOS 圆角矩形（squircle）弓箭 `B` Logo；全站按 Apple HIG 重构为 Liquid Glass 可折叠分组侧边栏 + **Apple 清透（默认）** 与 **护眼简约** 双主题（WCAG ≥ 4.5:1 计算门禁）。
 
 3. **Magpie / OpenAI 兼容模型接入与防捏造 AI 改写（`f9313c9` → `b8bfab3` → `b31685d` → `c7d8211`）**
    - **安全与体验**：API 凭据仅写入项目根目录本地 `.env`（绝不写入 SQLite、真实模式与演示沙盒通用、重置演示不丢失）；设置页提供分组下拉「模型链接」（内置 Magpie 本地网关 `http://127.0.0.1:3425/v1`、Ollama、LM Studio、DeepSeek、通义千问、OpenAI、智谱、硅基流动、OpenRouter + 历史自定义链接记忆）及「拉取模型列表」下拉选择。
@@ -93,11 +93,11 @@ flowchart LR
 
 ---
 
-### 阶段 C：工程收尾、基线合并与体验打磨
+### 阶段 C：工程收尾与体验打磨
 
-1. **Git 分支治理**：在阶段 A 或 B 完成后（也可随时提前执行），将当前已稳定验证的 `feat/milestone-1-core-workbench` 合并回 `main` 并打 `v0.1.0` 标签，后续新模块独立开分支推进。
-2. **数据便携与备份**：在「设置」页增加「一键导出完整工作区备份（`.zip`，不含 `.env` 密钥）」与恢复能力，防止本地误删。
-3. **前端包体积优化**：目前 `vite build` 提示主 JS 块约 `787 kB`，后续通过 `React.lazy` 对 `StudioPage`、`MatchesPage`、`InterviewPage`、`TrackerPage` 做路由级按需拆分，加快冷启动首屏速度。
+1. **Git 分支治理与开源准备**（已完成）：所有核心模块与 Apple HIG UI 重构、AI 导入既有简历均已合并回 `main`，完成全量历史密钥与隐私审计。
+2. **数据便携与备份**（待推进）：在「设置」页增加「一键导出完整工作区备份（`.zip`，不含 `.env` 密钥）」与恢复能力，防止本地误删。
+3. **前端包体积优化**（待推进）：通过 `React.lazy` 对 `StudioPage`、`MatchesPage`、`InterviewPage`、`TrackerPage` 做路由级按需拆分，加快冷启动首屏速度。
 
 ---
 
