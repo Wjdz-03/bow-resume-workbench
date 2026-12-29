@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -8,6 +9,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Palette,
   PlugZap,
   RefreshCw,
   RotateCcw,
@@ -34,7 +36,9 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { ApiError, api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useThemeStore } from "@/stores/useThemeStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+import { THEME_REGISTRY } from "@/themes/manifest";
 import type { AiConfigResponse, AiTestResponse } from "@/types/api";
 
 interface ProviderPreset {
@@ -155,6 +159,8 @@ function saveRecentUrl(url: string, current: string[]): string[] {
 }
 
 export function SettingsPage() {
+  const themeId = useThemeStore((s) => s.themeId);
+  const setTheme = useThemeStore((s) => s.setTheme);
   const mode = useWorkspaceStore((s) => s.mode);
   const health = useWorkspaceStore((s) => s.health);
   const settings = useWorkspaceStore((s) => s.settings);
@@ -481,13 +487,90 @@ export function SettingsPage() {
         </div>
       )}
 
+      {/* Full-width Appearance & Multi-Theme Selector Card */}
+      <section className="relative overflow-hidden rounded-[16px] border border-brand-border bg-surface p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Palette className="h-5 w-5 text-brand" />
+            <h2 className="text-[16px] font-semibold text-ink">
+              外观与界面主题
+            </h2>
+            <Badge variant="brand">Theme System</Badge>
+          </div>
+          <span className="text-xs text-ink-muted">
+            支持多套独立视觉主题即时切换，A4 简历纸面始终保持纯净白纸排版
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {THEME_REGISTRY.map((item) => {
+            const active = item.id === themeId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTheme(item.id)}
+                className={cn(
+                  "flex items-start gap-3 rounded-[12px] border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+                  active
+                    ? "border-brand-border bg-brand-soft"
+                    : "border-border-hairline bg-surface-raised/70 hover:border-border-control hover:bg-surface-raised",
+                )}
+              >
+                <div
+                  className="mt-0.5 flex h-10 w-12 shrink-0 flex-col overflow-hidden rounded-[7px] border border-black/15"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-3 w-full"
+                    style={{ backgroundColor: item.swatches[1] }}
+                  />
+                  <div
+                    className="flex flex-1 items-center justify-between px-1.5"
+                    style={{ backgroundColor: item.swatches[0] }}
+                  >
+                    <span
+                      className="h-3 w-3 rounded-full"
+                      style={{ backgroundColor: item.swatches[2] }}
+                    />
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: item.swatches[3] }}
+                    />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[14px] font-semibold text-ink">
+                        {item.name}
+                      </span>
+                      {item.badge && (
+                        <Badge variant={active ? "brand" : "secondary"} className="px-1.5 py-0 text-[10px]">
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </div>
+                    {active && <Check className="h-4 w-4 shrink-0 text-brand" />}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                    {item.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Full-width AI / LLM Provider Configuration Card (Magpie + OpenAI-Compatible) */}
-      <section className="relative overflow-hidden rounded-[16px] border border-[#38bdf8]/45 bg-surface p-5">
-        <BowRibbonIcon className="pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+      <section className="relative overflow-hidden rounded-[16px] border border-info-border bg-surface p-5">
+        <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 pr-8">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Sparkles className="h-5 w-5 text-[#38bdf8]" />
+            <Sparkles className="h-5 w-5 text-info" />
             <h2 className="text-[16px] font-semibold text-ink">
               大模型 API 接入（AI 批注改写）
             </h2>
@@ -667,7 +750,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={aiFetchingModels || !aiBaseUrl.trim()}
                 onClick={() => void handleFetchModels()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#38bdf8] hover:underline disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-info hover:underline disabled:opacity-50 cursor-pointer"
               >
                 {aiFetchingModels ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -753,7 +836,7 @@ export function SettingsPage() {
               {aiTesting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <PlugZap className="h-3.5 w-3.5 text-[#38bdf8]" />
+                <PlugZap className="h-3.5 w-3.5 text-info" />
               )}
               <span>{aiTesting ? "测试中..." : "测试连通性"}</span>
             </Button>
@@ -814,7 +897,7 @@ export function SettingsPage() {
         <div className="space-y-6">
           {/* Card 1: Export & Gate Strategy */}
           <section className="relative overflow-hidden rounded-[16px] border border-brand-border/60 bg-surface p-5">
-            <BowRibbonIcon className="pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+            <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
 
             <div className="mb-5 flex items-center gap-2.5 pr-8">
               <ShieldCheck className="h-5 w-5 text-brand" />
@@ -899,8 +982,8 @@ export function SettingsPage() {
           </section>
 
           {/* Card 2: Workspace Isolation & Demo Sandbox */}
-          <section className="relative overflow-hidden rounded-[16px] border border-[#f59e0b]/40 bg-surface p-5">
-            <BowRibbonIcon className="pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+          <section className="relative overflow-hidden rounded-[16px] border border-warning-border bg-surface p-5">
+            <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
 
             <div className="mb-4 flex items-center gap-2.5 pr-8">
               <FlaskConical className="h-5 w-5 text-warning" />
@@ -975,9 +1058,9 @@ export function SettingsPage() {
           </section>
         </div>
 
-        {/* Right Column: Environment Health Check matching ui/3.jpeg */}
-        <section className="relative flex flex-col justify-between overflow-hidden rounded-[16px] border border-[#8b5cf6]/45 bg-surface p-5">
-          <BowRibbonIcon className="pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+        {/* Right Column: Environment Health Check */}
+        <section className="relative flex flex-col justify-between overflow-hidden rounded-[16px] border border-primary/40 bg-surface p-5">
+          <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
 
           <div>
             <div className="mb-5 flex flex-wrap items-center gap-2.5 pr-8">
@@ -1024,8 +1107,8 @@ export function SettingsPage() {
             </div>
           </div>
 
-          {/* Bottom Diagnostics Action Card matching ui/3.jpeg */}
-          <div className="mt-5 flex flex-col items-center gap-2 rounded-[12px] border border-[#8b5cf6]/35 bg-gradient-to-br from-[#231f47] to-[#1a1f39] p-4 text-center">
+          {/* Bottom Diagnostics Action Card */}
+          <div className="bow-brand-callout mt-5 flex flex-col items-center gap-2 rounded-[12px] border p-4 text-center">
             <Button
               size="default"
               disabled={diagnosing}
@@ -1037,7 +1120,7 @@ export function SettingsPage() {
               />
               <span>{diagnosing ? "正在检测本地依赖..." : "重新检测环境状态"}</span>
             </Button>
-            <p className="text-xs text-[#b8c4de]">
+            <p className="text-xs text-ink-secondary">
               {passedChecks === checks.length
                 ? "本地 4 项依赖均处于就绪状态，可直接执行 HTML / PDF / LaTeX 导出。"
                 : "检测到部分本地依赖缺失，请根据上方检查结果补充配置后重试。"}

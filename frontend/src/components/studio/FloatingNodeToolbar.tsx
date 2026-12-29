@@ -432,7 +432,7 @@ export function FloatingNodeToolbar({
               onAiPolish(selectedNode);
             }}
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <Sparkles className="h-3.5 w-3.5 text-info" />
             <span>AI 润色</span>
           </Button>
           <div className="h-4 w-px bg-border-control" />

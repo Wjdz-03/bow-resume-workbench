@@ -521,7 +521,7 @@ export function LedgerPage() {
     }));
   };
 
-  /* 4 vivid colored KPI cards matching ui/2.jpeg */
+  /* 4 theme-adaptive KPI cards */
   const kpiCards = [
     {
       label: "全部条目",
@@ -530,11 +530,7 @@ export function LedgerPage() {
       targetFilter: "all" as StatusFilter,
       active: statusFilter === "all",
       icon: Layers,
-      cardCls:
-        "border-[#6366f1]/45 bg-gradient-to-br from-[#232952] to-[#1a1f3d] hover:border-[#818cf8]/80",
-      activeRing: "ring-2 ring-[#818cf8]/50",
-      valueCls: "text-[#a5b4fc]",
-      iconCls: "bg-[#6366f1] text-white",
+      cardCls: "bow-kpi-card bow-kpi-card-indigo",
     },
     {
       label: "已确认",
@@ -543,11 +539,7 @@ export function LedgerPage() {
       targetFilter: "已确认" as StatusFilter,
       active: statusFilter === "已确认",
       icon: Check,
-      cardCls:
-        "border-[#10b981]/45 bg-gradient-to-br from-[#143937] to-[#132933] hover:border-[#34d399]/80",
-      activeRing: "ring-2 ring-[#34d399]/50",
-      valueCls: "text-[#6ee7b7]",
-      iconCls: "bg-[#10b981] text-white",
+      cardCls: "bow-kpi-card bow-kpi-card-positive",
     },
     {
       label: "待确认",
@@ -556,11 +548,7 @@ export function LedgerPage() {
       targetFilter: "待确认" as StatusFilter,
       active: statusFilter === "待确认",
       icon: Clock,
-      cardCls:
-        "border-[#f59e0b]/45 bg-gradient-to-br from-[#3b321d] to-[#262321] hover:border-[#fbbf24]/80",
-      activeRing: "ring-2 ring-[#fbbf24]/50",
-      valueCls: "text-[#fde68a]",
-      iconCls: "bg-[#f59e0b] text-white",
+      cardCls: "bow-kpi-card bow-kpi-card-warning",
     },
     {
       label: "已过期 / 不采用",
@@ -569,17 +557,13 @@ export function LedgerPage() {
       targetFilter: "已过期" as StatusFilter,
       active: statusFilter === "已过期" || statusFilter === "不采用",
       icon: Ban,
-      cardCls:
-        "border-[#f43f5e]/45 bg-gradient-to-br from-[#402131] to-[#281b2a] hover:border-[#fb7185]/80",
-      activeRing: "ring-2 ring-[#fb7185]/50",
-      valueCls: "text-[#fda4af]",
-      iconCls: "bg-[#f43f5e] text-white",
+      cardCls: "bow-kpi-card bow-kpi-card-negative",
     },
   ];
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-5 px-5 py-6 lg:px-7">
-      {/* Page Header Row matching ui/2.jpeg */}
+      {/* Page Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-3">
           <div className="flex items-center gap-2">
@@ -597,11 +581,11 @@ export function LedgerPage() {
           <Button
             variant="outline"
             size="sm"
-            className="border-[#6366f1]/55 bg-[#202749] text-[#c7d2fe] hover:bg-[#2a3360]"
+            className="bow-validate-btn"
             disabled={validating}
             onClick={() => void handleValidateLedger()}
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-[#818cf8]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
             <span>{validating ? "校验中..." : "校验账本"}</span>
           </Button>
           <Button
@@ -670,7 +654,7 @@ export function LedgerPage() {
         </div>
       )}
 
-      {/* 4 Vivid Colored KPI Cards matching ui/2.jpeg */}
+      {/* 4 Theme-Adaptive KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
@@ -679,33 +663,23 @@ export function LedgerPage() {
               key={card.label}
               onClick={() => setStatusFilter(card.targetFilter)}
               className={cn(
-                "relative flex cursor-pointer flex-col justify-between rounded-[14px] border p-4 transition-colors",
+                "relative flex cursor-pointer flex-col justify-between rounded-[14px] border p-4",
                 card.cardCls,
-                card.active && card.activeRing,
+                card.active && "bow-kpi-active",
               )}
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-[13px] font-medium text-[#e2e8f0]">
+                <span className="bow-kpi-title text-[13px] font-medium">
                   {card.label}
                 </span>
-                <span
-                  className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]",
-                    card.iconCls,
-                  )}
-                >
+                <span className="bow-kpi-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]">
                   <Icon className="h-4 w-4" strokeWidth={2.2} />
                 </span>
               </div>
-              <div
-                className={cn(
-                  "mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums",
-                  card.valueCls,
-                )}
-              >
+              <div className="bow-kpi-value mt-2 text-[32px] font-bold leading-none tracking-tight tabular-nums">
                 {card.value}
               </div>
-              <div className="mt-2.5 text-xs text-[#9fb0cb]">{card.sub}</div>
+              <div className="bow-kpi-sub mt-2.5 text-xs">{card.sub}</div>
             </div>
           );
         })}
@@ -1238,7 +1212,7 @@ export function LedgerPage() {
                             onChange={(e) =>
                               updateSource(idx, { public: e.target.checked })
                             }
-                            className="rounded border-border-control accent-[#ec4899]"
+                            className="rounded border-border-control accent-brand"
                           />
                           <span>公开</span>
                         </label>

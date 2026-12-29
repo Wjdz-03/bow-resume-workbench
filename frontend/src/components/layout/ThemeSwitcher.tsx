@@ -27,14 +27,14 @@ function ThemeSwatches({
 }) {
   const dotCls =
     size === "sm"
-      ? "h-2.5 w-2.5 rounded-full ring-1 ring-black/15"
-      : "h-3.5 w-3.5 rounded-full ring-1 ring-black/15";
+      ? "h-2.5 w-2.5 rounded-full ring-1 ring-border-strong/70"
+      : "h-3.5 w-3.5 rounded-full ring-1 ring-border-strong/70";
 
   return (
     <span className="inline-flex items-center -space-x-1" aria-hidden="true">
       <span className={dotCls} style={{ backgroundColor: swatches[0] }} />
-      <span className={dotCls} style={{ backgroundColor: swatches[1] }} />
       <span className={dotCls} style={{ backgroundColor: swatches[2] }} />
+      <span className={dotCls} style={{ backgroundColor: swatches[3] }} />
     </span>
   );
 }

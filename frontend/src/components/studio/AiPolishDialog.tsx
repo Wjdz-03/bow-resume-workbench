@@ -289,7 +289,7 @@ export function AiPolishDialog({
         <DialogHeader className="shrink-0 border-b border-border-hairline px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#38bdf8]" />
+              <Sparkles className="h-4 w-4 text-info" />
               <DialogTitle className="text-[16px]">
                 AI 批注改写与防捏造校验
               </DialogTitle>

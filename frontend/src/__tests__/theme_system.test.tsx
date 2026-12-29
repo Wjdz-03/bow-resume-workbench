@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SettingsPage } from "@/pages/SettingsPage";
+import { api } from "@/lib/api";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import {
   DEFAULT_THEME_ID,
@@ -279,5 +281,105 @@ describe("ThemeSwitcher & AppShell integration", () => {
     expect(useThemeStore.getState().themeId).toBe("warm-paper");
     expect(warmBtn).toHaveAttribute("aria-pressed", "true");
     expect(onSelectAfter).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("De-hardcoding hygiene & SettingsPage appearance selector", () => {
+  const srcDir = path.resolve(__dirname, "..");
+
+  it("contains zero leftover dark hardcoded hex patches across pages and studio components", () => {
+    const targetFiles = [
+      "pages/LedgerPage.tsx",
+      "pages/SettingsPage.tsx",
+      "pages/MatchesPage.tsx",
+      "pages/StudioPage.tsx",
+      "components/layout/AppShell.tsx",
+      "components/studio/CanvasPreview.tsx",
+      "components/studio/CommentSidebar.tsx",
+      "components/studio/ResumeEditorPanel.tsx",
+      "components/studio/ExportDialog.tsx",
+      "components/studio/AiPolishDialog.tsx",
+      "components/studio/FloatingNodeToolbar.tsx",
+    ];
+    const forbiddenPatterns = [
+      "#232952",
+      "#143937",
+      "#3b321d",
+      "#402131",
+      "#202749",
+      "#231f47",
+      "#2a4f5e",
+      "#4c7e8f",
+      "#cbd5e1",
+      "#e2e8f0",
+      "#9fb0cb",
+      "#b8c4de",
+      "accent-[#ec4899]",
+      "text-[#38bdf8]",
+      "border-[#38bdf8]",
+      "border-[#f59e0b]",
+      "border-[#8b5cf6]",
+    ];
+
+    const violations: string[] = [];
+    for (const rel of targetFiles) {
+      const text = fs.readFileSync(path.join(srcDir, rel), "utf8");
+      for (const pat of forbiddenPatterns) {
+        if (text.includes(pat)) {
+          violations.push(`${rel} contains ${pat}`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("lets users preview and switch themes inside SettingsPage appearance card", async () => {
+    window.localStorage.clear();
+    useThemeStore.getState().setTheme("midnight-ribbon");
+    useWorkspaceStore.setState({
+      initialized: true,
+      mode: "demo",
+      switchingMode: false,
+      loading: false,
+      error: null,
+      settings: {
+        strict_evidence: true,
+        browser_path: "C:/edge.exe",
+        default_template_id: "asu-single",
+        active_mode: "demo",
+      },
+      templates: { html: [], latex: [] },
+      health: {
+        status: "ok",
+        mode: "demo",
+        asu_assets_ok: true,
+        asu_scripts_ok: true,
+        node_ok: true,
+        browser_path: "C:/edge.exe",
+        workspace_dir: "E:/demo",
+      },
+    });
+    vi.spyOn(api, "getAiConfig").mockResolvedValue({
+      configured: false,
+      base_url: "",
+      has_api_key: false,
+      api_key_masked: "",
+      model: "",
+      redact_pii: true,
+      env_file: ".env",
+    });
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("外观与界面主题")).toBeInTheDocument();
+    const warmOption = screen.getByRole("button", { name: /护眼简约/ });
+    fireEvent.click(warmOption);
+
+    expect(useThemeStore.getState().themeId).toBe("warm-paper");
+    expect(document.documentElement.dataset.theme).toBe("warm-paper");
   });
 });

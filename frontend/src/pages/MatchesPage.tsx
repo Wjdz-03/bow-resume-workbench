@@ -806,7 +806,7 @@ export function MatchesPage() {
             <>
               {/* Top Meta & Primary Actions Card */}
               <section className="relative overflow-hidden rounded-[16px] border border-brand-border/55 bg-surface p-5">
-                <BowRibbonIcon className="pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
+                <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute -right-1.5 -top-1.5 h-10 w-10 rotate-12 opacity-90" />
 
                 <div className="flex flex-wrap items-start justify-between gap-4 pr-8">
                   <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -1089,7 +1089,7 @@ export function MatchesPage() {
               </section>
 
               {/* Section A: Hard Requirements */}
-              <section className="rounded-[16px] border border-[#f59e0b]/40 bg-surface p-5">
+              <section className="rounded-[16px] border border-warning-border bg-surface p-5">
                 <div className="mb-3.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="h-4 w-4 text-warning" />
@@ -1237,7 +1237,7 @@ export function MatchesPage() {
               </section>
 
               {/* Section B: Requirement-Evidence Matrix */}
-              <section className="rounded-[16px] border border-[#8b5cf6]/45 bg-surface p-5">
+              <section className="rounded-[16px] border border-primary/40 bg-surface p-5">
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-brand" />

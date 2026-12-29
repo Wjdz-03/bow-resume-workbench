@@ -194,10 +194,10 @@ export function CanvasPreview({
   const scaledHeight = Math.round(frameHeight * effectiveZoom);
 
   return (
-    <div className="bow-blueprint-desk relative flex h-full flex-col overflow-hidden rounded-[14px] border border-[#2a4f5e]">
-      {/* Subtle decorative corner ribbon accents on outer drafting mat (never covering paper) */}
-      <BowRibbonIcon className="pointer-events-none absolute right-3 top-3 z-10 h-6 w-6 rotate-12 opacity-65" />
-      <BowRibbonIcon className="pointer-events-none absolute bottom-16 left-3 z-10 h-5 w-5 -rotate-12 opacity-50" />
+    <div className="bow-blueprint-desk relative flex h-full flex-col overflow-hidden rounded-[14px] border border-desk-border">
+      {/* Subtle decorative corner ribbon accents on outer drafting mat (hidden in minimalist themes) */}
+      <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute right-3 top-3 z-10 h-6 w-6 rotate-12 opacity-65" />
+      <BowRibbonIcon className="bow-desk-ornament pointer-events-none absolute bottom-16 left-3 z-10 h-5 w-5 -rotate-12 opacity-50" />
 
       {/* Scrollable blueprint drafting desk holding the pure white physical A4 sheet */}
       <div
@@ -235,7 +235,7 @@ export function CanvasPreview({
               className="elevation-paper block rounded-[3px] bg-white"
             />
           ) : (
-            <div className="flex h-[560px] items-center justify-center rounded-[12px] border border-dashed border-[#4c7e8f] bg-surface/80 text-[13px] text-ink-secondary">
+            <div className="flex h-[560px] items-center justify-center rounded-[12px] border border-dashed border-desk-empty-border bg-surface/80 text-[13px] text-ink-secondary">
               {loading ? "正在渲染 A4 预览..." : "暂无预览内容"}
             </div>
           )}

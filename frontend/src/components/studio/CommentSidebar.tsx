@@ -295,7 +295,7 @@ export function CommentSidebar({
                             title="AI 按此意见改写"
                             aria-label="AI 按此意见改写"
                             onClick={() => onAiPolish(comment)}
-                            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] bg-gradient-to-r from-[#6366f1] to-[#ec4899] px-2 text-[11px] font-medium text-white shadow-[0_2px_10px_-3px_rgba(236,72,153,0.55)] transition-opacity hover:opacity-90 cursor-pointer"
+                            className="bow-ai-action-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-opacity cursor-pointer"
                           >
                             <Sparkles className="h-3 w-3 shrink-0" />
                             <span>AI 改写</span>
@@ -308,7 +308,7 @@ export function CommentSidebar({
                           onClick={() =>
                             void handleUpdateStatus(comment.id, "resolved")
                           }
-                          className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] bg-[#10b981] px-2 text-[11px] font-medium text-white transition-colors hover:bg-[#059669] cursor-pointer"
+                          className="bow-resolve-btn inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2 text-[11px] font-medium transition-colors cursor-pointer"
                         >
                           <Check className="h-3 w-3 shrink-0" />
                           <span>已解决</span>

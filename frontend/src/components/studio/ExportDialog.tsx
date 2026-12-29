@@ -237,7 +237,7 @@ export function ExportDialog({
                             clearOutcome();
                           }
                         }}
-                        className="mt-0.5 accent-[#ec4899]"
+                        className="mt-0.5 accent-brand"
                       />
                       <div>
                         <div className="text-xs font-medium text-ink">

@@ -918,7 +918,7 @@ export function ResumeEditorPanel({
   ];
 
   const pillTabCls =
-    "inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-[8px] border-0 px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink data-[state=active]:bg-gradient-to-r data-[state=active]:from-[#f43f5e] data-[state=active]:to-[#fb7185] data-[state=active]:text-white data-[state=active]:shadow-[0_3px_12px_-3px_rgba(244,63,94,0.55)]";
+    "bow-editor-tab inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-[8px] border-0 px-1.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-raised hover:text-ink";
 
   return (
     <aside className="flex h-full flex-col overflow-hidden rounded-[14px] border border-border-hairline bg-surface">
@@ -1229,7 +1229,7 @@ export function ResumeEditorPanel({
             {linkedMatch && recommendedClaims.length > 0 && (
               <section
                 aria-label="JD 推荐待插入 Claim 池"
-                className="space-y-2.5 rounded-[11px] border border-[#38bdf8]/45 bg-info-soft/50 p-3"
+                className="space-y-2.5 rounded-[11px] border border-info-border bg-info-soft/50 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-info">
@@ -2055,7 +2055,7 @@ export function ResumeEditorPanel({
                       },
                     }));
                   }}
-                  className="w-full accent-[#ec4899]"
+                  className="w-full accent-brand"
                 />
                 <div className="flex justify-between font-mono text-[11px] text-ink-muted">
                   <span>0.85×</span>
@@ -2101,7 +2101,7 @@ export function ResumeEditorPanel({
                                 { immediate: true },
                               )
                             }
-                            className="accent-[#ec4899]"
+                            className="accent-brand"
                           />
                         </label>
                       );

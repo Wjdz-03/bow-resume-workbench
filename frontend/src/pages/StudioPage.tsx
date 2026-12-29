@@ -1322,7 +1322,7 @@ export function StudioPage() {
                 type="checkbox"
                 checked={clonePair}
                 onChange={(e) => setClonePair(e.target.checked)}
-                className="accent-[#ec4899]"
+                className="accent-brand"
               />
               <span>与当前简历建立配对关系（双向时间/岗位一致性告警）</span>
             </label>
