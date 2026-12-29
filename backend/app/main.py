@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from app.api import ai, claims, comments, resumes, system, templates
+from app.api import ai, claims, comments, matches, resumes, system, templates
 from app.api.deps import WorkspaceContext, has_traversal_encoding
 from app.api.templates import _guess_media_type
 from app.config import PROJECT_ROOT, AppConfig, get_config
@@ -42,6 +42,7 @@ def create_app(
     application.include_router(system.router)
     application.include_router(ai.router)
     application.include_router(claims.router)
+    application.include_router(matches.router)
     application.include_router(templates.router)
     application.include_router(resumes.router)
     application.include_router(comments.router)

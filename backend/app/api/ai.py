@@ -9,7 +9,11 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
 from app.api.deps import WorkspaceContext, get_resume_or_404, get_workspace
 from app.db.repositories.claims import ClaimRepository
 from app.db.repositories.comments import CommentRepository
+from app.db.repositories.matches import JobMatchRepository
+from app.db.repositories.resumes import ResumeRepository
+from app.schemas.matches import AiJobMatchRequest
 from app.services.ai_polish import extract_node_context, stream_polish_comment
+from app.services.job_match_ai import stream_job_match_analysis
 from app.services.env_store import (
     LlmRuntimeConfig,
     load_llm_config,
@@ -202,6 +206,44 @@ async def polish_comment_sse(
         instruction=req.instruction or "",
         override_label=req.current_label,
         override_text=req.current_text,
+    )
+    return StreamingResponse(
+        generator,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.post("/job-match")
+async def analyze_job_match_sse(
+    req: AiJobMatchRequest,
+    ws: WorkspaceContext = Depends(get_workspace),
+) -> StreamingResponse:
+    db = ws.active_db()
+    claims = ClaimRepository(db).list_all()
+    source_resume = (
+        ResumeRepository(db).get(req.source_resume_id)
+        if req.source_resume_id
+        else None
+    )
+    if req.source_resume_id and source_resume is None:
+        raise HTTPException(status_code=404, detail="Source resume not found")
+
+    llm_cfg = load_llm_config(ws.config)
+    generator = stream_job_match_analysis(
+        llm_config=llm_cfg,
+        repo=JobMatchRepository(db),
+        claims=claims,
+        source_resume=source_resume,
+        match_id=req.match_id,
+        company=req.company,
+        role=req.role,
+        jd_text=req.jd_text,
+        captured_at=req.captured_at,
     )
     return StreamingResponse(
         generator,

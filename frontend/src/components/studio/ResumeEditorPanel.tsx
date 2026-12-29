@@ -26,6 +26,7 @@ import {
   Loader2,
   Plus,
   ShieldCheck,
+  Target,
   Trash2,
   UserRound,
   X,
@@ -64,6 +65,7 @@ import type {
   ClaimRecord,
   EducationItem,
   ExperienceItem,
+  JobMatchRecord,
   ProjectItem,
   ResumeRecord,
   SubProjectItem,
@@ -76,6 +78,8 @@ interface ResumeEditorPanelProps {
   claims: ClaimRecord[];
   activeTemplateMeta: TemplateMeta | undefined;
   pairedResumeTitle?: string | null;
+  linkedMatch?: JobMatchRecord | null;
+  onNavigateToMatch?: (matchId: string) => void;
   onUpdateMeta: (patch: {
     title?: string;
     target_role?: string;
@@ -600,6 +604,8 @@ export function ResumeEditorPanel({
   claims,
   activeTemplateMeta,
   pairedResumeTitle,
+  linkedMatch,
+  onNavigateToMatch,
   onUpdateMeta,
   onUpdateContent,
 }: ResumeEditorPanelProps) {
@@ -758,6 +764,140 @@ export function ResumeEditorPanel({
 
   const isSidebarTemplate = activeTemplateMeta?.layout_mode === "sidebar";
 
+  // Compute JD-matched confirmed Claims not yet referenced in this resume.
+  const recommendedClaims = useMemo(() => {
+    if (!linkedMatch) return [];
+    const used = new Set<string>();
+    for (const e of content.education) {
+      for (const b of e.bullets) if (b.claim_id) used.add(b.claim_id);
+    }
+    for (const e of content.experience) {
+      for (const b of e.bullets) if (b.claim_id) used.add(b.claim_id);
+      for (const sp of e.sub_projects) {
+        for (const b of sp.bullets) if (b.claim_id) used.add(b.claim_id);
+      }
+    }
+    for (const p of content.projects) {
+      for (const b of p.bullets) if (b.claim_id) used.add(b.claim_id);
+    }
+    for (const item of [
+      ...content.skills,
+      ...content.school,
+      ...content.self_evaluation,
+    ]) {
+      if (item.claim_id) used.add(item.claim_id);
+    }
+
+    const recIds: string[] = [];
+    const seen = new Set<string>();
+    for (const row of linkedMatch.matrix) {
+      if (row.status !== "已匹配" && row.status !== "表达缺口") continue;
+      for (const cid of row.claim_ids) {
+        if (!used.has(cid) && !seen.has(cid)) {
+          seen.add(cid);
+          recIds.push(cid);
+        }
+      }
+    }
+    return recIds
+      .map((cid) => claims.find((c) => c.id === cid))
+      .filter(
+        (c): c is ClaimRecord =>
+          c !== undefined && c.verification_status === "已确认",
+      );
+  }, [linkedMatch, content, claims]);
+
+  const insertTargets = useMemo(() => {
+    const targets: Array<{
+      key: string;
+      label: string;
+      kind: "project" | "experience" | "sub_project";
+      parentId: string;
+      subId?: string;
+    }> = [];
+    for (const p of content.projects) {
+      targets.push({
+        key: `proj:${p.id}`,
+        label: `项目 · ${p.name || p.id}`,
+        kind: "project",
+        parentId: p.id,
+      });
+    }
+    for (const e of content.experience) {
+      if (e.sub_projects.length > 0) {
+        for (const sp of e.sub_projects) {
+          targets.push({
+            key: `sub:${e.id}:${sp.id}`,
+            label: `实习 · ${e.organization || e.id} / ${sp.name || sp.id}`,
+            kind: "sub_project",
+            parentId: e.id,
+            subId: sp.id,
+          });
+        }
+      } else {
+        targets.push({
+          key: `exp:${e.id}`,
+          label: `实习 · ${e.organization || e.id}`,
+          kind: "experience",
+          parentId: e.id,
+        });
+      }
+    }
+    return targets;
+  }, [content.projects, content.experience]);
+
+  const handleInsertRecommendedClaim = (
+    claim: ClaimRecord,
+    targetKey: string,
+  ) => {
+    const target = insertTargets.find((t) => t.key === targetKey);
+    if (!target) return;
+    const newBullet: BulletItem = {
+      id: generateNodeId("b"),
+      label: claim.tags[0] ? `${claim.tags[0]}：` : "",
+      text: claim.candidate_wording || claim.source_fact,
+      level: 0,
+      claim_id: claim.id,
+    };
+    onUpdateContent((prev) => {
+      if (target.kind === "project") {
+        return {
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id === target.parentId
+              ? { ...p, bullets: [...p.bullets, newBullet] }
+              : p,
+          ),
+        };
+      }
+      if (target.kind === "sub_project" && target.subId) {
+        return {
+          ...prev,
+          experience: prev.experience.map((e) =>
+            e.id === target.parentId
+              ? {
+                  ...e,
+                  sub_projects: e.sub_projects.map((sp) =>
+                    sp.id === target.subId
+                      ? { ...sp, bullets: [...sp.bullets, newBullet] }
+                      : sp,
+                  ),
+                }
+              : e,
+          ),
+        };
+      }
+      return {
+        ...prev,
+        experience: prev.experience.map((e) =>
+          e.id === target.parentId
+            ? { ...e, bullets: [...e.bullets, newBullet] }
+            : e,
+        ),
+      };
+    });
+  };
+
   const breakCandidates = [
     ...ALL_SECTIONS.map((s) => ({
       id: s,
@@ -853,6 +993,25 @@ export function ResumeEditorPanel({
                       : "暂未配对（可在顶栏管理派生）")}
                 </span>
               </div>
+              {linkedMatch && (
+                <div className="flex items-center justify-between gap-2 rounded-[8px] border border-brand-border/60 bg-brand-soft px-3 py-2 text-xs text-brand">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Target className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate font-medium">
+                      关联 JD：{linkedMatch.company} · {linkedMatch.role}
+                    </span>
+                  </div>
+                  {onNavigateToMatch && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToMatch(linkedMatch.id)}
+                      className="shrink-0 font-semibold underline hover:opacity-80 cursor-pointer"
+                    >
+                      查看矩阵
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
 
             <div className="h-px bg-border-hairline" />
@@ -1066,6 +1225,76 @@ export function ResumeEditorPanel({
 
           {/* Tab 2: Experience, Education, Projects */}
           <TabsContent value="experience" className="mt-0 space-y-6">
+            {/* JD Recommended Uninserted Claims Pool */}
+            {linkedMatch && recommendedClaims.length > 0 && (
+              <section
+                aria-label="JD 推荐待插入 Claim 池"
+                className="space-y-2.5 rounded-[11px] border border-[#38bdf8]/45 bg-info-soft/50 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-info">
+                    <Target className="h-3.5 w-3.5 shrink-0" />
+                    <span>JD 推荐待插入 Claim 池</span>
+                  </div>
+                  <Badge variant="info" className="px-1.5 py-0 text-[10px]">
+                    {recommendedClaims.length} 条可补入
+                  </Badge>
+                </div>
+                <p className="text-[11px] leading-relaxed text-ink-secondary">
+                  以下已确认证据命中「{linkedMatch.company || linkedMatch.role}」JD，但当前简历尚未收录。选择目标项目或实习条目一键插入：
+                </p>
+                <div className="space-y-2">
+                  {recommendedClaims.map((claim) => (
+                    <div
+                      key={claim.id}
+                      className="rounded-[8px] border border-border-hairline bg-surface p-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-semibold text-brand">
+                          {claim.id}
+                        </span>
+                        <Badge variant="success" className="px-1.5 py-0 text-[10px]">
+                          已确认
+                        </Badge>
+                      </div>
+                      <p className="mt-1 line-clamp-2 leading-relaxed text-ink-secondary">
+                        {claim.candidate_wording || claim.source_fact}
+                      </p>
+                      {insertTargets.length > 0 ? (
+                        <div className="mt-2">
+                          <Select
+                            value=""
+                            onValueChange={(targetKey) =>
+                              handleInsertRecommendedClaim(claim, targetKey)
+                            }
+                          >
+                            <SelectTrigger className="h-7 text-[11px]">
+                              <SelectValue placeholder="+ 插入到指定项目或实习..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {insertTargets.map((t) => (
+                                <SelectItem
+                                  key={t.key}
+                                  value={t.key}
+                                  className="text-xs"
+                                >
+                                  {t.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-[11px] text-ink-muted">
+                          请先在下方新增至少一条项目或实习经历后再插入。
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Education */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">

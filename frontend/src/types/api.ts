@@ -496,3 +496,121 @@ export type AiPolishSseEvent =
       event: "error";
       data: { message: string; status?: number };
     };
+
+export type MatchVerdict =
+  | "建议投递"
+  | "补充材料后投递"
+  | "谨慎投递"
+  | "暂不建议投递"
+  | "待评估";
+export type HardRequirementStatus = "已满足" | "未满足" | "待确认";
+export type MatrixMatchStatus =
+  | "已匹配"
+  | "表达缺口"
+  | "证据不足"
+  | "真实缺口"
+  | "待确认";
+export type RequirementImportance = "核心必备" | "重要加分" | "一般参考";
+export type DeriveEdition = "general" | "hr" | "tech" | "dual";
+
+export interface HardRequirementItem {
+  id: string;
+  requirement: string;
+  status: HardRequirementStatus;
+  evidence: string;
+  note: string;
+}
+
+export interface MatchMatrixItem {
+  id: string;
+  requirement: string;
+  importance: RequirementImportance;
+  status: MatrixMatchStatus;
+  claim_ids: string[];
+  evidence: string;
+  risk_or_next_step: string;
+}
+
+export interface JobMatchRecord {
+  id: string;
+  company: string;
+  role: string;
+  jd_text: string;
+  captured_at?: string | null;
+  verdict: MatchVerdict;
+  hard_requirements: HardRequirementItem[];
+  matrix: MatchMatrixItem[];
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface JobMatchCreateRequest {
+  company: string;
+  role: string;
+  jd_text: string;
+  captured_at?: string | null;
+  verdict?: MatchVerdict;
+  hard_requirements?: HardRequirementItem[];
+  matrix?: MatchMatrixItem[];
+}
+
+export interface JobMatchUpdateRequest {
+  company?: string;
+  role?: string;
+  jd_text?: string;
+  captured_at?: string | null;
+  verdict?: MatchVerdict;
+  hard_requirements?: HardRequirementItem[];
+  matrix?: MatchMatrixItem[];
+}
+
+export interface DeriveResumeRequest {
+  source_resume_id: string;
+  edition: DeriveEdition;
+  title_prefix?: string | null;
+  attach_gap_comments?: boolean;
+}
+
+export interface DeriveResumeResult {
+  created_resumes: ResumeRecord[];
+  attached_comment_count: number;
+  reordered_experience: boolean;
+  reordered_projects: boolean;
+  recommended_claim_ids: string[];
+}
+
+export interface AiJobMatchRequest {
+  match_id?: string | null;
+  company: string;
+  role: string;
+  jd_text: string;
+  captured_at?: string | null;
+  source_resume_id?: string | null;
+}
+
+export type AiJobMatchSseEvent =
+  | {
+      event: "stage";
+      data: { stage: string; label: string };
+    }
+  | {
+      event: "warning";
+      data: { code: string; message: string };
+    }
+  | {
+      event: "result";
+      data: {
+        match: JobMatchRecord;
+        validation_notes: string[];
+        model: string;
+        redacted_pii: boolean;
+      };
+    }
+  | {
+      event: "done";
+      data: { ok: boolean };
+    }
+  | {
+      event: "error";
+      data: { message: string; status?: number };
+    };

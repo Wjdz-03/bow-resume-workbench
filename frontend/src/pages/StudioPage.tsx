@@ -78,6 +78,7 @@ import type {
   AiPolishCandidate,
   AudienceType,
   CommentStatus,
+  JobMatchRecord,
   ResumeCommentRecord,
   ResumeRecord,
 } from "@/types/api";
@@ -167,6 +168,7 @@ export function StudioPage() {
   const [actionsOpen, setActionsOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [polishTarget, setPolishTarget] = useState<AiPolishTarget | null>(null);
+  const [linkedMatch, setLinkedMatch] = useState<JobMatchRecord | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -242,6 +244,23 @@ export function StudioPage() {
     if (!resume?.paired_resume_id) return null;
     return resumes.find((r) => r.id === resume.paired_resume_id)?.title ?? null;
   }, [resume, resumes]);
+
+  // Load linked JobMatchRecord when editing a JD-derived resume (for Recommended Claims Pool).
+  useEffect(() => {
+    const mid = resume?.match_id;
+    if (!mid) {
+      setLinkedMatch(null);
+      return;
+    }
+    const controller = new AbortController();
+    void api
+      .getMatch(mid, controller.signal)
+      .then((m) => setLinkedMatch(m))
+      .catch(() => {
+        if (!controller.signal.aborted) setLinkedMatch(null);
+      });
+    return () => controller.abort();
+  }, [resume?.match_id, workspaceMode]);
 
   const openCommentsCount = useMemo(
     () => comments.filter((c) => c.status === "open").length,
@@ -965,6 +984,8 @@ export function StudioPage() {
                 claims={claims}
                 activeTemplateMeta={activeTemplateMeta}
                 pairedResumeTitle={pairedResumeTitle}
+                linkedMatch={linkedMatch}
+                onNavigateToMatch={(mid) => navigate(`/matches/${mid}`)}
                 onUpdateMeta={updateMeta}
                 onUpdateContent={updateContent}
               />
@@ -1026,6 +1047,8 @@ export function StudioPage() {
                   claims={claims}
                   activeTemplateMeta={activeTemplateMeta}
                   pairedResumeTitle={pairedResumeTitle}
+                  linkedMatch={linkedMatch}
+                  onNavigateToMatch={(mid) => navigate(`/matches/${mid}`)}
                   onUpdateMeta={updateMeta}
                   onUpdateContent={updateContent}
                 />

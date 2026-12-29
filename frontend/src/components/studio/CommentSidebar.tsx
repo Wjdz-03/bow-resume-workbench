@@ -250,9 +250,11 @@ export function CommentSidebar({
                         ? "已忽略"
                         : comment.status === "resolved"
                           ? "已解决"
-                          : isGate && comment.severity !== "blocker"
-                            ? "门禁意见"
-                            : sev.label}
+                          : comment.author_type === "ai_match"
+                            ? "JD 匹配"
+                            : isGate && comment.severity !== "blocker"
+                              ? "门禁意见"
+                              : sev.label}
                     </span>
                   </Badge>
                 </div>

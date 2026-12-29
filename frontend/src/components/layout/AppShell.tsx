@@ -10,6 +10,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  Target,
   X,
 } from "lucide-react";
 import { BowRibbonIcon } from "@/components/ui/bow-icon";
@@ -31,6 +32,7 @@ import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
 const NAV_ITEMS = [
   { to: "/ledger", label: "事实账本", icon: BookOpenText, matchPrefix: "/ledger" },
+  { to: "/matches", label: "JD 匹配", icon: Target, matchPrefix: "/matches" },
   { to: "/studio", label: "简历工作室", icon: Sparkles, matchPrefix: "/studio" },
   { to: "/settings", label: "设置", icon: Settings, matchPrefix: "/settings" },
 ];

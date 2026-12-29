@@ -1,9 +1,11 @@
 from app.db.connection import DatabaseManager
 from app.db.repositories.claims import ClaimRepository
 from app.db.repositories.comments import CommentRepository
+from app.db.repositories.matches import JobMatchRepository
 from app.db.repositories.resumes import ResumeRepository
 from app.schemas.claims import ClaimRecord, ClaimSource, InterviewDetails
 from app.schemas.comments import CommentCreateRequest, GateIssue
+from app.schemas.matches import HardRequirementItem, JobMatchRecord, MatchMatrixItem
 from app.schemas.resume import (
     BulletItem,
     CanonicalResumeContent,
@@ -299,9 +301,102 @@ def seed_demo_workspace(db: DatabaseManager) -> None:
     claims_repo = ClaimRepository(db)
     resumes_repo = ResumeRepository(db)
     comments_repo = CommentRepository(db)
+    matches_repo = JobMatchRepository(db)
 
     for claim in _demo_claims():
         claims_repo.upsert(claim)
+
+    matches_repo.create(
+        JobMatchRecord(
+            id="demo-match-001",
+            company="示例星云科技",
+            role="AI 应用开发工程师（RAG 与 Agent 方向）",
+            captured_at="2026-12-15",
+            verdict="补充材料后投递",
+            jd_text=(
+                "【岗位职责】\n"
+                "1. 负责企业知识库 RAG 检索问答系统与多步工作流编排的研发与性能优化；\n"
+                "2. 设计高可靠异步任务调度与重试机制，保障长耗时文档解析任务稳定交付；\n"
+                "3. 参与流式问答前端交互与引用溯源体验建设，提升研发与业务使用效率；\n"
+                "4. 建立离线回归评测体系，持续跟踪检索命中率与响应延迟指标。\n\n"
+                "【任职要求】\n"
+                "1. 计算机、软件工程相关专业本科及以上学历，2027 届硕士优先，可连续实习 4 个月以上；\n"
+                "2. 熟练掌握 Python / FastAPI 及常见前后端工程化工具（Vue / React / Redis / Docker）；\n"
+                "3. 具备 RAG 混合检索、重排及 SSE 流式交互实际项目落地经验；\n"
+                "4. 加分项：具备多节点缓存治理经验、开源贡献或大规模 Kubernetes 集群运维经验。"
+            ),
+            hard_requirements=[
+                HardRequirementItem(
+                    id="hr-1",
+                    requirement="计算机 / 软件工程相关专业本科及以上，2027 届硕士优先",
+                    status="已满足",
+                    evidence="示例大学软件工程硕士（2024.09 - 2027.06）+ 示例理工大学计算机科学与技术本科",
+                    note="学历与届别完全匹配优先条件",
+                ),
+                HardRequirementItem(
+                    id="hr-2",
+                    requirement="可连续实习 4 个月以上（杭州现场）",
+                    status="待确认",
+                    evidence="简历标注常驻杭州市，未明确写清可到岗时间与实习时长",
+                    note="建议投递前在简历页眉或求职沟通中补齐可实习时长与到岗日期",
+                ),
+                HardRequirementItem(
+                    id="hr-3",
+                    requirement="熟练掌握 Python / FastAPI 及主流前后端工程栈",
+                    status="已满足",
+                    evidence="技能栏与示例智能检索平台（FastAPI + SSE + Redis + Docker）均有直接证据",
+                    note="",
+                ),
+            ],
+            matrix=[
+                MatchMatrixItem(
+                    id="mx-1",
+                    requirement="RAG 文档解析、混合检索与离线回归评测优化",
+                    importance="核心必备",
+                    status="已匹配",
+                    claim_ids=["demo-claim-001"],
+                    evidence="示例智能检索平台：3 项回归评测集（120 条样本）将 P95 延迟从 1.8s 降至 650ms，Top-5 命中率达 91%。",
+                    risk_or_next_step="核心强项，派生简历时置顶展示并提前准备评测样本构建细节。",
+                ),
+                MatchMatrixItem(
+                    id="mx-2",
+                    requirement="高可靠异步任务调度、超时分级与幂等重试治理",
+                    importance="核心必备",
+                    status="表达缺口",
+                    claim_ids=["demo-claim-002"],
+                    evidence="示例云研发实习实现状态机、3 次指数退避、2 类超时分级与 12 组故障注入验证重复执行率为 0。",
+                    risk_or_next_step="调整表达：在简历要点中显式突出「长耗时解析任务稳定性保障」与业务价值，便于对接 JD 第 2 条职责。",
+                ),
+                MatchMatrixItem(
+                    id="mx-3",
+                    requirement="SSE 流式问答前端交互与引用溯源体验建设",
+                    importance="核心必备",
+                    status="表达缺口",
+                    claim_ids=["demo-claim-003"],
+                    evidence="独立构建 4 类 SSE 事件协议（progress/delta/final/error）及 2 套响应式阅读视图与原文引用高亮。",
+                    risk_or_next_step="调整表达：补充流式断连恢复对问答体验稳定性的直接作用，并把引用溯源放到更醒目位置。",
+                ),
+                MatchMatrixItem(
+                    id="mx-4",
+                    requirement="检索结果多级缓存治理与灰度验证",
+                    importance="重要加分",
+                    status="证据不足",
+                    claim_ids=["demo-claim-005"],
+                    evidence="demo-claim-005 记录了二级缓存键重构灰度观察，但缺少压测基线与归因报告（状态：待确认）。",
+                    risk_or_next_step="补证据：核实最终压测口径并转为「已确认」前，勿在正式投递简历中写入具体命中率数值。",
+                ),
+                MatchMatrixItem(
+                    id="mx-5",
+                    requirement="大规模 Kubernetes 集群运维经验",
+                    importance="一般参考",
+                    status="真实缺口",
+                    claim_ids=[],
+                    evidence="未提供",
+                    risk_or_next_step="属加分项非硬门槛，保持诚实边界不硬写；可补充本地 Docker 容器编排理解作为迁移说明。",
+                ),
+            ],
+        )
+    )
 
     main_resume = ResumeRecord(
         id="demo-res-main",

@@ -1,6 +1,8 @@
 import type {
   AiConfigResponse,
   AiConfigUpdateRequest,
+  AiJobMatchRequest,
+  AiJobMatchSseEvent,
   AiModelsResponse,
   AiPolishRequest,
   AiPolishSseEvent,
@@ -16,6 +18,8 @@ import type {
   CommentCreateRequest,
   CommentFilterParams,
   CommentUpdateRequest,
+  DeriveResumeRequest,
+  DeriveResumeResult,
   ExportRequest,
   ExportResult,
   GateReport,
@@ -23,6 +27,9 @@ import type {
   ImportHtmlRequest,
   ImportLedgerRequest,
   ImportLedgerResponse,
+  JobMatchCreateRequest,
+  JobMatchRecord,
+  JobMatchUpdateRequest,
   MediaUploadResponse,
   PreviewRequest,
   PreviewResponse,
@@ -463,6 +470,128 @@ export const api = {
         onEvent({ event: eventName, data: parsed } as AiPolishSseEvent);
       } catch {
         // Ignore malformed non-JSON heartbeat chunks safely.
+      }
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          dispatchBlock(part);
+        }
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        dispatchBlock(buffer);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
+
+  // Job Matches & Tailor Derivation
+  getMatches(signal?: AbortSignal): Promise<JobMatchRecord[]> {
+    return request<JobMatchRecord[]>("/api/matches", { signal });
+  },
+  getMatch(id: string, signal?: AbortSignal): Promise<JobMatchRecord> {
+    return request<JobMatchRecord>(`/api/matches/${encodeURIComponent(id)}`, {
+      signal,
+    });
+  },
+  createMatch(req: JobMatchCreateRequest): Promise<JobMatchRecord> {
+    return request<JobMatchRecord>("/api/matches", {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+  },
+  updateMatch(
+    id: string,
+    patch: JobMatchUpdateRequest,
+  ): Promise<JobMatchRecord> {
+    return request<JobMatchRecord>(`/api/matches/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    });
+  },
+  deleteMatch(id: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(
+      `/api/matches/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+  deriveResumeFromMatch(
+    matchId: string,
+    req: DeriveResumeRequest,
+  ): Promise<DeriveResumeResult> {
+    return request<DeriveResumeResult>(
+      `/api/matches/${encodeURIComponent(matchId)}/derive-resume`,
+      {
+        method: "POST",
+        body: JSON.stringify(req),
+      },
+    );
+  },
+  async streamJobMatchAnalysis(
+    req: AiJobMatchRequest,
+    onEvent: (evt: AiJobMatchSseEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const response = await fetch("/api/ai/job-match", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify(req),
+      signal,
+    });
+
+    if (!response.ok) {
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = await response.text().catch(() => null);
+      }
+      throw new ApiError(
+        extractErrorMessage(payload, response.status),
+        response.status,
+        payload,
+      );
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new ApiError("浏览器不支持读取 SSE 流响应", 500, null);
+    }
+
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    const dispatchBlock = (rawBlock: string) => {
+      const block = rawBlock.trim();
+      if (!block) return;
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of block.split(/\r?\n/)) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      try {
+        const parsed = JSON.parse(dataLines.join("\n"));
+        onEvent({ event: eventName, data: parsed } as AiJobMatchSseEvent);
+      } catch {
+        // Ignore malformed chunks safely.
       }
     };
 
