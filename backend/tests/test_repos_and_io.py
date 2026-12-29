@@ -453,9 +453,12 @@ def test_import_asu_html_parses_asu_multisheet_and_classic_18_fixtures():
 
 
 def test_import_asu_html_parses_both_asu_and_classic_18_templates():
-    asu_path = Path(r"C:/Users/36643/.agents/assets/asu-resume/template.html")
-    classic_path = Path(r"C:/Users/36643/.agents/assets/templates-html/01-大厂极简简历模板.html")
+    assets_root = Path.home() / ".agents" / "assets"
+    asu_path = assets_root / "asu-resume" / "template.html"
+    classic_path = assets_root / "templates-html" / "01-大厂极简简历模板.html"
     try:
+        if not asu_path.is_file() or not classic_path.is_file():
+            pytest.skip("Read-only ASu assets not installed locally")
         asu_html = asu_path.read_text(encoding="utf-8")
         classic_html = classic_path.read_text(encoding="utf-8")
     except PermissionError as exc:

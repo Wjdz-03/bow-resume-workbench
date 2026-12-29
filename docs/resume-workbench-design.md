@@ -3,7 +3,7 @@
 > **文档状态**：定稿待审（经需求收敛、技术瘦身与上游 `ASu-skills` 最新版同步）  
 > **日期**：2026-12-28  
 > **目标仓库**：`e:\ideas\Resume_Workbench`  
-> **只读复用资产**：本地已同步至最新的 ASu 求职 Skills 套件（`ASu-skills v0.4.0 @ 3e21bda`，位于 `C:/Users/36643/.agents/assets/`、`scripts/` 与 `skills/make-resume/scripts/`）
+> **只读复用资产**：本地已同步至最新的 ASu 求职 Skills 套件（`ASu-skills v0.4.0 @ 3e21bda`，位于 `~/.agents/assets/`、`scripts/` 与 `skills/make-resume/scripts/`）
 
 ---
 
@@ -43,7 +43,7 @@
 
 ### 2.3 反目标（Anti-Goals：出现以下情况即视为实现失败）
 - 正式导出 PDF 中混入 `待确认`、`已过期`、`不采用` 的 Claim 或 `【待补】` / `待补充` 等占位符。
-- 对 `C:/Users/36643/.agents/assets/` 中的只读母版执行任何写操作。
+- 对 `~/.agents/assets/` 中的只读母版执行任何写操作。
 - 导出 PDF 变成不可复制文本的图片，或纸面链接退化为无目的地的“点击查看/CODE”标签。
 - 引入无必要的重型中间件（外置 MySQL/Postgres、Redis、消息队列、向量数据库、后台双写文件监听守护）。
 - 用户真实个人信息、证件照、数据库或 API Key 被纳入 Git 版本控制。
@@ -558,7 +558,7 @@ flowchart LR
   - 在画布上点击任意项目要点能弹出浮层，完成行内编辑与添加批注，刷新页面后状态持久化在 SQLite 不丢失；
   - 含 `待确认` Claim 或 `【待补】` 占位符的简历触发正式导出 PDF 时被门禁拦截并在画布标红；确认后成功导出精确 A4、文本可复制的 PDF 与离线可编辑 HTML；
   - 3 套 LaTeX 母版导出产物包含正确转义（验证 `C++`、`30%`、`snake_case`、`A&B`）且无维护注释残留；
-  - `C:/Users/36643/.agents/assets/` 全程只读无变更。
+  - `~/.agents/assets/` 全程只读无变更。
 
 ### Milestone 2：JD 匹配、版本派生与投递 Offer 闭环
 - **交付内容**：
@@ -585,7 +585,7 @@ flowchart LR
 
 ### 13.1 环境前置条件
 - Windows 10/11，已安装 Python 3.11+（推荐 `uv`）、Node.js（支持原生 `fetch`/`WebSocket`，用于 `export-resume-pdf.mjs`）、以及系统 Edge 或 Chrome；
-- 本地存在 ASu 资产目录（默认 `C:/Users/36643/.agents/assets/`，可通过 `.env` 的 `ASU_ASSETS_DIR` 覆盖）。
+- 本地存在 ASu 资产目录（默认 `~/.agents/assets/`，可通过 `.env` 的 `ASU_ASSETS_DIR` 覆盖）。
 
 ### 13.2 本设计中由方案直接拍板的工程默认值（经独立工程审稿核查补齐）
 以下 9 项工程决策已作为最优默认写入正文，如无异议将直接沿用：

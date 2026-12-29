@@ -39,7 +39,7 @@ flowchart LR
 ### 2. 已落地关键模块与代表性提交
 
 1. **底座、渲染与多格式导出（`204df1b` → `18cced2` → `ec593c6`）**
-   - 只读复用本机 `C:/Users/36643/.agents/assets/` 与 `make-resume/scripts/`，全程零改动母版文件。
+   - 只读复用本机 `~/.agents/assets/` 与 `make-resume/scripts/`，全程零改动母版文件。
    - 支持 **19 套 HTML 模板**（ASu 单栏高密度 + Classic 18 套单栏/侧栏/双栏/双页）与 **3 套 LaTeX 母版**（`template.tex` / `compact.tex` / `academic.tex`，带严格 10 字符转义与 Overleaf `.zip` 自动打包）。
    - 内置 `data-workbench-layout-guard` 样式护栏，修复 ASu 页眉长标签撞击证件照、Classic 窄栏项目链接折行、深蓝顶栏链接对比度等问题。
    - 演示沙盒（`workspace_demo`）预置 6 条虚构 Claim、3 套单页平衡示例简历（填充度 `83%`~`87%`，`0px` 溢出）与 1 条完整 JD 匹配样例（`demo-match-001`）。
@@ -111,6 +111,6 @@ flowchart LR
 
 ## 四、持续遵守的工程约束
 
-- **只读保护**：绝不修改 `C:/Users/36643/.agents/assets/` 与只读脚本目录，所有渲染增强均通过工作台自身的注入层完成。
+- **只读保护**：绝不修改 `~/.agents/assets/` 与只读脚本目录，所有渲染增强均通过工作台自身的注入层完成。
 - **隐私与凭据安全**：`.env` 永不提交 Git、API Key 永不入 SQLite；演示数据全程严格虚构（林知远），不混入个人真实隐私。
 - **事实优先原则**：AI 仅负责改写润色、结构拆解与追问训练；涉及数字核验、Claim ID 存在性、导出门禁与 Offer 缺项处理一律使用确定性规则兜底。

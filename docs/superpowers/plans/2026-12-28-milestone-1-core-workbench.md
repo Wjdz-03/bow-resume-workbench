@@ -14,7 +14,7 @@
 
 ## Global Constraints
 
-- **只读 ASu 资产绝对零写入**：`C:/Users/36643/.agents/assets/`、`scripts/` 与 `skills/make-resume/scripts/` 全程只读，可通过 `.env` 的 `ASU_ASSETS_DIR` 与 `ASU_SKILLS_DIR` 覆盖。
+- **只读 ASu 资产绝对零写入**：`~/.agents/assets/`、`scripts/` 与 `skills/make-resume/scripts/` 全程只读，可通过 `.env` 的 `ASU_ASSETS_DIR` 与 `ASU_SKILLS_DIR` 覆盖。
 - **隐私与仓库隔离**：`workspace/`、`workspace_demo/`、`.env`、`frontend/dist/` 必须列入 `.gitignore`，绝不提交任何真实个人数据。
 - **唯一主存储**：所有业务数据存于 `workspace/workbench.db`（WAL 模式 + 外键开启）；禁止后台 JSON/SQLite 双写同步或 `watchdog` 监听。
 - **临时缓存位置**：导出中间内容壳优先写入 `E:\Antigravity_Temp\resume_workbench`（不可访问时回退系统临时目录）。
@@ -330,7 +330,7 @@ def test_demo_seeder_and_claim_reference_radar(tmp_path: Path):
 
 
 def test_ledger_json_roundtrip_and_asu_html_import():
-    sample_html = Path("C:/Users/36643/.agents/assets/asu-resume/template.html").read_text(encoding="utf-8")
+    sample_html = (Path.home() / ".agents/assets/asu-resume/template.html").read_text(encoding="utf-8")
     parsed = import_asu_html(sample_html)
     assert parsed.profile.name == "姓名"
     assert len(parsed.education) >= 1
