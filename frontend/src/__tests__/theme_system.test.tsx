@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_THEME_ID,
@@ -121,5 +123,94 @@ describe("Theme manifest & registry", () => {
     });
     expect(() => runScript()).not.toThrow();
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME_ID);
+  });
+});
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.replace(/^#/, "");
+  const rgb = [0, 2, 4].map((offset) => parseInt(clean.slice(offset, offset + 2), 16) / 255);
+  const linear = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const [l1, l2] = [relativeLuminance(hexA), relativeLuminance(hexB)].sort((a, b) => b - a);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function parseCssCustomProperties(css: string): Record<string, string> {
+  const vars: Record<string, string> = {};
+  const regex = /(--bow-[a-z0-9-]+)\s*:\s*([^;]+);/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(css)) !== null) {
+    vars[match[1]] = match[2].trim();
+  }
+  return vars;
+}
+
+describe("Modular theme CSS packages & warm-paper WCAG AA contrast", () => {
+  const srcDir = path.resolve(__dirname, "..");
+  const themesDir = path.join(srcDir, "themes");
+  const indexCssPath = path.join(srcDir, "index.css");
+
+  it("provides a matching CSS file, :root[data-theme] block, required tokens, and index.css import for every registered theme", () => {
+    const indexCss = fs.readFileSync(indexCssPath, "utf8");
+    const requiredTokens = [
+      "--bow-ground",
+      "--bow-topbar",
+      "--bow-surface",
+      "--bow-input-bg",
+      "--bow-desk",
+      "--bow-desk-border",
+      "--bow-ink",
+      "--bow-ink-muted",
+      "--bow-brand",
+      "--bow-tooltip-bg",
+      "--bow-tooltip-ink",
+      "--bow-overlay",
+    ];
+
+    for (const theme of THEME_REGISTRY) {
+      const cssFile = path.join(themesDir, `${theme.id}.css`);
+      expect(fs.existsSync(cssFile), `missing ${theme.id}.css`).toBe(true);
+      const css = fs.readFileSync(cssFile, "utf8");
+      expect(css).toContain(`:root[data-theme="${theme.id}"]`);
+      expect(indexCss).toContain(`@import "./themes/${theme.id}.css";`);
+      const vars = parseCssCustomProperties(css);
+      for (const token of requiredTokens) {
+        expect(vars[token], `missing ${token} in ${theme.id}.css`).toBeTruthy();
+      }
+    }
+  });
+
+  it("ensures all warm-paper foreground/background color pairs pass WCAG AA (>= 4.5:1)", () => {
+    const warmCss = fs.readFileSync(path.join(themesDir, "warm-paper.css"), "utf8");
+    const vars = parseCssCustomProperties(warmCss);
+
+    const pairs: Array<[string, string, string]> = [
+      ["ink on ground", vars["--bow-ink"], vars["--bow-ground"]],
+      ["ink on surface", vars["--bow-ink"], vars["--bow-surface"]],
+      ["ink on input-bg", vars["--bow-ink"], vars["--bow-input-bg"]],
+      ["ink-secondary on surface", vars["--bow-ink-secondary"], vars["--bow-surface"]],
+      ["ink-muted on surface", vars["--bow-ink-muted"], vars["--bow-surface"]],
+      ["ink-faint on surface", vars["--bow-ink-faint"], vars["--bow-surface"]],
+      ["ink-faint on input-bg", vars["--bow-ink-faint"], vars["--bow-input-bg"]],
+      ["ink-faint on surface-muted", vars["--bow-ink-faint"], vars["--bow-surface-muted"]],
+      ["white on brand CTA", "#ffffff", vars["--bow-brand"]],
+      ["brand on brand-soft", vars["--bow-brand"], vars["--bow-brand-soft"]],
+      ["brand on surface", vars["--bow-brand"], vars["--bow-surface"]],
+      ["positive on positive-soft", vars["--bow-positive"], vars["--bow-positive-soft"]],
+      ["warning on warning-soft", vars["--bow-warning"], vars["--bow-warning-soft"]],
+      ["negative on negative-soft", vars["--bow-negative"], vars["--bow-negative-soft"]],
+      ["info on info-soft", vars["--bow-info"], vars["--bow-info-soft"]],
+      ["tooltip-ink on tooltip-bg", vars["--bow-tooltip-ink"], vars["--bow-tooltip-bg"]],
+    ];
+
+    for (const [label, fg, bg] of pairs) {
+      expect(fg, `${label} fg`).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(bg, `${label} bg`).toMatch(/^#[0-9a-f]{6}$/i);
+      const ratio = contrastRatio(fg, bg);
+      expect(ratio, `${label} (${fg} on ${bg}) contrast ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

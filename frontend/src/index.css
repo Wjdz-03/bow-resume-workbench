@@ -1,88 +1,7 @@
 @import "tailwindcss";
-
-/* Bow Midnight-Ribbon Design System (extracted from ui/1.jpeg, 2.jpeg, 3.jpeg) */
-:root {
-  --bow-ground: #111629;
-  --bow-topbar: #171f35;
-  --bow-subbar: #1a2338;
-  --bow-surface: #1b253a;
-  --bow-surface-raised: #222e47;
-  --bow-surface-muted: #141c2e;
-  --bow-surface-active: #2a3754;
-  --bow-desk: #183742;
-
-  --bow-border-hairline: #2a3754;
-  --bow-border-rule: #232f48;
-  --bow-border-control: #38496b;
-  --bow-border-strong: #4d628c;
-
-  --bow-ink: #f3f6fc;
-  --bow-ink-secondary: #cdd7ea;
-  --bow-ink-muted: #97a6c2;
-  --bow-ink-faint: #8192b0;
-
-  --bow-primary: #a855f7;
-  --bow-primary-hover: #9333ea;
-  --bow-brand: #f472b6;
-  --bow-brand-hover: #ec4899;
-  --bow-brand-soft: rgba(244, 114, 182, 0.14);
-  --bow-brand-border: rgba(244, 114, 182, 0.42);
-
-  --bow-positive: #34d399;
-  --bow-positive-soft: rgba(16, 185, 129, 0.16);
-  --bow-positive-border: rgba(52, 211, 153, 0.42);
-  --bow-warning: #fbbf24;
-  --bow-warning-soft: rgba(245, 158, 11, 0.16);
-  --bow-warning-border: rgba(251, 191, 36, 0.44);
-  --bow-negative: #fb7185;
-  --bow-negative-soft: rgba(244, 63, 94, 0.18);
-  --bow-negative-border: rgba(251, 113, 133, 0.46);
-  --bow-info: #60a5fa;
-  --bow-info-soft: rgba(59, 130, 246, 0.16);
-  --bow-info-border: rgba(96, 165, 250, 0.44);
-}
-
-/* Optional crisp light-ribbon theme toggled via Sun/Moon button */
-:root[data-theme="light"] {
-  --bow-ground: #f3f1fa;
-  --bow-topbar: #ffffff;
-  --bow-subbar: #faf8ff;
-  --bow-surface: #ffffff;
-  --bow-surface-raised: #f5f3fc;
-  --bow-surface-muted: #edeaf7;
-  --bow-surface-active: #e4dff4;
-  --bow-desk: #dde8ec;
-
-  --bow-border-hairline: #e2ddf0;
-  --bow-border-rule: #ece8f7;
-  --bow-border-control: #cbc3e3;
-  --bow-border-strong: #b4a8d6;
-
-  --bow-ink: #18192b;
-  --bow-ink-secondary: #393b57;
-  --bow-ink-muted: #595c7c;
-  --bow-ink-faint: #676a8c;
-
-  --bow-primary: #7c3aed;
-  --bow-primary-hover: #6d28d9;
-  --bow-brand: #db2777;
-  --bow-brand-hover: #be185d;
-  --bow-brand-soft: #fdf2f8;
-  --bow-brand-border: #f9a8d4;
-
-  --bow-positive: #047857;
-  --bow-positive-soft: #ecfdf5;
-  --bow-positive-border: #6ee7b7;
-  --bow-warning: #b45309;
-  --bow-warning-soft: #fffbeb;
-  --bow-warning-border: #fcd34d;
-  --bow-negative: #be123c;
-  --bow-negative-soft: #fff1f2;
-  --bow-negative-border: #fda4af;
-  --bow-info: #1d4ed8;
-  --bow-info-soft: #eff6ff;
-  --bow-info-border: #93c5fd;
-}
+@import "./themes/midnight-ribbon.css";
+@import "./themes/warm-paper.css";
+@import "./themes/ribbon-light.css";
 
 @theme inline {
   --color-ground: var(--bow-ground);
@@ -90,8 +9,11 @@
   --color-topbar: var(--bow-topbar);
   --color-subbar: var(--bow-subbar);
   --color-desk: var(--bow-desk);
+  --color-desk-border: var(--bow-desk-border);
+  --color-desk-empty-border: var(--bow-desk-empty-border);
   --color-surface: var(--bow-surface);
   --color-surface-raised: var(--bow-surface-raised);
+  --color-input-bg: var(--bow-input-bg);
   --color-surface-muted: var(--bow-surface-muted);
   --color-surface-active: var(--bow-surface-active);
 
@@ -125,6 +47,10 @@
   --color-info-soft: var(--bow-info-soft);
   --color-info-border: var(--bow-info-border);
 
+  --color-tooltip-bg: var(--bow-tooltip-bg);
+  --color-tooltip-ink: var(--bow-tooltip-ink);
+  --color-tooltip-muted: var(--bow-tooltip-muted);
+
   --font-sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -155,92 +81,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Midnight ambient stage background matching ui/1-3.jpeg */
-.bow-stage-bg {
-  background-color: var(--bow-ground);
-  background-image:
-    radial-gradient(ellipse 65% 45% at 15% 0%, rgba(236, 72, 153, 0.14), transparent 60%),
-    radial-gradient(ellipse 55% 40% at 85% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
-    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(20, 184, 166, 0.08), transparent 65%);
-}
-
-:root[data-theme="light"] .bow-stage-bg {
-  background-image:
-    radial-gradient(ellipse 60% 40% at 15% 0%, rgba(244, 114, 182, 0.12), transparent 60%),
-    radial-gradient(ellipse 55% 40% at 85% 0%, rgba(139, 92, 246, 0.12), transparent 60%);
-}
-
-/* Signature luminous ribbon gradients from ui/1-3.jpeg */
-.bow-ribbon-line {
-  background: linear-gradient(90deg, #6366f1 0%, #a855f7 32%, #f472b6 64%, #fb7185 84%, #fbbf24 100%);
-}
-
-.bow-cta-gradient {
-  background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 42%, #fb7185 100%);
-  box-shadow: 0 4px 16px -4px rgba(217, 70, 239, 0.45);
-}
-
-.bow-cta-gradient:hover {
-  background: linear-gradient(135deg, #7c3aed 0%, #c026d3 42%, #f43f5e 100%);
-}
-
-.bow-nav-active {
-  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 68%, #fb7185 100%);
-  box-shadow: 0 4px 18px -4px rgba(236, 72, 153, 0.55);
-}
-
-.bow-rose-pill {
-  background: linear-gradient(135deg, #f43f5e 0%, #fb7185 100%);
-  box-shadow: 0 3px 12px -3px rgba(244, 63, 94, 0.48);
-}
-
-.bow-cyan-btn {
-  background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%);
-  box-shadow: 0 3px 12px -3px rgba(6, 182, 212, 0.42);
-}
-
-.bow-indigo-btn {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  box-shadow: 0 3px 12px -3px rgba(99, 102, 241, 0.42);
-}
-
-/* Blueprint drafting-mat grid behind the pure white A4 resume sheet (matching ui/1.jpeg) */
-.bow-blueprint-desk {
-  background-color: var(--bow-desk);
-  background-image:
-    linear-gradient(to right, rgba(94, 210, 224, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(94, 210, 224, 0.08) 1px, transparent 1px),
-    linear-gradient(to right, rgba(94, 210, 224, 0.16) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(94, 210, 224, 0.16) 1px, transparent 1px);
-  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
-}
-
-:root[data-theme="light"] .bow-blueprint-desk {
-  background-image:
-    linear-gradient(to right, rgba(24, 94, 112, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 94, 112, 0.07) 1px, transparent 1px),
-    linear-gradient(to right, rgba(24, 94, 112, 0.13) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(24, 94, 112, 0.13) 1px, transparent 1px);
-}
-
-/* Tactile floating elevation for overlays & physical A4 paper */
-.elevation-float {
-  box-shadow: 0 8px 30px -6px rgba(5, 8, 22, 0.55), 0 0 0 1px rgba(148, 163, 184, 0.14);
-}
-
-:root[data-theme="light"] .elevation-float {
-  box-shadow: 0 10px 28px -8px rgba(24, 25, 43, 0.18), 0 0 0 1px rgba(124, 58, 237, 0.08);
-}
-
-.elevation-paper {
-  box-shadow: 0 14px 36px -8px rgba(4, 12, 22, 0.58), 0 2px 6px rgba(4, 12, 22, 0.25);
-}
-
-:root[data-theme="light"] .elevation-paper {
-  box-shadow: 0 12px 30px -8px rgba(20, 35, 50, 0.18), 0 1px 3px rgba(20, 35, 50, 0.08);
-}
-
-/* Sleek dark/adaptive scrollbars */
+/* Adaptive scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -251,14 +92,14 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(148, 163, 184, 0.28);
+  background-color: var(--bow-scrollbar-thumb, rgba(148, 163, 184, 0.28));
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(244, 114, 182, 0.5);
+  background-color: var(--bow-scrollbar-thumb-hover, rgba(244, 114, 182, 0.5));
 }
 
 @media (prefers-reduced-motion: reduce) {
