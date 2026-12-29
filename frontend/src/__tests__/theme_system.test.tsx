@@ -421,6 +421,7 @@ describe("ThemeSwitcher & AppShell integration", () => {
 
     const sidebar = screen.getByLabelText("主导航侧边栏");
     expect(sidebar.className).toContain("bow-glass");
+    expect(sidebar.textContent).toContain("Resume_Workbench");
     expect(screen.getByText("准备与构建")).toBeInTheDocument();
     expect(screen.getByText("实战与决策")).toBeInTheDocument();
     expect(screen.getByText("系统")).toBeInTheDocument();
@@ -428,7 +429,7 @@ describe("ThemeSwitcher & AppShell integration", () => {
     const header = document.querySelector("header");
     expect(header?.className).toContain("bow-glass");
     expect(header?.textContent).toContain("事实账本");
-    expect(header?.textContent).not.toContain("Bow简历工作台");
+    expect(header?.textContent).not.toContain("Resume_Workbench");
 
     const resetBtn = screen.getByRole("button", { name: /重置演示/ });
     expect(resetBtn.className).not.toContain("bg-brand");

@@ -1,4 +1,4 @@
-# Bow简历工作台（Bow Resume Workbench）
+# Resume_Workbench
 
 <p align="center">
   <strong>证据驱动的本地可视化简历工作台 · 19 套 HTML + 3 套 LaTeX · JD 智能匹配 · 防捏造 AI 批注改写</strong>
@@ -13,7 +13,7 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-ec4899" />
 </p>
 
-**Bow简历工作台** 是一款基于 [ASu-skills](https://github.com/Hisn00w/ASu-skills) 事实证据理念构建的本地优先（Local-First）可视化求职工作台。它将「事实账本（Claim Ledger）→ JD 匹配与定制派生 → 三栏可视化排版与批注 → 确定性门禁与精确 A4 导出」收拢进同一个浏览器工作台：既可在零 API Key 环境下完整使用，也可一键接入 **Magpie 本地网关** 或任意 **OpenAI 兼容大模型** 解锁防捏造 AI 改写与 JD 智能拆解。
+**Resume_Workbench** 是一款基于 [ASu-skills](https://github.com/Hisn00w/ASu-skills) 事实证据理念构建的本地优先（Local-First）可视化求职工作台。它将「事实账本（Claim Ledger）→ JD 匹配与定制派生 → 三栏可视化排版与批注 → 确定性门禁与精确 A4 导出」收拢进同一个浏览器工作台：既可在零 API Key 环境下完整使用，也可一键接入 **Magpie 本地网关** 或任意 **OpenAI 兼容大模型** 解锁防捏造 AI 改写与 JD 智能拆解。
 
 ---
 
@@ -43,13 +43,13 @@
 ## 界面预览（内置虚构演示沙盒数据）
 
 ### 简历工作室 · 三栏实时 A4 预览与批注
-![Bow简历工作台 - 简历工作室](docs/screenshots/studio.png)
+![Resume_Workbench - 简历工作室](docs/screenshots/studio.png)
 
 ### JD 匹配台 · 硬性门槛与 5 态证据矩阵
-![Bow简历工作台 - JD 匹配台](docs/screenshots/matches.png)
+![Resume_Workbench - JD 匹配台](docs/screenshots/matches.png)
 
 ### 设置中心 · Magpie / OpenAI 兼容模型配置与环境诊断
-![Bow简历工作台 - 设置中心](docs/screenshots/settings.png)
+![Resume_Workbench - 设置中心](docs/screenshots/settings.png)
 
 ---
 

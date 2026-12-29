@@ -226,12 +226,12 @@ export function AppShell() {
           <div className="flex h-[52px] shrink-0 items-center gap-2.5 border-b border-border-hairline px-4">
             <NavLink
               to="/studio"
-              aria-label="Bow简历工作台首页"
+              aria-label="Resume_Workbench 首页"
               className="flex min-w-0 items-center gap-2.5 rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
             >
               <BowRibbonIcon className="h-7 w-7" />
               <span className="truncate text-[15px] font-semibold tracking-tight text-ink">
-                Bow简历工作台
+                Resume_Workbench
               </span>
             </NavLink>
           </div>
@@ -415,7 +415,7 @@ export function AppShell() {
             <div className="flex items-center gap-2.5">
               <BowRibbonIcon className="h-7 w-7" />
               <span className="text-[15px] font-semibold tracking-tight text-ink">
-                Bow简历工作台
+                Resume_Workbench
               </span>
             </div>
             <SheetTitle className="sr-only">工作台导航</SheetTitle>
@@ -436,7 +436,7 @@ export function AppShell() {
           <SheetHeader className="border-b border-border-hairline px-5 py-4">
             <div className="flex items-center gap-2.5">
               <BowRibbonIcon className="h-7 w-7" />
-              <SheetTitle>Bow简历工作台</SheetTitle>
+              <SheetTitle>Resume_Workbench</SheetTitle>
             </div>
             <SheetDescription>证据驱动的可视化简历工作台</SheetDescription>
           </SheetHeader>

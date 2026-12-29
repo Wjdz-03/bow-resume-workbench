@@ -1,4 +1,4 @@
-# Bow简历工作台 · 项目进度与后续规划
+# Resume_Workbench · 项目进度与后续规划
 
 - **更新日期**：2026-12-29
 - **当前基线**：`main` + `feat/apple-hig-ui-refactor`（已完成基于 `dickwu/apple-design-skill` 的全站 Apple HIG UI 重构与双主题极简体系）

@@ -378,7 +378,7 @@ def _build_interview_state_graph(
             for cid, c in ctx_map.items()
         )
         system_prompt = (
-            "你是 Bow简历工作台 的资深技术面试官（严格遵循 ASu /interview Predict 模式）。\n"
+            "你是 Resume_Workbench 的资深技术面试官（严格遵循 ASu /interview Predict 模式）。\n"
             "请基于候选人简历、事实账本与岗位 JD 生成面试预测清单与 JD 能力矩阵。\n"
             "硬性规则：\n"
             "1. 只围绕真实 Claim 和岗位核心能力出题，不批量堆砌无关八股，不给出长篇标准答案。\n"
@@ -496,7 +496,7 @@ def _build_interview_state_graph(
         )
 
         system_prompt = (
-            "你是 Bow简历工作台 的资深真实面试官（严格遵循 ASu /interview Grill/Retry 问题与评分契约）。\n"
+            "你是 Resume_Workbench 的资深真实面试官（严格遵循 ASu /interview Grill/Retry 问题与评分契约）。\n"
             "每轮只提出【1 个】精准、聚焦、贴近真实项目细节的问题，并在提问前锁定内部评分契约。\n"
             "硬性规则：\n"
             "1. 绝不一次抛出 3~4 个并列大问题，每次只问 1 个核心问题。\n"
@@ -890,7 +890,7 @@ async def _synthesize_review_report(
     uncovered_ids = [cid for cid, a in assessments.items() if a.status == "not_covered"]
 
     system_prompt = (
-        "你是 Bow简历工作台 的面试证据复盘官（严格遵循 ASu /interview Resume Mastery Review 规范）。\n"
+        "你是 Resume_Workbench 的面试证据复盘官（严格遵循 ASu /interview Resume Mastery Review 规范）。\n"
         "请基于本轮真实问答账本生成面试证据复盘与行动清单。\n"
         "硬性规则：\n"
         "1. 绝对禁止输出任何百分比或百分制总分。\n"
