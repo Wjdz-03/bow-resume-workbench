@@ -310,6 +310,138 @@
     return pages;
   }
 
+  function collectTextNodes(el, out) {
+    if (!el || !el.childNodes) return;
+    for (var i = 0; i < el.childNodes.length; i += 1) {
+      var n = el.childNodes[i];
+      if (n.nodeType === 3) {
+        if (n.textContent && n.textContent.length > 0) out.push(n);
+      } else if (n.nodeType === 1) {
+        collectTextNodes(n, out);
+      }
+    }
+  }
+
+  function groupLineRects(rects) {
+    var lines = [];
+    for (var i = 0; i < rects.length; i += 1) {
+      var r = rects[i];
+      if (!r || r.width <= 0.5 || r.height <= 0.5) continue;
+      var cy = r.top + r.height / 2;
+      var matched = null;
+      for (var j = 0; j < lines.length; j += 1) {
+        if (Math.abs(lines[j].cy - cy) <= Math.max(4, r.height * 0.45)) {
+          matched = lines[j];
+          break;
+        }
+      }
+      if (matched) {
+        matched.left = Math.min(matched.left, r.left);
+        matched.right = Math.max(matched.right, r.right);
+        matched.top = Math.min(matched.top, r.top);
+        matched.bottom = Math.max(matched.bottom, r.bottom);
+        matched.cy = (matched.top + matched.bottom) / 2;
+      } else {
+        lines.push({
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          cy: cy,
+        });
+      }
+    }
+    lines.sort(function (a, b) { return a.top - b.top; });
+    return lines;
+  }
+
+  function extractLastLineTail(el, lastLineTop, fallbackText) {
+    try {
+      var textNodes = [];
+      collectTextNodes(el, textNodes);
+      if (textNodes.length === 0) return fallbackText.slice(-16);
+      var range = document.createRange();
+      var tailChars = "";
+      for (var i = textNodes.length - 1; i >= 0; i -= 1) {
+        var tn = textNodes[i];
+        var txt = tn.textContent || "";
+        for (var k = txt.length - 1; k >= 0; k -= 1) {
+          range.setStart(tn, k);
+          range.setEnd(tn, k + 1);
+          var cr = range.getClientRects();
+          if (!cr || cr.length === 0) continue;
+          var rect = cr[0];
+          if (rect.top >= lastLineTop - 4) {
+            tailChars = txt[k] + tailChars;
+          } else {
+            return tailChars.trim() || fallbackText.slice(-12);
+          }
+        }
+      }
+      return tailChars.trim() || fallbackText.slice(-12);
+    } catch (_e) {
+      return fallbackText.slice(-12);
+    }
+  }
+
+  function measureWrapIssues() {
+    if (typeof document.createRange !== "function") return null;
+    var candidates = document.querySelectorAll(
+      "li[data-node-id], p.section-copy[data-node-id], section.section > div > span[data-node-id]"
+    );
+    var issues = [];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var el = candidates[i];
+      if (el.classList && el.classList.contains("sub-project-item")) {
+        el.removeAttribute("data-wrap-warning");
+        el.removeAttribute("data-wrap-pct");
+        continue;
+      }
+      var style = window.getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var rects = range.getClientRects();
+      if (!rects || rects.length === 0) {
+        el.removeAttribute("data-wrap-warning");
+        el.removeAttribute("data-wrap-pct");
+        continue;
+      }
+      var lines = groupLineRects(rects);
+      if (lines.length < 2) {
+        el.removeAttribute("data-wrap-warning");
+        el.removeAttribute("data-wrap-pct");
+        continue;
+      }
+      var elRect = el.getBoundingClientRect();
+      var padRight = parseFloat(style.paddingRight) || 0;
+      var availRight = elRect.right - padRight;
+      var availWidth = Math.max(1, availRight - lines[0].left);
+      var lastLine = lines[lines.length - 1];
+      var lastWidth = Math.max(0, lastLine.right - lastLine.left);
+      var pct = Math.round((lastWidth / availWidth) * 100);
+      if (pct < 50) {
+        var rawText = (el.innerText || el.textContent || "").trim();
+        var tailText = extractLastLineTail(el, lastLine.top, rawText);
+        if (tailText.length > 26) {
+          tailText = "…" + tailText.slice(-25);
+        }
+        el.setAttribute("data-wrap-warning", "true");
+        el.setAttribute("data-wrap-pct", String(pct));
+        issues.push({
+          nodeId: el.getAttribute("data-node-id"),
+          lineCount: lines.length,
+          lastLinePct: pct,
+          tailText: tailText,
+        });
+      } else {
+        el.removeAttribute("data-wrap-warning");
+        el.removeAttribute("data-wrap-pct");
+      }
+    }
+    return issues;
+  }
+
   function postQaMetrics(forceRecompute) {
     if (forceRecompute) {
       lastOnePageKey = "";
@@ -324,11 +456,13 @@
         pages = measureClassicPage(classicPage);
       }
     }
+    var wrapIssues = measureWrapIssues();
+    var msg = { source: SOURCE_PREVIEW, type: "qa-metrics", pages: pages };
+    if (wrapIssues !== null) {
+      msg.wrapIssues = wrapIssues;
+    }
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage(
-        { source: SOURCE_PREVIEW, type: "qa-metrics", pages: pages },
-        "*"
-      );
+      window.parent.postMessage(msg, "*");
     }
   }
 

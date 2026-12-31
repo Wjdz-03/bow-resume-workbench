@@ -278,6 +278,35 @@ describe("previewProtocol", () => {
       type: "qa-metrics",
       pages: [{ page: 1, fill: 91, overflowPx: 0 }],
     });
+
+    expect(
+      parsePreviewMessage({
+        source: "resume-workbench-preview",
+        type: "qa-metrics",
+        pages: [{ page: 1, fill: 91, overflowPx: 0 }],
+        wrapIssues: [
+          {
+            nodeId: "education.edu-1.bullets.eb-1",
+            lineCount: 2,
+            lastLinePct: 5,
+            tailText: "发。",
+          },
+          { invalid: true },
+        ],
+      }),
+    ).toEqual({
+      source: "resume-workbench-preview",
+      type: "qa-metrics",
+      pages: [{ page: 1, fill: 91, overflowPx: 0 }],
+      wrapIssues: [
+        {
+          nodeId: "education.edu-1.bullets.eb-1",
+          lineCount: 2,
+          lastLinePct: 5,
+          tailText: "发。",
+        },
+      ],
+    });
   });
 
   it("classifies A4 page balance QA metrics accurately", () => {
@@ -990,5 +1019,72 @@ describe("CommentSidebar", () => {
     expect(updated.template.layout).toBe("one-page");
     expect(updated.template.page_mode).toBe("paged");
     expect(updated.template.page_break_before).toEqual([]);
+  });
+
+  it("displays node-scoped gate blockers, open comments, and line-wrap warnings directly on FloatingNodeToolbar", () => {
+    const resume = makeFictionalResume();
+    const iframeRef = { current: null };
+    const selectedNode = {
+      nodeId: "skills.sk-1",
+      claimId: "CLM-001",
+      text: "后端与存储：熟悉 Python、FastAPI、PostgreSQL 与 Redis。",
+      rect: { top: 200, left: 40, width: 520, height: 34, bottom: 234, right: 560 },
+    };
+    render(
+      <FloatingNodeToolbar
+        iframeRef={iframeRef}
+        zoom={1}
+        selectedNode={selectedNode}
+        content={resume.content}
+        claims={[]}
+        gateIssues={[
+          {
+            code: "UNCONFIRMED_CLAIM",
+            severity: "blocker",
+            node_id: "skills.sk-1",
+            claim_id: "CLM-001",
+            message: "引用的 Claim 状态为「待确认」，不可用于最终导出。",
+          },
+          {
+            code: "UNBOUND_BULLET",
+            severity: "warning",
+            node_id: "projects.proj-1.bullets.b-1",
+            claim_id: null,
+            message: "其他节点告警，不应出现。",
+          },
+        ]}
+        nodeComments={[
+          {
+            id: "cmt-1",
+            resume_id: resume.id,
+            node_id: "skills.sk-1",
+            claim_id: "CLM-001",
+            quote_text: "后端与存储",
+            author_type: "user",
+            severity: "info",
+            body: "建议补充 MySQL 索引调优经历。",
+            suggested_text: null,
+            status: "open",
+            created_at: "2026-12-01T09:00:00Z",
+          },
+        ]}
+        wrapIssue={{
+          nodeId: "skills.sk-1",
+          lineCount: 2,
+          lastLinePct: 24,
+          tailText: "Redis。",
+        }}
+        onClose={vi.fn()}
+        onSaveText={vi.fn()}
+        onBindClaim={vi.fn()}
+        onAddComment={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText(/引用的 Claim 状态为「待确认」/)).toBeInTheDocument();
+    expect(screen.getByText(/建议补充 MySQL 索引调优经历/)).toBeInTheDocument();
+    expect(screen.getByText(/末行约占 24%/)).toBeInTheDocument();
+    expect(screen.getByText(/Redis。/)).toBeInTheDocument();
+    expect(screen.queryByText(/其他节点告警/)).not.toBeInTheDocument();
   });
 });

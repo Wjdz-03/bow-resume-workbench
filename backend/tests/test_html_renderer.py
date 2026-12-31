@@ -809,3 +809,186 @@ console.log(JSON.stringify({{ qa, dataset, styleStore }}));
     assert payload["dataset"]["fitLh"] == "tight"
     assert float(payload["dataset"]["fitScale"]) < 1.0
     assert payload["styleStore"]["--resume-fit-width"] == "100%"
+
+
+def test_asu_project_header_deduplicates_name_and_keeps_balanced_segments():
+    content = _sample_content(layout="one-page")
+    content.projects = [
+        ProjectItem(
+            id="proj-df",
+            organization="",
+            name="DocFlow",
+            subtitle="面向技术文档的私有知识库 RAG 问答系统 · 核心研发（全栈）｜FastAPI 双服务 + LangGraph 多路检索 + SSE 流式溯源",
+            dates="2026.03 - 2026.11",
+            bullets=[BulletItem(id="pb-1", label="项目简介", text="私有知识库问答系统。")],
+        ),
+        ProjectItem(
+            id="proj-org",
+            organization="星澜实验室",
+            name="海图引擎",
+            subtitle="向量检索 + 重排链路",
+            dates="2025.01 - 2025.06",
+            bullets=[BulletItem(id="pb-2", label="核心工作", text="搭建混合检索服务。")],
+        ),
+    ]
+    out = render_resume_html(content, "asu-default", mode="preview")
+    soup = BeautifulSoup(out.html, "html.parser")
+    company_names = [
+        el.get_text(strip=True)
+        for el in soup.select(".company-name")
+        if "星澜大学" not in el.get_text()
+        and "云帆示例科技" not in el.get_text()
+        and "北辰示例软件" not in el.get_text()
+    ]
+    assert company_names == ["DocFlow", "星澜实验室"]
+
+    proj_titles = [
+        el
+        for el in soup.select("article.project .project-title")
+        if "订单调度子引擎" not in el.get_text()
+    ]
+    assert len(proj_titles) == 2
+    # Must NOT repeat "DocFlow" inside .project-title when organization is empty
+    assert "DocFlow" not in proj_titles[0].get_text()
+    assert "FastAPI 双服务" in proj_titles[0].get_text()
+    # Must split on ｜ into balanced segments and keep "+" bound to the following token
+    segs = proj_titles[0].select(".wb-title-seg")
+    assert len(segs) == 2
+    assert "wb-keep-conn" in str(proj_titles[0])
+    # When organization differs from name, keep project name inside .project-title
+    assert "海图引擎" in proj_titles[1].get_text()
+    assert "向量检索" in proj_titles[1].get_text()
+    # Body typography guard present
+    assert "text-wrap: pretty;" in out.html
+    assert "text-wrap: balance;" in out.html
+
+
+def test_preview_bridge_detects_short_final_line_wrap_issues():
+    bridge_path = Path(__file__).resolve().parents[1] / "app" / "services" / "preview_bridge.js"
+    bridge_js = bridge_path.read_text(encoding="utf-8")
+    harness = f"""
+const posted = [];
+function makeRect(top, left, width, height) {{
+  return {{ top, left, width, height, bottom: top + height, right: left + width }};
+}}
+function makeNode(id, fullText, lineRects, containerWidth) {{
+  const attrs = {{ "data-node-id": id }};
+  const textNode = {{ nodeType: 3, textContent: fullText }};
+  return {{
+    tagName: "LI",
+    dataset: {{}},
+    childNodes: [textNode],
+    textContent: fullText,
+    innerText: fullText,
+    _textNode: textNode,
+    _lineRects: lineRects,
+    _containerWidth: containerWidth,
+    getAttribute(k) {{ return attrs[k] || null; }},
+    setAttribute(k, v) {{ attrs[k] = v; }},
+    removeAttribute(k) {{ delete attrs[k]; }},
+    getBoundingClientRect() {{
+      const h = lineRects.length * 18;
+      return makeRect(0, 20, containerWidth, h);
+    }}
+  }};
+}}
+const orphanLi = makeNode(
+  "education.edu-1.bullets.eb-1",
+  "研究与工程方向：大模型应用工程化与 Python / Java 全栈系统开发。",
+  [makeRect(0, 20, 680, 18), makeRect(18, 20, 32, 18)],
+  700
+);
+const balancedLi = makeNode(
+  "projects.proj-1.bullets.pb-1",
+  "项目简介：打通文档解析入库、混合检索到前端流式溯源交互全链路，覆盖异步任务与异常追踪。",
+  [makeRect(40, 20, 685, 18), makeRect(58, 20, 480, 18)],
+  700
+);
+const singleLineLi = makeNode(
+  "school.sc-1",
+  "毕业届别：2029 届",
+  [makeRect(80, 20, 120, 18)],
+  700
+);
+const allLis = [orphanLi, balancedLi, singleLineLi];
+const sheet = {{
+  dataset: {{}},
+  querySelector: () => null,
+  querySelectorAll: (sel) => sel === "*" ? allLis : [],
+  getBoundingClientRect: () => makeRect(0, 0, 794, 1123)
+}};
+global.window = {{
+  parent: {{ postMessage: (msg) => posted.push(msg) }},
+  getComputedStyle: () => ({{
+    display: "block",
+    visibility: "visible",
+    position: "static",
+    paddingTop: "0px",
+    paddingBottom: "0px",
+    paddingLeft: "0px",
+    paddingRight: "0px",
+    borderLeftWidth: "0px",
+    borderRightWidth: "0px"
+  }}),
+  addEventListener: () => {{}},
+  requestAnimationFrame: (fn) => {{ fn(); return 1; }},
+  cancelAnimationFrame: () => {{}},
+  setTimeout,
+  clearTimeout
+}};
+global.document = {{
+  readyState: "complete",
+  body: {{ dataset: {{ pageMode: "paged" }}, classList: {{ contains: () => false }}, getAttribute: () => "paged" }},
+  createRange() {{
+    let currentEl = null;
+    let startOffset = 0;
+    let endOffset = 0;
+    return {{
+      selectNodeContents(el) {{
+        currentEl = el;
+        startOffset = 0;
+        endOffset = (el.textContent || "").length;
+      }},
+      setStart(_node, off) {{ startOffset = off; }},
+      setEnd(_node, off) {{ endOffset = off; }},
+      getClientRects() {{
+        if (!currentEl || !currentEl._lineRects) return [];
+        const lines = currentEl._lineRects;
+        if (currentEl === orphanLi) {{
+          if (startOffset === 0 && endOffset === currentEl.textContent.length) return lines;
+          return endOffset - startOffset <= 4 ? [lines[1]] : [lines[0], lines[1]];
+        }}
+        return lines;
+      }}
+    }};
+  }},
+  querySelectorAll: (sel) => {{
+    if (sel === "main.sheet") return [sheet];
+    if (sel.indexOf("[data-node-id]") >= 0) return allLis;
+    return [];
+  }},
+  querySelector: () => null,
+  addEventListener: () => {{}}
+}};
+{bridge_js}
+const qa = posted.find((m) => m.type === "qa-metrics");
+console.log(JSON.stringify({{
+  wrapIssues: qa.wrapIssues,
+  orphanWarn: orphanLi.getAttribute("data-wrap-warning"),
+  balancedWarn: balancedLi.getAttribute("data-wrap-warning")
+}}));
+"""
+    proc = subprocess.run(
+        ["node", "-e", harness],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    data = json.loads(proc.stdout.strip())
+    assert len(data["wrapIssues"]) == 1
+    issue = data["wrapIssues"][0]
+    assert issue["nodeId"] == "education.edu-1.bullets.eb-1"
+    assert issue["lineCount"] == 2
+    assert issue["lastLinePct"] < 50
+    assert data["orphanWarn"] == "true"
+    assert data["balancedWarn"] is None

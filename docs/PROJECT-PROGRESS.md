@@ -1,9 +1,9 @@
 # Resume_Workbench · 项目进度与后续规划
 
 - **更新日期**：2026-12-31
-- **当前版本与基线**：`v0.2.0` / `main`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench`、AI 导入既有简历拆解入库、19 套模板全变体排版护栏与严格单页 A4 自动收敛适配）
+- **当前版本与基线**：`v0.2.1` / `main`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench`、AI 导入既有简历拆解入库、19 套模板严格单页 A4 适配、标题防断词均衡换行、正文半行告警与画布浮动工具栏就地警告展示）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md) · [2026-12-29-ai-resume-import-design.md](./superpowers/specs/2026-12-29-ai-resume-import-design.md)
-- **当前验证基线**：后端 `pytest` **172 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **60 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **174 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **61 passed**、`vite build` 构建成功。
 
 ---
 

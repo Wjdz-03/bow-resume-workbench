@@ -71,7 +71,29 @@ _ASU_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
   text-decoration: none;
 }
 .project-title {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.wb-title-seg {
+  display: inline-block;
+  max-width: 100%;
+}
+.wb-title-seg-wrap {
+  display: block;
+}
+.wb-title-seg-sub {
+  font-size: 9.8pt;
+  font-weight: 600;
+  color: #365a96;
+  margin-top: 1px;
+}
+.wb-title-sep {
+  color: #8a97ab;
+  font-weight: 400;
+  padding: 0 5px;
+}
+.wb-keep-conn {
+  white-space: nowrap;
 }
 .project-title a {
   color: var(--blue);
@@ -81,8 +103,10 @@ _ASU_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
   border-bottom: 1px solid rgba(36, 88, 184, 0.35);
   overflow-wrap: anywhere;
 }
-li {
+li,
+.section div > span {
   overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 li a {
   color: var(--blue);
@@ -133,6 +157,33 @@ _CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
 .entry-head .org {
   overflow-wrap: break-word;
   word-break: normal;
+}
+.entry-head .role {
+  text-wrap: balance;
+}
+.wb-title-seg {
+  display: inline-block;
+  max-width: 100%;
+}
+.wb-title-seg-wrap {
+  display: block;
+}
+.wb-title-seg-sub {
+  font-size: 0.96em;
+  font-weight: 600;
+  opacity: 0.88;
+}
+.wb-title-sep {
+  opacity: 0.5;
+  font-weight: 400;
+  padding: 0 4px;
+}
+.wb-keep-conn {
+  white-space: nowrap;
+}
+.bullet-list li,
+.section-copy {
+  text-wrap: pretty;
 }
 .contact-grid a {
   color: inherit;
@@ -521,6 +572,16 @@ _PREVIEW_INTERACTION_CSS = """/* workbench-preview-interaction */
 [data-comment-count][data-comment-severity="blocker"]::after {
   background: #dc2626;
 }
+[data-wrap-warning="true"] {
+  box-shadow: inset -2.5px 0 0 rgba(217, 119, 6, 0.55);
+  padding-right: 6px;
+}
+span[data-wrap-warning="true"] {
+  box-shadow: none;
+  padding-right: 0;
+  text-decoration: underline dashed rgba(217, 119, 6, 0.6);
+  text-underline-offset: 3px;
+}
 """
 
 
@@ -656,6 +717,59 @@ def _node_attrs(
             attrs.append(f'data-comment-count="{len(open_comments)}"')
             attrs.append(f'data-comment-severity="{max_sev}"')
     return " " + " ".join(attrs)
+
+
+_CONN_KEEP_RE = re.compile(r"([+＋·/])\s+([^\s+＋·/|｜]{1,18})")
+_PIPE_SPLIT_RE = re.compile(r"\s*[|｜]\s*")
+
+
+def _visual_len(text: str) -> float:
+    total = 0.0
+    for ch in text:
+        total += 1.0 if ord(ch) > 127 else 0.56
+    return total
+
+
+def _keep_connectors_html(raw_text: str) -> str:
+    escaped = _esc(raw_text)
+    return _CONN_KEEP_RE.sub(
+        lambda m: f'<span class="wb-keep-conn">{m.group(1)} {m.group(2)}</span>',
+        escaped,
+    )
+
+
+def _render_balanced_title_html(
+    name: str, subtitle: str, url: str = "", *, wrap_threshold: float = 42.0
+) -> str:
+    segments: list[str] = []
+    if name.strip():
+        segments.append(name.strip())
+    if subtitle.strip():
+        for part in _PIPE_SPLIT_RE.split(subtitle.strip()):
+            cleaned = part.strip()
+            if cleaned:
+                segments.append(cleaned)
+    if not segments:
+        return _render_link_suffix(url)
+
+    joined_len = sum(_visual_len(s) for s in segments) + 2.0 * max(0, len(segments) - 1)
+    should_wrap = len(segments) >= 2 and joined_len > wrap_threshold
+
+    if should_wrap:
+        parts = []
+        for idx, seg in enumerate(segments):
+            cls = "wb-title-seg wb-title-seg-wrap"
+            if idx > 0:
+                cls += " wb-title-seg-sub"
+            parts.append(f'<span class="{cls}">{_keep_connectors_html(seg)}</span>')
+        return "".join(parts) + _render_link_suffix(url)
+
+    sep = '<span class="wb-title-sep">|</span>'
+    inline = sep.join(
+        f'<span class="wb-title-seg">{_keep_connectors_html(seg)}</span>'
+        for seg in segments
+    )
+    return inline + _render_link_suffix(url)
 
 
 def _format_label(label: str) -> str:
@@ -970,10 +1084,7 @@ def _render_asu_exp_block(
             f"experience.{exp.id}.sub_projects.{sp.id}.head",
             comments_by_node=comments_by_node,
         )
-        sp_title = _esc(sp.name)
-        if sp.subtitle:
-            sp_title += f"　|　{_esc(sp.subtitle)}"
-        sp_title += _render_link_suffix(sp.url)
+        sp_title = _render_balanced_title_html(sp.name, sp.subtitle, sp.url)
         sp_lis = [
             _render_bullet_html(
                 sb,
@@ -1009,11 +1120,11 @@ def _render_asu_proj_block(
             logo_html = (
                 f'<img class="company-logo" src="{_esc(logo_src)}" alt="{_esc(proj.name)} Logo">'
             )
-    org_label = proj.organization or proj.name
-    proj_title = _esc(proj.name)
-    if proj.subtitle:
-        proj_title += f"　|　{_esc(proj.subtitle)}"
-    proj_title += _render_link_suffix(proj.url)
+    org_clean = (proj.organization or "").strip()
+    name_clean = (proj.name or "").strip()
+    org_label = org_clean or name_clean
+    display_name = name_clean if (org_clean and org_clean != name_clean) else ""
+    proj_title = _render_balanced_title_html(display_name, proj.subtitle, proj.url)
     lis = [
         _render_bullet_html(
             b,
@@ -1023,12 +1134,13 @@ def _render_asu_proj_block(
         )
         for b in proj.bullets
     ]
+    title_html = f'        <div class="project-title">{proj_title}</div>\n' if proj_title else ""
     return (
         f'      <div class="company"{head_attrs}>{logo_html}'
         f'<div class="company-name">{_esc(org_label)}</div>'
         f'<div class="company-meta">{_esc(proj.dates)}</div></div>\n'
         '      <article class="project">\n'
-        f'        <div class="project-title">{proj_title}</div>\n'
+        f"{title_html}"
         f'        <ul>{"".join(lis)}</ul>\n'
         "      </article>"
     )
@@ -1497,12 +1609,18 @@ def _render_classic_entry_proj(
         for b in proj.bullets
     ]
     ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>' if lis else ""
+    role_html = _render_balanced_title_html(
+        "",
+        role_text,
+        "",
+        wrap_threshold=34.0 if "entry-head-stacked" in head_cls else 48.0,
+    )
     return (
         '<article class="entry">'
         f'<div class="{head_cls}"{head_attrs}>'
         f'<span class="date">{_esc(proj.dates)}</span>'
         f'<strong class="org">{org_html}</strong>'
-        f'<strong class="role">{_esc(role_text)}</strong>'
+        f'<strong class="role">{role_html}</strong>'
         "</div>"
         f"{link_html}"
         f"{ul_html}</article>"

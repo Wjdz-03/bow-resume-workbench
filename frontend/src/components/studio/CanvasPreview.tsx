@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, RefreshCw } from "lucide-react";
+import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 import { FloatingNodeToolbar } from "@/components/studio/FloatingNodeToolbar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   evaluateQaPageStatus,
   parsePreviewMessage,
   postToPreviewFrame,
   type QaPageMetric,
   type SelectedNodeInfo,
+  type WrapIssue,
 } from "@/lib/previewProtocol";
 import type {
   StudioHighlightRequest,
@@ -17,12 +23,16 @@ import type {
   CanonicalResumeContent,
   ClaimRecord,
   CommentCreateRequest,
+  GateReport,
+  ResumeCommentRecord,
 } from "@/types/api";
 
 interface CanvasPreviewProps {
   previewHtml: string;
   content: CanonicalResumeContent;
   claims: ClaimRecord[];
+  gateReport?: GateReport | null;
+  comments?: ResumeCommentRecord[];
   zoom: StudioZoomMode;
   onZoomChange: (zoom: StudioZoomMode) => void;
   selectedNode: SelectedNodeInfo | null;
@@ -51,6 +61,8 @@ export function CanvasPreview({
   previewHtml,
   content,
   claims,
+  gateReport = null,
+  comments = [],
   zoom,
   onZoomChange,
   selectedNode,
@@ -68,6 +80,8 @@ export function CanvasPreview({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [frameHeight, setFrameHeight] = useState<number>(MIN_FRAME_HEIGHT);
   const [containerWidth, setContainerWidth] = useState<number>(740);
+  const [wrapIssues, setWrapIssues] = useState<WrapIssue[]>([]);
+  const [wrapPopoverOpen, setWrapPopoverOpen] = useState(false);
 
   // Track drafting-mat width so "auto" zoom fits the full A4 paper with balanced margins.
   useEffect(() => {
@@ -150,6 +164,9 @@ export function CanvasPreview({
         });
       } else if (msg.type === "qa-metrics") {
         onQaMetrics(msg.pages);
+        if (msg.wrapIssues) {
+          setWrapIssues(msg.wrapIssues);
+        }
         measureFrameHeight();
       }
     };
@@ -288,6 +305,95 @@ export function CanvasPreview({
                   </span>
                 );
               })}
+
+              {wrapIssues.length > 0 && (
+                <Popover
+                  open={wrapPopoverOpen}
+                  onOpenChange={setWrapPopoverOpen}
+                >
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-[6px] border border-warning-border bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning tabular-nums transition-opacity hover:opacity-85 cursor-pointer"
+                      title="检测到正文末行不足半行（孤字/短尾），点击定位优化"
+                    >
+                      <AlertTriangle className="h-3 w-3" />
+                      <span>半行告警 {wrapIssues.length}</span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="center"
+                    side="top"
+                    sideOffset={10}
+                    className="w-80 space-y-2 p-3"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-[13px] font-semibold text-ink">
+                        正文末行不足半行（{wrapIssues.length} 处）
+                      </div>
+                      <p className="text-xs leading-relaxed text-ink-muted">
+                        点击条目定位到画布，建议精简 2–5 字收进上一行，或补充细节使末行超过半行。
+                      </p>
+                    </div>
+                    <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                      {wrapIssues.map((issue) => (
+                        <button
+                          key={issue.nodeId}
+                          type="button"
+                          onClick={() => {
+                            setWrapPopoverOpen(false);
+                            postToPreviewFrame(iframeRef.current, {
+                              source: "resume-workbench-host",
+                              type: "highlight-node",
+                              nodeId: issue.nodeId,
+                            });
+                            try {
+                              const iframe = iframeRef.current;
+                              const scroller = scrollContainerRef.current;
+                              const doc = iframe?.contentDocument;
+                              if (iframe && scroller && doc) {
+                                const safeId = CSS.escape(issue.nodeId);
+                                const target = doc.querySelector(
+                                  `[data-node-id="${safeId}"]`,
+                                );
+                                if (target) {
+                                  const rect = target.getBoundingClientRect();
+                                  const desired = Math.max(
+                                    0,
+                                    rect.top * effectiveZoom -
+                                      scroller.clientHeight / 2 +
+                                      24,
+                                  );
+                                  scroller.scrollTo({
+                                    top: desired,
+                                    behavior: "smooth",
+                                  });
+                                }
+                              }
+                            } catch {
+                              // safe ignore
+                            }
+                          }}
+                          className="flex w-full items-start justify-between gap-2 rounded-[8px] border border-warning-border/70 bg-warning-soft/55 px-2.5 py-2 text-left transition-colors hover:border-warning cursor-pointer"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="truncate text-xs font-medium text-ink">
+                              「{issue.tailText}」
+                            </div>
+                            <div className="text-[11px] text-ink-muted tabular-nums">
+                              第 {issue.lineCount} 行 · 末行约占{" "}
+                              {issue.lastLinePct}%
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[11px] font-medium text-warning">
+                            定位
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
             </div>
             <div className="h-4 w-px bg-border-control" />
           </>
@@ -344,6 +450,13 @@ export function CanvasPreview({
         selectedNode={selectedNode}
         content={content}
         claims={claims}
+        gateIssues={gateReport?.issues ?? []}
+        nodeComments={comments}
+        wrapIssue={
+          selectedNode
+            ? (wrapIssues.find((w) => w.nodeId === selectedNode.nodeId) ?? null)
+            : null
+        }
         onClose={() => onSelectNode(null)}
         onSaveText={onSaveNodeText}
         onBindClaim={onBindNodeClaim}

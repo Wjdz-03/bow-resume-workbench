@@ -16,6 +16,13 @@ export interface QaPageMetric {
   autoFitted?: boolean;
 }
 
+export interface WrapIssue {
+  nodeId: string;
+  lineCount: number;
+  lastLinePct: number;
+  tailText: string;
+}
+
 export interface NodeRect {
   top: number;
   left: number;
@@ -45,6 +52,7 @@ export interface QaMetricsMessage {
   source: typeof SOURCE_PREVIEW;
   type: "qa-metrics";
   pages: QaPageMetric[];
+  wrapIssues?: WrapIssue[];
 }
 
 export type PreviewBridgeMessage = NodeSelectMessage | QaMetricsMessage;
@@ -184,11 +192,33 @@ export function parsePreviewMessage(data: unknown): PreviewBridgeMessage | null 
         });
       }
     }
-    return {
+    const result: QaMetricsMessage = {
       source: SOURCE_PREVIEW,
       type: "qa-metrics",
       pages,
     };
+    if (Array.isArray(data.wrapIssues)) {
+      const wrapIssues: WrapIssue[] = [];
+      for (const item of data.wrapIssues) {
+        if (
+          isRecord(item) &&
+          typeof item.nodeId === "string" &&
+          item.nodeId.trim() &&
+          isFiniteNumber(item.lineCount) &&
+          isFiniteNumber(item.lastLinePct) &&
+          typeof item.tailText === "string"
+        ) {
+          wrapIssues.push({
+            nodeId: item.nodeId,
+            lineCount: item.lineCount,
+            lastLinePct: item.lastLinePct,
+            tailText: item.tailText,
+          });
+        }
+      }
+      result.wrapIssues = wrapIssues;
+    }
+    return result;
   }
   return null;
 }

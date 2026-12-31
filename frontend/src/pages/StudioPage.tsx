@@ -1041,6 +1041,8 @@ export function StudioPage() {
                 previewHtml={previewHtml}
                 content={resume.content}
                 claims={claims}
+                gateReport={gateReport}
+                comments={comments}
                 zoom={zoom}
                 onZoomChange={setZoom}
                 selectedNode={selectedNode}
@@ -1107,6 +1109,8 @@ export function StudioPage() {
                   previewHtml={previewHtml}
                   content={resume.content}
                   claims={claims}
+                  gateReport={gateReport}
+                  comments={comments}
                   zoom={zoom}
                   onZoomChange={setZoom}
                   selectedNode={selectedNode}

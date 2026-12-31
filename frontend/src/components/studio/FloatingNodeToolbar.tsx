@@ -7,6 +7,8 @@ import {
   useFloating,
 } from "@floating-ui/react";
 import {
+  AlertTriangle,
+  Ban,
   Bold,
   Code2,
   Link2,
@@ -25,13 +27,19 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
-import { getNodeText, type SelectedNodeInfo } from "@/lib/previewProtocol";
+import {
+  getNodeText,
+  type SelectedNodeInfo,
+  type WrapIssue,
+} from "@/lib/previewProtocol";
 import { cn } from "@/lib/utils";
 import type {
   CanonicalResumeContent,
   ClaimRecord,
   CommentCreateRequest,
   CommentSeverity,
+  GateIssue,
+  ResumeCommentRecord,
   VerificationStatus,
 } from "@/types/api";
 
@@ -41,6 +49,9 @@ interface FloatingNodeToolbarProps {
   selectedNode: SelectedNodeInfo | null;
   content: CanonicalResumeContent;
   claims: ClaimRecord[];
+  gateIssues?: GateIssue[];
+  nodeComments?: ResumeCommentRecord[];
+  wrapIssue?: WrapIssue | null;
   onClose: () => void;
   onSaveText: (label: string | undefined, text: string) => void;
   onBindClaim: (claimId: string | null) => void;
@@ -80,6 +91,9 @@ export function FloatingNodeToolbar({
   selectedNode,
   content,
   claims,
+  gateIssues = [],
+  nodeComments = [],
+  wrapIssue = null,
   onClose,
   onSaveText,
   onBindClaim,
@@ -112,6 +126,63 @@ export function FloatingNodeToolbar({
   }, [claims, selectedClaimId]);
 
   const isDanglingClaim = selectedClaimId !== null && boundClaim === null;
+
+  const attachedWarnings = useMemo(() => {
+    if (!selectedNode) return [];
+    const items: Array<{
+      key: string;
+      severity: "blocker" | "warning" | "info";
+      label: string;
+      message: string;
+    }> = [];
+    const seenMessages = new Set<string>();
+
+    for (const issue of gateIssues) {
+      if (issue.node_id !== selectedNode.nodeId) continue;
+      const msg = issue.message.trim();
+      seenMessages.add(msg);
+      items.push({
+        key: `gate-${issue.code}-${issue.claim_id ?? ""}-${items.length}`,
+        severity: issue.severity === "blocker" ? "blocker" : "warning",
+        label: issue.severity === "blocker" ? "门禁阻断" : "门禁告警",
+        message: msg,
+      });
+    }
+
+    for (const comment of nodeComments) {
+      if (comment.status !== "open" || comment.node_id !== selectedNode.nodeId) {
+        continue;
+      }
+      const msg = comment.body.trim();
+      if (comment.author_type === "gate" && seenMessages.has(msg)) continue;
+      items.push({
+        key: `cmt-${comment.id}`,
+        severity: comment.severity,
+        label:
+          comment.author_type === "gate"
+            ? comment.severity === "blocker"
+              ? "门禁阻断"
+              : "门禁告警"
+            : comment.severity === "blocker"
+              ? "阻断意见"
+              : comment.severity === "warning"
+                ? "告警意见"
+                : "人工意见",
+        message: msg,
+      });
+    }
+
+    if (wrapIssue && wrapIssue.nodeId === selectedNode.nodeId) {
+      items.push({
+        key: `wrap-${wrapIssue.nodeId}`,
+        severity: "warning",
+        label: "半行告警",
+        message: `第 ${wrapIssue.lineCount} 行末行约占 ${wrapIssue.lastLinePct}%（「${wrapIssue.tailText}」），建议精简或补充超过半行。`,
+      });
+    }
+
+    return items;
+  }, [selectedNode, gateIssues, nodeComments, wrapIssue]);
 
   const filteredClaims = useMemo(() => {
     const q = claimQuery.trim().toLowerCase();
@@ -235,10 +306,11 @@ export function FloatingNodeToolbar({
     <div
       ref={refs.setFloating}
       style={floatingStyles}
-      className="bow-glass bow-glass-float elevation-float z-40 flex items-center gap-1 rounded-[12px] border p-1 text-ink"
+      className="bow-glass bow-glass-float elevation-float z-40 flex max-w-[min(560px,calc(100vw-32px))] flex-col rounded-[12px] border text-ink"
       role="toolbar"
       aria-label="节点浮动工具栏"
     >
+      <div className="flex items-center gap-1 p-1">
       {/* 1. Inline Edit */}
       <Popover open={activePopover === "edit"} onOpenChange={openEditPopover}>
         <PopoverTrigger asChild>
@@ -618,6 +690,39 @@ export function FloatingNodeToolbar({
       >
         <X className="h-3.5 w-3.5" />
       </button>
+      </div>
+
+      {attachedWarnings.length > 0 && (
+        <div
+          className="max-h-36 space-y-1.5 overflow-y-auto border-t border-border-hairline px-2 py-2"
+          aria-label="当前节点警告与意见"
+        >
+          {attachedWarnings.map((item) => (
+            <div
+              key={item.key}
+              className={cn(
+                "flex items-start gap-1.5 rounded-[7px] border px-2 py-1.5 text-xs leading-snug",
+                item.severity === "blocker" &&
+                  "border-negative-border bg-negative-soft/85 text-negative",
+                item.severity === "warning" &&
+                  "border-warning-border bg-warning-soft/85 text-warning",
+                item.severity === "info" &&
+                  "border-info-border bg-info-soft/85 text-info",
+              )}
+            >
+              {item.severity === "blocker" ? (
+                <Ban className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              )}
+              <div className="min-w-0 flex-1">
+                <span className="mr-1.5 font-semibold">{item.label}</span>
+                <span className="text-ink/90">{item.message}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
