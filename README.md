@@ -5,8 +5,8 @@
 <h1 align="center">Resume_Workbench</h1>
 
 <p align="center">
-  <strong>证据驱动的本地优先（Local-First）可视化求职工作台</strong><br />
-  AI 导入既有简历拆解 · 事实账本 · JD 5 态证据匹配 · 19 HTML + 3 LaTeX 工作室 · LangGraph 模拟面试追问 · 投递冻结快照与多 Offer 决策
+  <strong>开源、本地优先的简历制作工具（AI 简历生成器 / Resume Builder）</strong><br />
+  19 套 HTML + 3 套 LaTeX 模板 · 严格单页 A4 PDF 导出 · AI 导入旧简历与润色 · JD 匹配 · 模拟面试 · Offer 对比
 </p>
 
 <p align="center">
@@ -21,22 +21,17 @@
 
 ---
 
-**Resume_Workbench** 是一款基于 [ASu-skills](https://github.com/Hisn00w/ASu-skills) 事实证据理念、并遵循 Apple Human Interface Guidelines 重构打造的 **本地优先（Local-First）可视化求职与简历工程工作台**。
+**Resume_Workbench** 是一款**免费开源、数据完全保存在本地的可视化简历制作工具（AI Resume Builder）**。
 
-它将求职全链路收拢进一个无需云端账号、数据完全保存在本地的浏览器应用中：
+无需注册账号、无需上传云端——打开浏览器即可**导入已有简历（PDF / Word / HTML / Markdown）、选择 19 套 HTML 或 3 套 LaTeX 模板可视化编辑排版，并一键导出严格单页 A4 的 PDF、可编辑 HTML 与 Overleaf LaTeX 源文件**；同时内置事实账本、JD 岗位匹配、模拟面试追问与多 Offer 决策看板，覆盖从**写简历**到**拿 Offer** 的完整求职流程。
 
-```mermaid
-flowchart LR
-    A["AI 导入既有简历 / 事实账本\n(/ledger)"] --> B["JD 匹配台\n5 态证据矩阵 (/matches)"]
-    B -->|"一键派生 -hr / -tech / 双版"| C["可视化简历工作室\n19 HTML + 3 LaTeX (/studio)"]
-    C -->|"画布批注 AI 改写 / 精确 A4 导出"| D["模拟面试追问室\nLangGraph 断点续面 (/interview)"]
-    D -->|"薄弱项一键推回画布批注"| C
-    C -->|"投递冻结不可变快照"| E["投递与 Offer 决策看板\n7 态漏斗 + 5 维权重取舍 (/tracker)"]
-```
+| 1. 导入旧简历 / 建档 | 2. 可视化简历制作与排版 | 3. JD 匹配与双版派生 | 4. 模拟面试追问 | 5. 投递留档与 Offer 对比 |
+| :--- | :--- | :--- | :--- | :--- |
+| AI 拆解 PDF / Word / MD 到**事实账本**（`/ledger`） | **19 HTML + 3 LaTeX** 模板，严格单页 A4 导出（`/studio`） | 5 态证据矩阵，一键派生 `-hr` / `-tech` 版（`/matches`） | LangGraph 断点续面，风险点推回画布（`/interview`） | 自动冻结投递快照，5 维权重取舍对比（`/tracker`） |
 
-- **零云端锁定**：全部业务数据保存在本地 SQLite（WAL），支持 **真实数据** 与 **虚构演示沙盒（林知远）** 物理隔离一键切换。
-- **确定性守住事实底线**：拒绝“盲目润色编数字”与“伪精确百分制打分”——所有数字核验、Claim ID 存在性、导出门禁、配对双版一致性与 Offer 缺项排除均由确定性规则兜底。
-- **零 API 可用 · 接入模型更强**：不配置大模型也能完成账本管理、手工 JD 匹配、19 套 HTML / 3 套 LaTeX 可视化排版、精确 A4 PDF 导出与 Offer 对比；接入 **Magpie 本地网关**、Ollama 或任意 **OpenAI 兼容接口** 即可解锁 **AI 导入既有简历**、**防捏造画布改写**、**AI JD 拆解** 与 **LangGraph 模拟面试追问**。
+- **开箱即做简历**：不配置大模型也能新建/编辑简历、切换全部模板、导出精确 A4 PDF 与 LaTeX；接入 **Magpie 本地网关**、Ollama 或任意 **OpenAI 兼容接口**即可解锁 AI 导入拆解、画布批注改写、JD 分析与模拟面试。
+- **零云端锁定**：全部数据保存在本地 SQLite（WAL），支持 **真实数据** 与 **虚构演示沙盒（林知远）** 一键切换，隐私安全可控。
+- **事实优先不编造**：基于 [ASu-skills](https://github.com/Hisn00w/ASu-skills) 事实证据理念与 [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/) 设计规范——拒绝 AI 盲目编数字与伪精确打分，数字核验、Claim ID、导出门禁与 Offer 缺项均由确定性规则兜底。
 
 ---
 
