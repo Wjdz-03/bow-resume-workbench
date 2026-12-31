@@ -56,8 +56,8 @@ flowchart LR
 - **一键派生双版**：基于母本无损派生通用版、HR 初筛版（`-hr`）、技术面版（`-tech`）或 **双版配对（`-hr` + `-tech`）**，自动按相关性重排项目、将表达缺口挂为画布 `JD 匹配` 批注，未入简历的高匹配 Claim 自动进入工作室左侧 **「JD 推荐待插入 Claim 池」**。
 
 ### 3. 三栏可视化简历工作室（`/studio`）
-- **19 套 HTML + 3 套 LaTeX 全量模板**：只读复用本地 ASu 模板资产（零改动原母版），支持单栏高密度、18 套经典单栏/侧栏/双栏/双页 HTML 与 3 套 XeLaTeX 母版无损切换。
-- **1:1 A4 预览、QA 测算与点选批注**：隔离 `<iframe>` 实时渲染 + Liquid Glass 底部悬浮 QA 胶囊（实时页数、A4 填充度与溢出预警）；点击画布任意文本弹出浮动工具栏，支持行内编辑、挂批注、绑定 Claim 或触发 AI 改写。
+- **19 套 HTML + 3 套 LaTeX 全量模板与严格单页 A4 锁定**：只读复用本地 ASu 模板资产（零改动原母版），19 套 HTML 模板默认均锁定 **1 张标准 A4 纸（`210mm × 297mm`）**；内置全变体排版护栏（长副标题自动双行展开防挤压、双栏独立纵向流式容器、标签自动补齐中文冒号、新版 Chromium `zoom` 宽度修正），当内容超出单页时自动按 **收紧间距 → 收紧行高 → 等比微缩版面** 三档收敛，确保画布预览与导出 HTML/PDF 严格为 1 页 A4（亦可在「排版与分页」一键切回多页自适应）。
+- **1:1 A4 预览、QA 测算与点选批注**：隔离 `<iframe>` 实时渲染 + Liquid Glass 底部悬浮 QA 胶囊（实时页数、A4 填充度、单页缩放比例与溢出预警）；点击画布任意文本弹出浮动工具栏，支持行内编辑、挂批注、绑定 Claim 或触发 AI 改写。
 - **防捏造画布 AI 改写**：流式输出「稳妥版 / 进取版」词级 Diff，内置确定性数字防捏造审核（模型编造新数字自动打回重写，最多 2 次），采纳前自动创建历史快照备份。
 - **确定性导出门禁与多格式导出**：自动拦截未确认 Claim 与占位符、校验配对双版时间与岗位口径一致性，支持离线可编辑 HTML、Headless Edge/Chrome 精确 A4 PDF 与 Overleaf XeLaTeX `.tex` / `.zip` 导出（保留 `-DRAFT` 草稿导出通道）。
 
@@ -164,7 +164,7 @@ Resume_Workbench/
 │   │   ├── services/       # 多格式文档提取、AI 拆解入库、HTML/LaTeX 渲染与导出、门禁、AI 改写、JD 派生、LangGraph 面试图、Offer 对比器
 │   │   ├── config.py       # 环境变量与跨平台默认路径配置
 │   │   └── main.py         # 应用装配与 SPA 静态托管
-│   ├── tests/              # pytest 单元测试与端到端测试（150 passed）
+│   ├── tests/              # pytest 单元测试与端到端测试（172 passed）
 │   └── pyproject.toml
 ├── frontend/
 │   ├── src/
@@ -173,7 +173,7 @@ Resume_Workbench/
 │   │   ├── themes/         # 可扩展主题清单与 Apple 清透 / 护眼简约 CSS 令牌包
 │   │   ├── stores/         # Zustand 工作区、工作室与主题状态管理
 │   │   ├── lib/            # API/SSE 客户端与 iframe 锚点通信协议
-│   │   └── __tests__/      # Vitest + Testing Library 前端与 HIG 对比度测试（59 passed）
+│   │   └── __tests__/      # Vitest + Testing Library 前端与 HIG 对比度测试（60 passed）
 │   └── package.json
 ├── docs/
 │   ├── resume-workbench-design.md  # 完整系统架构设计文档
@@ -190,10 +190,10 @@ Resume_Workbench/
 ## 测试与校验
 
 ```powershell
-# 后端全量测试（150 passed, 6 skipped）
+# 后端全量测试（172 passed, 6 skipped）
 backend\.venv\Scripts\python.exe -m pytest backend\tests -q
 
-# 前端类型检查、单元测试（59 passed）与生产构建
+# 前端类型检查、单元测试（60 passed）与生产构建
 npm --prefix frontend run typecheck
 npm --prefix frontend test
 npm --prefix frontend run build

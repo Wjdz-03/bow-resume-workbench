@@ -486,8 +486,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
     const prevSnapshot = cloneContent(current.content);
     localRevision += 1;
-    const nextLayout =
-      meta.default_pages === "two-page" ? "two-page" : "one-page";
+    const preservedLayout =
+      current.content.template.layout === "two-page" ? "two-page" : "one-page";
     set((state) => ({
       resume: {
         ...current,
@@ -499,7 +499,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             ...current.content.template,
             template_id: meta.id,
             family: meta.family,
-            layout: meta.family === "asu" ? current.content.template.layout : nextLayout,
+            layout: preservedLayout,
           },
         },
       },

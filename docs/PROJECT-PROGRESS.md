@@ -1,9 +1,9 @@
 # Resume_Workbench · 项目进度与后续规划
 
-- **更新日期**：2026-12-29
-- **当前基线**：`main`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench`、AI 导入既有简历并拆解入库与公开仓库前安全审查）
+- **更新日期**：2026-12-31
+- **当前版本与基线**：`v0.2.0` / `main`（已完成 Apple HIG 双主题重构、品牌更名 `Resume_Workbench`、AI 导入既有简历拆解入库、19 套模板全变体排版护栏与严格单页 A4 自动收敛适配）
 - **设计基准**：[resume-workbench-design.md](./resume-workbench-design.md) · [2026-12-29-apple-hig-ui-refactor-design.md](./superpowers/specs/2026-12-29-apple-hig-ui-refactor-design.md) · [2026-12-29-ai-resume-import-design.md](./superpowers/specs/2026-12-29-ai-resume-import-design.md)
-- **当前验证基线**：后端 `pytest` **150 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **59 passed**、`vite build` 构建成功。
+- **当前验证基线**：后端 `pytest` **172 passed**；前端 `tsc --noEmit` 0 错误、`vitest` **60 passed**、`vite build` 构建成功。
 
 ---
 
@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | **1. 基础底座与启动脚本** | Milestone 1 | **已完成** | FastAPI + SQLite WAL 双工作区隔离（`workspace/` 与 `workspace_demo/`）、`start.bat` 自动重启旧进程并打开浏览器 |
 | **2. 事实账本与 AI 导入拆解** | Milestone 1 + 体验升级 | **已完成** | CRUD、分类/状态/关键词检索、引用雷达反查、ASu JSON 无损导入/导出；新增 **AI 导入既有简历**（支持 PDF / Word 段落+合并表格 / HTML / Markdown / TXT / 粘贴文本，强校验 API 已配置、可逆手机号/邮箱脱敏、数字防漂移核验、重复项检测，以及预览确认后自选「仅拆入事实账本」或「拆入事实账本 + 生成自动绑定 `claim_id` 主简历」） |
-| **3. 可视化简历工作室（Studio）** | Milestone 1 | **已完成** | 三栏拖拽工作台、19 HTML + 3 LaTeX 全接入、1:1 A4 预览与页面平衡 QA、画布点选行内编辑与批注、双版配对、快照回滚、确定性门禁与导出、ASu HTML 导入 |
+| **3. 可视化简历工作室（Studio）** | Milestone 1 + 版式升级 | **已完成** | 三栏拖拽工作台、19 HTML + 3 LaTeX 全接入、**严格单页 A4（`210mm × 297mm`）三档自动收敛与全变体防挤压护栏**、1:1 A4 预览与页面平衡 QA、画布点选行内编辑与批注、双版配对、快照回滚、确定性门禁与导出、ASu HTML 导入 |
 | **4. Apple HIG 全站 UI 重构与双主题体系** | 体验升级 | **已完成** | 基于 `dickwu/apple-design-skill` 全站重构：删除旧暗夜/浅紫皮肤，精简为「Apple 清透」（默认）与升级版「护眼简约」双主题（WCAG ≥ 4.5:1 计算验证 + 减弱动态/透明/高对比度支持）；macOS 可折叠 Liquid Glass 侧边栏（工作室自动让位改用悬浮覆盖层）+ 52px 三分区顶栏；统一 Apple 4 角色按钮、`SegmentedControl`、分组设置页与 Liquid Glass 底部悬浮 QA 胶囊 |
 | **5. 大模型 API 接入 + 画布 AI 改写** | Milestone 3（前段） | **已完成** | 兼容 Magpie 本地网关与主流 OpenAI 协议、本机回环自动绕过 Windows 系统代理、模型链接与模型分组下拉列表、`.env` 凭据隔离、隐私脱敏、双版 Diff + 确定性数字防捏造自动打回重试 |
 | **6. JD 匹配台 + 一键派生岗位简历** | Milestone 2 + 3（中段） | **已完成** | 硬性门槛独立核验、5 态要求—证据矩阵（无伪精确总分）、AI 流式拆解 + 确定性防幻觉校验、双版一键派生、自动挂载 `JD 匹配` 批注、工作室「JD 推荐待插入 Claim 池」 |
@@ -40,7 +40,7 @@ flowchart LR
 1. **底座、渲染与多格式导出（`204df1b` → `18cced2` → `ec593c6`）**
    - 只读复用本机 `~/.agents/assets/` 与 `make-resume/scripts/`，全程零改动母版文件。
    - 支持 **19 套 HTML 模板**（ASu 单栏高密度 + Classic 18 套单栏/侧栏/双栏/双页）与 **3 套 LaTeX 母版**（`template.tex` / `compact.tex` / `academic.tex`，带严格 10 字符转义与 Overleaf `.zip` 自动打包）。
-   - 内置 `data-workbench-layout-guard` 样式护栏，修复 ASu 页眉长标签撞击证件照、Classic 窄栏项目链接折行、深蓝顶栏链接对比度等问题。
+   - 内置 `data-workbench-layout-guard` 与严格单页 A4 自动适配（`data-workbench-one-page-fit`）：修复经典模板长项目副标题挤压标题列、双栏 CSS Grid 行高断层、分栏头/宽头证件照碰撞、现代编号重复 `01`、标签缺省中文冒号及新版 Chromium CSS `zoom` 宽度溢出等问题，确保 19 套模板在预览与 PDF 导出下默认严格锁定 1 张标准 A4 纸（`210mm × 297mm`）。
    - 演示沙盒（`workspace_demo`）预置 6 条虚构 Claim、3 套单页平衡示例简历（填充度 `83%`~`87%`，`0px` 溢出）与 1 条完整 JD 匹配样例（`demo-match-001`）。
 
 2. **品牌、Apple HIG 界面体系与新图标（`97355f8`）**

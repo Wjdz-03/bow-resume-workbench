@@ -1836,6 +1836,66 @@ export function ResumeEditorPanel({
 
           {/* Tab 4: Layout & Pagination */}
           <TabsContent value="layout" className="mt-0 space-y-6">
+            <section className="space-y-2.5">
+              <div>
+                <h3 className="text-[13px] font-semibold text-ink">
+                  A4 纸张页数模式
+                </h3>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {templateSettings.layout !== "two-page"
+                    ? "严格锁定 1 张标准 A4 纸（210×297mm），内容超出时自动按间距 → 行距 → 字号微缩适配单页。"
+                    : "允许内容自然跨页并启用手动分页断点。"}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { value: "one-page", label: "严格单页 A4" },
+                    { value: "two-page", label: "多页自适应" },
+                  ] as const
+                ).map((opt) => {
+                  const isOnePage = templateSettings.layout !== "two-page";
+                  const active =
+                    opt.value === "one-page" ? isOnePage : !isOnePage;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        onUpdateContent(
+                          (prev) => ({
+                            ...prev,
+                            template: {
+                              ...prev.template,
+                              layout: opt.value,
+                              ...(opt.value === "one-page"
+                                ? {
+                                    page_mode: "paged",
+                                    page_break_before: [],
+                                  }
+                                : {}),
+                            },
+                          }),
+                          { immediate: true },
+                        )
+                      }
+                      className={cn(
+                        "rounded-[8px] border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer",
+                        active
+                          ? "border-brand-border bg-brand-soft text-accent-text"
+                          : "border-border-control bg-surface-muted text-ink-secondary hover:bg-surface-raised",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <div className="h-px bg-border-hairline" />
+
             <section className="space-y-3">
               <div>
                 <h3 className="text-[13px] font-semibold text-ink">
@@ -1914,7 +1974,8 @@ export function ResumeEditorPanel({
               </DndContext>
             </section>
 
-            {resume.template_family === "asu" && (
+            {resume.template_family === "asu" &&
+              templateSettings.layout === "two-page" && (
               <>
                 <div className="h-px bg-border-hairline" />
                 <section className="space-y-2.5">
@@ -2041,10 +2102,10 @@ export function ResumeEditorPanel({
                 </div>
                 <input
                   type="range"
-                  min={0.85}
+                  min={0.75}
                   max={1.0}
                   step={0.01}
-                  value={Math.min(1.0, Math.max(0.85, templateSettings.fit.scale))}
+                  value={Math.min(1.0, Math.max(0.75, templateSettings.fit.scale))}
                   onChange={(e) => {
                     const nextScale = Number(e.target.value);
                     onUpdateContent((prev) => ({
@@ -2058,7 +2119,7 @@ export function ResumeEditorPanel({
                   className="w-full accent-brand"
                 />
                 <div className="flex justify-between font-mono text-[11px] text-ink-muted">
-                  <span>0.85×</span>
+                  <span>0.75×</span>
                   <span>1.00×</span>
                 </div>
               </div>
@@ -2111,54 +2172,58 @@ export function ResumeEditorPanel({
               </>
             )}
 
-            <div className="h-px bg-border-hairline" />
+            {templateSettings.layout === "two-page" && (
+              <>
+                <div className="h-px bg-border-hairline" />
 
-            <section className="space-y-2.5">
-              <div>
-                <h3 className="text-[13px] font-semibold text-ink">
-                  强制分页断点（page_break_before）
-                </h3>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  勾选需要在其前方强制换页的模块或具体条目。
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {breakCandidates.map((cand) => {
-                  const active = templateSettings.page_break_before.includes(
-                    cand.id,
-                  );
-                  return (
-                    <button
-                      key={cand.id}
-                      type="button"
-                      onClick={() =>
-                        onUpdateContent(
-                          (prev) => ({
-                            ...prev,
-                            template: {
-                              ...prev.template,
-                              page_break_before: toggleInList(
-                                prev.template.page_break_before,
-                                cand.id,
-                              ),
-                            },
-                          }),
-                          { immediate: true },
-                        )
-                      }
-                      className={cn(
-                        "rounded-[7px] border px-2.5 py-1 text-xs transition-colors cursor-pointer",
-                        active
-                          ? "border-brand-border bg-brand-soft font-medium text-accent-text"
-                          : "border-border-hairline bg-surface-muted text-ink-secondary hover:bg-surface-raised",
-                      )}
-                    >
-                      {cand.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+                <section className="space-y-2.5">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-ink">
+                      强制分页断点（page_break_before）
+                    </h3>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      勾选需要在其前方强制换页的模块或具体条目。
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {breakCandidates.map((cand) => {
+                      const active = templateSettings.page_break_before.includes(
+                        cand.id,
+                      );
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateContent(
+                              (prev) => ({
+                                ...prev,
+                                template: {
+                                  ...prev.template,
+                                  page_break_before: toggleInList(
+                                    prev.template.page_break_before,
+                                    cand.id,
+                                  ),
+                                },
+                              }),
+                              { immediate: true },
+                            )
+                          }
+                          className={cn(
+                            "rounded-[7px] border px-2.5 py-1 text-xs transition-colors cursor-pointer",
+                            active
+                              ? "border-brand-border bg-brand-soft font-medium text-accent-text"
+                              : "border-border-hairline bg-surface-muted text-ink-secondary hover:bg-surface-raised",
+                          )}
+                        >
+                          {cand.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            )}
           </TabsContent>
         </div>
       </Tabs>

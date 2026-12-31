@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommentSidebar } from "@/components/studio/CommentSidebar";
 import { ExportDialog } from "@/components/studio/ExportDialog";
 import { FloatingNodeToolbar } from "@/components/studio/FloatingNodeToolbar";
+import { ResumeEditorPanel } from "@/components/studio/ResumeEditorPanel";
 import { api, ExportGateError } from "@/lib/api";
 import {
   evaluateQaPageStatus,
@@ -454,6 +455,8 @@ describe("useStudioStore concurrency & workspace isolation", () => {
     expect(current.template_family).toBe("classic-18");
     expect(current.content.template.template_id).toBe("classic-06");
     expect(current.content.template.family).toBe("classic-18");
+    // Must preserve strict one-page A4 layout instead of forcing two-page split
+    expect(current.content.template.layout).toBe("one-page");
 
     act(() => {
       useStudioStore.getState().undo();
@@ -934,5 +937,58 @@ describe("CommentSidebar", () => {
         );
       }
     }
+  });
+
+  it("allows toggling between strict single-page A4 and multi-page layout in ResumeEditorPanel", async () => {
+    const user = userEvent.setup();
+    const resume = makeFictionalResume({
+      template_family: "classic-18",
+      template_id: "classic-06",
+      content: {
+        ...makeFictionalResume().content,
+        template: {
+          ...makeFictionalResume().content.template,
+          family: "classic-18",
+          template_id: "classic-06",
+          layout: "two-page",
+          page_break_before: ["skills"],
+        },
+      },
+    });
+    const onUpdateContent = vi.fn();
+
+    render(
+      <ResumeEditorPanel
+        resume={resume}
+        claims={[]}
+        activeTemplateMeta={{
+          id: "classic-06",
+          name: "06 · 墨黑时间线",
+          family: "classic-18",
+          category: "双页单栏",
+          body_classes: "variant-black variant-timeline variant-two-page",
+          layout_mode: "single",
+          default_pages: "two-page",
+          english_subtitles: false,
+          source_relpath: "templates-html/06.html",
+          description: "",
+        }}
+        onUpdateMeta={vi.fn()}
+        onUpdateContent={onUpdateContent}
+      />,
+    );
+
+    await user.click(screen.getByRole("tab", { name: /排版与分页/ }));
+    const onePageBtn = screen.getByRole("button", { name: /严格单页 A4/ });
+    await user.click(onePageBtn);
+
+    expect(onUpdateContent).toHaveBeenCalled();
+    const updater = onUpdateContent.mock.calls[0][0] as (
+      prev: typeof resume.content,
+    ) => typeof resume.content;
+    const updated = updater(resume.content);
+    expect(updated.template.layout).toBe("one-page");
+    expect(updated.template.page_mode).toBe("paged");
+    expect(updated.template.page_break_before).toEqual([]);
   });
 });

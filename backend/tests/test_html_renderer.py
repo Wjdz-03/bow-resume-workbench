@@ -36,10 +36,12 @@ def _sample_content(
     page_break_before: list[str] | None = None,
     hidden_sections: list[str] | None = None,
     page_mode: str = "paged",
+    layout: str = "one-page",
 ) -> CanonicalResumeContent:
     return CanonicalResumeContent(
         template=TemplateSettings(
             page_mode=page_mode,
+            layout=layout,
             fit=FitSettings(spacing=spacing, line_height=line_height, scale=scale),
             section_order=[
                 "education",
@@ -281,7 +283,14 @@ def test_all_19_templates_render_cleanly_in_preview_and_export_modes(tpl_id: str
         assert 'contenteditable="true"' in export.html
     else:
         assert '<link rel="stylesheet" href="../frame/base.css">' in export.html
-        assert f'<body class="{meta.body_classes} design-preview">\n' in export.html
+        one_page_classes = " ".join(
+            [*[t for t in meta.body_classes.split() if t != "variant-two-page"], "design-preview"]
+        )
+        assert f'<body class="{one_page_classes}">\n' in export.html
+        two_page_export = render_resume_html(
+            _sample_content(layout="two-page"), tpl_id, mode="export"
+        )
+        assert f'<body class="{meta.body_classes} design-preview">\n' in two_page_export.html
         assert '<main class="resume-page" contenteditable="false"' in export.html
         assert "data-workbench-fit" in export.html
         assert "body main.resume-page[data-fit-spacing=\"tight\"] .resume-section" in export.html
@@ -289,7 +298,7 @@ def test_all_19_templates_render_cleanly_in_preview_and_export_modes(tpl_id: str
 
 
 def test_asu_mid_section_page_break_and_nested_bullets():
-    content = _sample_content(page_break_before=["exp-2"])
+    content = _sample_content(page_break_before=["exp-2"], layout="two-page")
     rendered = render_resume_html(content, "asu-default", mode="export")
 
     assert rendered.html.count('<main class="sheet') == 2
@@ -301,11 +310,11 @@ def test_asu_mid_section_page_break_and_nested_bullets():
     assert 'data-fit-lh="tight"' in rendered.html
     assert 'data-fit-scale="0.95"' in rendered.html
     assert "--resume-fit-scale:0.95" in rendered.html
-    assert "--resume-fit-width:105.2632%" in rendered.html
+    assert "--resume-fit-width:100%" in rendered.html
 
 
 def test_classic_layout_modes_and_english_subtitles():
-    content = _sample_content(page_break_before=[])
+    content = _sample_content(page_break_before=[], layout="two-page")
 
     for tpl_id in ("classic-05", "classic-13"):
         out = render_resume_html(content, tpl_id, mode="export")
@@ -316,6 +325,8 @@ def test_classic_layout_modes_and_english_subtitles():
     for tpl_id in ("classic-08", "classic-14", "classic-16"):
         out = render_resume_html(content, tpl_id, mode="export")
         assert out.html.count('<div class="layout-two-column">') == 2
+        assert '<div class="two-col-primary">' in out.html
+        assert '<div class="two-col-secondary">' in out.html
         assert '<div class="page-break"></div>' in out.html
 
     for tpl_id in ("classic-03", "classic-10", "classic-12", "classic-17"):
@@ -327,14 +338,14 @@ def test_classic_layout_modes_and_english_subtitles():
         assert '<span class="section-en">Highlights</span>' in out.html
         assert '<span class="section-en">Profile</span>' in out.html
 
-    # Classic-01 without tight fit should NOT inject data-workbench-fit
+    # Classic-01 export always carries print fit CSS so dynamic 1-page autofit applies in @media print
     normal_content = _sample_content(spacing="normal", line_height="normal", scale=1.0)
     normal_out = render_resume_html(normal_content, "classic-01", mode="export")
-    assert "data-workbench-fit" not in normal_out.html
+    assert "data-workbench-fit" in normal_out.html
 
 
 def test_classic_two_page_default_break_before_skills():
-    content = _sample_content(page_break_before=[])
+    content = _sample_content(page_break_before=[], layout="two-page")
     out = render_resume_html(content, "classic-06", mode="export")
     assert '<div class="page-break"></div><section class="resume-section"><h2 class="section-title"><span>技能证书</span></h2>' in out.html
 
@@ -610,3 +621,191 @@ def test_layout_guard_css_and_classic_project_url_separation():
         org_el = soup.select_one("article.entry .entry-head .org")
         assert org_el is not None
         assert "https://github.com/example/atlas-docs" not in org_el.get_text()
+
+
+@pytest.mark.parametrize("tpl_id", EXPECTED_HTML_IDS)
+def test_strict_one_page_mode_suppresses_forced_breaks_across_all_19_templates(tpl_id: str):
+    content = _sample_content(
+        spacing="normal",
+        line_height="normal",
+        scale=1.0,
+        page_mode="continuous",
+        page_break_before=["exp-2", "skills"],
+        layout="one-page",
+    )
+    preview = render_resume_html(content, tpl_id, mode="preview", asset_base_url="/api/assets/asu")
+    export = render_resume_html(content, tpl_id, mode="export")
+    meta = get_template_meta(tpl_id)
+
+    for doc in (preview.html, export.html):
+        assert 'data-one-page="true"' in doc
+        assert '<div class="page-break"></div>' not in doc
+        assert 'class="sheet page-break"' not in doc
+
+    assert "data-workbench-one-page-fit" in export.html
+
+    if meta.family == "asu":
+        assert preview.html.count('<main class="sheet') == 1
+        assert export.html.count('<main class="sheet') == 1
+        assert '<body data-page-mode="paged">' in preview.html
+        assert '<body data-page-mode="paged">' in export.html
+    else:
+        prev_body = BeautifulSoup(preview.html, "html.parser").body
+        exp_body = BeautifulSoup(export.html, "html.parser").body
+        assert prev_body is not None and exp_body is not None
+        assert "variant-two-page" not in (prev_body.get("class") or [])
+        assert "variant-two-page" not in (exp_body.get("class") or [])
+        if meta.layout_mode == "two-column":
+            assert preview.html.count('<div class="layout-two-column">') == 1
+            assert '<div class="two-col-primary">' in preview.html
+            assert '<div class="two-col-secondary">' in preview.html
+
+
+def test_classic_long_project_subtitle_stacks_entry_head_and_guards_all_variants():
+    content = _sample_content(layout="one-page")
+    content.projects = [
+        ProjectItem(
+            id="proj-long",
+            name="DocFlow",
+            subtitle="面向技术文档的私有知识库 RAG 问答系统 · 核心研发（全栈）｜FastAPI 双服务 + LangGraph 多路检索 + SSE 流式溯源",
+            dates="2026.03 - 2026.11",
+            bullets=[BulletItem(id="pb-long", label="项目简介", text="打通文档解析到流式问答全链路。")],
+        ),
+        ProjectItem(
+            id="proj-short",
+            name="星云缓存组件",
+            subtitle="核心开发者",
+            dates="2025.01 - 2025.06",
+            bullets=[BulletItem(id="pb-short", label="核心工作：", text="完成基准压测。")],
+        ),
+    ]
+    content.skills = [SkillItem(id="sk-no-colon", label="AI 与大模型", text="RAG · LangGraph · MCP")]
+
+    out = render_resume_html(content, "classic-01", mode="preview")
+    soup = BeautifulSoup(out.html, "html.parser")
+
+    long_head = soup.select_one('[data-node-id="projects.proj-long.head"]')
+    short_head = soup.select_one('[data-node-id="projects.proj-short.head"]')
+    assert long_head is not None
+    assert short_head is not None
+    assert "entry-head-stacked" in (long_head.get("class") or [])
+    assert "entry-head-stacked" not in (short_head.get("class") or [])
+
+    # Labels without trailing punctuation auto-append full-width colon without doubling existing colons
+    assert "<strong>项目简介：</strong>" in out.html
+    assert "<strong>核心工作：</strong>" in out.html
+    assert "<strong>核心工作：：</strong>" not in out.html
+    assert "<strong>AI 与大模型：</strong>" in out.html
+
+    # Guard CSS checks across classic variants
+    assert "fit-content(" in out.html
+    assert "counter(wb-sec, decimal-leading-zero)" in out.html
+    assert ".variant-portfolio .bullet-list" in out.html
+    assert ".wide-header .resume-header:not(:has(.photo-frame))" in out.html
+    assert ".variant-split .resume-header:has(.photo-frame)" in out.html
+
+
+def test_preview_bridge_auto_fits_overflowing_one_page_resume_within_a4_height():
+    bridge_path = Path(__file__).resolve().parents[1] / "app" / "services" / "preview_bridge.js"
+    bridge_js = bridge_path.read_text(encoding="utf-8")
+    harness = f"""
+const posted = [];
+const styleStore = {{}};
+const dataset = {{
+  onePage: "true",
+  userFitSpacing: "normal",
+  userFitLh: "normal",
+  userFitScale: "1"
+}};
+function computeContentHeight() {{
+  let h = 1280;
+  if (dataset.fitSpacing === "tight") h -= 90;
+  if (dataset.fitLh === "tight") h -= 60;
+  const sc = parseFloat(dataset.fitScale || "1") || 1;
+  return h * sc;
+}}
+const child = {{
+  tagName: "SECTION",
+  childNodes: [{{ nodeType: 3, textContent: "resume body" }}],
+  getBoundingClientRect: () => {{
+    const used = computeContentHeight();
+    return {{ top: 37.8, left: 45, width: 703, height: used, bottom: 37.8 + used, right: 748 }};
+  }},
+  querySelectorAll: () => []
+}};
+const page = {{
+  dataset,
+  classList: {{
+    _s: new Set(["resume-page"]),
+    add(c) {{ this._s.add(c); }},
+    remove(c) {{ this._s.delete(c); }},
+    contains(c) {{ return this._s.has(c); }}
+  }},
+  style: {{
+    setProperty(k, v) {{ styleStore[k] = v; }},
+    removeProperty(k) {{ delete styleStore[k]; }}
+  }},
+  children: [child],
+  offsetHeight: 1122,
+  getAttribute(name) {{
+    if (name === "data-one-page") return dataset.onePage;
+    return null;
+  }},
+  setAttribute(name, val) {{
+    if (name === "data-fit-spacing") dataset.fitSpacing = val;
+    if (name === "data-fit-lh") dataset.fitLh = val;
+    if (name === "data-fit-scale") dataset.fitScale = val;
+  }},
+  removeAttribute(name) {{
+    if (name === "data-fit-spacing") delete dataset.fitSpacing;
+    if (name === "data-fit-lh") delete dataset.fitLh;
+    if (name === "data-fit-scale") delete dataset.fitScale;
+  }},
+  querySelectorAll: () => [child],
+  getBoundingClientRect: () => ({{ top: 0, left: 0, width: 794, height: 1122.5, bottom: 1122.5, right: 794 }})
+}};
+global.window = {{
+  parent: {{ postMessage: (msg) => posted.push(msg) }},
+  getComputedStyle: (el) => ({{
+    display: "block",
+    visibility: "visible",
+    position: "static",
+    paddingTop: el === page ? "37.8px" : "0px",
+    paddingBottom: el === page ? "37.8px" : "0px",
+    marginBottom: "0px"
+  }}),
+  addEventListener: () => {{}},
+  requestAnimationFrame: (fn) => {{ fn(); return 1; }},
+  cancelAnimationFrame: () => {{}},
+  setTimeout,
+  clearTimeout
+}};
+global.document = {{
+  readyState: "complete",
+  body: {{
+    dataset: {{}},
+    classList: {{ contains: () => false }},
+    getAttribute: () => null
+  }},
+  querySelectorAll: (sel) => sel === "main.sheet" ? [] : [],
+  querySelector: (sel) => sel === "main.resume-page" ? page : null,
+  addEventListener: () => {{}}
+}};
+{bridge_js}
+const qa = posted.find((m) => m.type === "qa-metrics");
+console.log(JSON.stringify({{ qa, dataset, styleStore }}));
+"""
+    proc = subprocess.run(
+        ["node", "-e", harness],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(proc.stdout.strip())
+    page_metric = payload["qa"]["pages"][0]
+    assert page_metric["overflowPx"] == 0
+    assert 90 <= page_metric["fill"] <= 100
+    assert payload["dataset"]["fitSpacing"] == "tight"
+    assert payload["dataset"]["fitLh"] == "tight"
+    assert float(payload["dataset"]["fitScale"]) < 1.0
+    assert payload["styleStore"]["--resume-fit-width"] == "100%"

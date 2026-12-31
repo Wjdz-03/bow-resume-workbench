@@ -4,15 +4,19 @@
 
   var SOURCE_PREVIEW = "resume-workbench-preview";
   var SOURCE_HOST = "resume-workbench-host";
+  var MIN_ONE_PAGE_SCALE = 0.68;
   var selectedEl = null;
   var flashTimer = null;
   var qaRaf = null;
+  var lastOnePageKey = "";
+  var lastOnePageMetric = null;
 
   function mmToPx(mm) {
     return (mm * 96) / 25.4;
   }
 
   function hasDirectText(el) {
+    if (!el.childNodes) return false;
     for (var i = 0; i < el.childNodes.length; i += 1) {
       var node = el.childNodes[i];
       if (node.nodeType === 3 && node.textContent && node.textContent.trim().length > 0) {
@@ -36,13 +40,182 @@
       return false;
     }
     var tag = el.tagName;
-    if (tag === "IMG" || tag === "SVG" || tag === "CANVAS" || tag === "TABLE") {
+    if (
+      tag === "IMG" ||
+      tag === "SVG" ||
+      tag === "CANVAS" ||
+      tag === "TABLE" ||
+      tag === "ASIDE"
+    ) {
+      return true;
+    }
+    if (tag === "SECTION" && (parseFloat(style.paddingBottom) || 0) > 0) {
       return true;
     }
     return hasDirectText(el);
   }
 
+  function isStrictOnePageElement(el) {
+    if (!el) return false;
+    if (el.dataset && el.dataset.onePage === "true") return true;
+    if (typeof el.getAttribute === "function" && el.getAttribute("data-one-page") === "true") {
+      return true;
+    }
+    return false;
+  }
+
+  function setAttrOrRemove(el, attrName, dataKey, value) {
+    if (value !== null && value !== undefined && value !== "") {
+      if (typeof el.setAttribute === "function") {
+        el.setAttribute(attrName, String(value));
+      } else if (el.dataset) {
+        el.dataset[dataKey] = String(value);
+      }
+      if (el.dataset) {
+        el.dataset[dataKey] = String(value);
+      }
+    } else {
+      if (typeof el.removeAttribute === "function") {
+        el.removeAttribute(attrName);
+      }
+      if (el.dataset && dataKey in el.dataset) {
+        delete el.dataset[dataKey];
+      }
+    }
+  }
+
+  function applyFitState(root, spacing, lh, scale) {
+    setAttrOrRemove(root, "data-fit-spacing", "fitSpacing", spacing === "tight" ? "tight" : null);
+    setAttrOrRemove(root, "data-fit-lh", "fitLh", lh === "tight" ? "tight" : null);
+    if (scale < 0.999) {
+      var s = Math.round(scale * 1000) / 1000;
+      setAttrOrRemove(root, "data-fit-scale", "fitScale", String(s));
+      if (root.style && typeof root.style.setProperty === "function") {
+        root.style.setProperty("--resume-fit-scale", String(s));
+        root.style.setProperty("--resume-fit-width", "100%");
+      }
+    } else {
+      setAttrOrRemove(root, "data-fit-scale", "fitScale", null);
+      if (root.style && typeof root.style.removeProperty === "function") {
+        root.style.removeProperty("--resume-fit-scale");
+        root.style.removeProperty("--resume-fit-width");
+      }
+    }
+    void root.offsetHeight;
+  }
+
+  function measureOnePageRoot(root) {
+    var rootStyle = window.getComputedStyle(root);
+    var padTop = parseFloat(rootStyle.paddingTop) || 0;
+    var padBottom = parseFloat(rootStyle.paddingBottom) || 0;
+    var borderTop = parseFloat(rootStyle.borderTopWidth) || 0;
+    var borderBottom = parseFloat(rootStyle.borderBottomWidth) || 0;
+    var available = Math.max(1, mmToPx(297) - padTop - padBottom - borderTop - borderBottom);
+    var rootRect = root.getBoundingClientRect();
+    var contentTop = rootRect.top + borderTop + padTop;
+
+    var all = root.querySelectorAll ? root.querySelectorAll("*") : [];
+    var lastBottom = contentTop;
+    for (var i = 0; i < all.length; i += 1) {
+      var el = all[i];
+      if (!isVisibleContentElement(el)) continue;
+      var b = el.getBoundingClientRect().bottom;
+      if (b > lastBottom) lastBottom = b;
+    }
+
+    var used = Math.max(0, lastBottom - contentTop);
+    return {
+      available: available,
+      used: used,
+      overflow: used - (available - 2),
+    };
+  }
+
+  function fitAndMeasureOnePage(root, forceRecompute) {
+    var ds = root.dataset || {};
+    var userSpacing = ds.userFitSpacing || "normal";
+    var userLh = ds.userFitLh || "normal";
+    var userScale = parseFloat(ds.userFitScale || "1") || 1;
+    var fontStatus = document.fonts && document.fonts.status ? document.fonts.status : "ready";
+    var htmlLen = typeof root.innerHTML === "string" ? root.innerHTML.length : 0;
+    var rootW = Math.round(root.getBoundingClientRect().width);
+    var fitKey = [htmlLen, rootW, userSpacing, userLh, userScale, fontStatus].join(":");
+
+    if (!forceRecompute && fitKey === lastOnePageKey && lastOnePageMetric) {
+      return [lastOnePageMetric];
+    }
+
+    if (root.classList && typeof root.classList.add === "function") {
+      root.classList.add("wb-measuring");
+    }
+
+    var appliedScale = userScale;
+    var autoFitted = false;
+    var finalM;
+
+    try {
+      applyFitState(root, userSpacing, userLh, userScale);
+      finalM = measureOnePageRoot(root);
+
+      if (finalM.overflow > 0 && userSpacing !== "tight") {
+        autoFitted = true;
+        applyFitState(root, "tight", userLh, userScale);
+        finalM = measureOnePageRoot(root);
+      }
+
+      if (finalM.overflow > 0 && userLh !== "tight") {
+        autoFitted = true;
+        applyFitState(root, "tight", "tight", userScale);
+        finalM = measureOnePageRoot(root);
+      }
+
+      if (finalM.overflow > 0) {
+        autoFitted = true;
+        var minScale = Math.min(MIN_ONE_PAGE_SCALE, userScale);
+        var low = minScale;
+        var high = userScale;
+        var best = minScale;
+        var targetMax = finalM.available * 0.96;
+
+        for (var iter = 0; iter < 12; iter += 1) {
+          var mid = (low + high) / 2;
+          applyFitState(root, "tight", "tight", mid);
+          var probe = measureOnePageRoot(root);
+          if (probe.used <= targetMax) {
+            best = mid;
+            low = mid;
+          } else {
+            high = mid;
+          }
+        }
+
+        appliedScale = Math.max(minScale, Math.floor(best * 100) / 100);
+        applyFitState(root, "tight", "tight", appliedScale);
+        finalM = measureOnePageRoot(root);
+      }
+    } finally {
+      if (root.classList && typeof root.classList.remove === "function") {
+        root.classList.remove("wb-measuring");
+      }
+    }
+
+    var fill = finalM.available > 0 ? Math.round((finalM.used / finalM.available) * 100) : 0;
+    var overflowPx = Math.max(0, Math.round(finalM.used - finalM.available));
+    lastOnePageKey = fitKey;
+    lastOnePageMetric = {
+      page: 1,
+      fill: fill,
+      overflowPx: overflowPx,
+      appliedScale: Math.round(appliedScale * 100) / 100,
+      autoFitted: autoFitted,
+    };
+    return [lastOnePageMetric];
+  }
+
   function measureAsuSheets(sheets) {
+    if (sheets.length === 1 && isStrictOnePageElement(sheets[0])) {
+      return fitAndMeasureOnePage(sheets[0], false);
+    }
     var printableHeight = mmToPx(282);
     var isContinuous =
       (document.body.dataset && document.body.dataset.pageMode === "continuous") ||
@@ -50,7 +223,7 @@
     var pages = [];
     for (var i = 0; i < sheets.length; i += 1) {
       var sheet = sheets[i];
-      var root = sheet.querySelector(':scope > [contenteditable="true"]') || sheet;
+      var root = (sheet.querySelector && sheet.querySelector(':scope > [contenteditable="true"]')) || sheet;
       var rootStyle = window.getComputedStyle(root);
       var rootRect = root.getBoundingClientRect();
       var padTop = parseFloat(rootStyle.paddingTop) || 0;
@@ -82,6 +255,9 @@
   }
 
   function measureClassicPage(pageEl) {
+    if (isStrictOnePageElement(pageEl)) {
+      return fitAndMeasureOnePage(pageEl, false);
+    }
     var isCentered =
       document.body.classList.contains("variant-centered") &&
       !document.body.classList.contains("variant-two-page");
@@ -134,7 +310,10 @@
     return pages;
   }
 
-  function postQaMetrics() {
+  function postQaMetrics(forceRecompute) {
+    if (forceRecompute) {
+      lastOnePageKey = "";
+    }
     var pages = [];
     var sheets = document.querySelectorAll("main.sheet");
     if (sheets.length > 0) {
@@ -153,13 +332,16 @@
     }
   }
 
-  function scheduleQaMetrics() {
+  function scheduleQaMetrics(forceRecompute) {
+    if (forceRecompute === true) {
+      lastOnePageKey = "";
+    }
     if (qaRaf !== null) {
       window.cancelAnimationFrame(qaRaf);
     }
     qaRaf = window.requestAnimationFrame(function () {
       qaRaf = null;
-      postQaMetrics();
+      postQaMetrics(false);
     });
   }
 
@@ -237,20 +419,28 @@
         flashTimer = null;
       }, 1600);
     } else if (data.type === "request-qa") {
-      scheduleQaMetrics();
+      scheduleQaMetrics(true);
     }
   }
 
   document.addEventListener("click", handleClick, true);
   window.addEventListener("message", handleMessage);
-  window.addEventListener("load", scheduleQaMetrics);
+  window.addEventListener("load", function () {
+    scheduleQaMetrics(true);
+  });
 
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(scheduleQaMetrics).catch(function () {});
+    document.fonts.ready
+      .then(function () {
+        scheduleQaMetrics(true);
+      })
+      .catch(function () {});
   }
 
   if (typeof window.ResizeObserver === "function") {
-    var observer = new window.ResizeObserver(scheduleQaMetrics);
+    var observer = new window.ResizeObserver(function () {
+      scheduleQaMetrics(false);
+    });
     if (document.body) {
       observer.observe(document.body);
     }
@@ -261,8 +451,10 @@
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", scheduleQaMetrics);
+    document.addEventListener("DOMContentLoaded", function () {
+      scheduleQaMetrics(true);
+    });
   } else {
-    scheduleQaMetrics();
+    scheduleQaMetrics(true);
   }
 })();

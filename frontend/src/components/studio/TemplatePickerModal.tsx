@@ -28,9 +28,9 @@ const CATEGORY_ORDER = [
 ];
 
 function pageBadgeLabel(pages: TemplateMeta["default_pages"]): string {
-  if (pages === "two-page") return "双页";
-  if (pages === "one-page") return "单页";
-  return "自适应";
+  if (pages === "two-page") return "单页 A4 / 可扩双页";
+  if (pages === "one-page") return "单页 A4";
+  return "单页 A4 / 自适应";
 }
 
 function LayoutThumbnail({ meta }: { meta: TemplateMeta }) {
@@ -163,7 +163,7 @@ export function TemplatePickerModal({
             <span>选择简历模板（共 {templates.length} 款 HTML 版式）</span>
           </DialogTitle>
           <DialogDescription>
-            切换模板只改变排版外观，保留全部事实内容与 Claim 证据绑定。
+            切换模板只改变排版外观，默认严格适配 1 张标准 A4 纸（210×297mm）并保留全部 Claim 证据绑定。
           </DialogDescription>
         </DialogHeader>
 

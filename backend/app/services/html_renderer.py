@@ -45,6 +45,7 @@ _CLASSIC_SECTION_TITLES: dict[str, tuple[str, str]] = {
 }
 
 _KNOWN_SECTIONS = tuple(_ASU_SECTION_TITLES.keys())
+_LABEL_END_PUNCT = ("：", ":", "—", "|", "｜", "·")
 
 _ASU_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
 .header-grid > div {
@@ -89,6 +90,34 @@ li a {
   border-bottom: 1px solid rgba(36, 88, 184, 0.3);
   overflow-wrap: anywhere;
 }
+.sheet[data-fit-scale] > * {
+  width: 100% !important;
+}
+@media screen {
+  body[data-page-mode="paged"] main.sheet[data-one-page="true"]:not(.wb-measuring) {
+    width: 210mm;
+    height: 297mm;
+    min-height: 297mm;
+    max-height: 297mm;
+    overflow: hidden;
+  }
+}
+main.sheet.wb-measuring {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+@media print {
+  main.sheet[data-one-page="true"] {
+    max-height: 282mm;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
 """
 
 _CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
@@ -97,10 +126,13 @@ _CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
 }
 .contact-grid span,
 .contact-grid a,
-.entry-head .org,
 .entry-head a,
 .bullet-list li {
   overflow-wrap: anywhere;
+}
+.entry-head .org {
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .contact-grid a {
   color: inherit;
@@ -125,12 +157,97 @@ _CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
   text-decoration: none;
   border-bottom: 1px solid rgba(44, 91, 149, 0.35);
 }
-.variant-sidebar .main-column .entry-head {
-  grid-template-columns: 122px minmax(0, 1fr) minmax(88px, auto);
+body:not(.variant-two-column):not(.variant-timeline):not(.variant-portfolio) .entry-head {
+  grid-template-columns: auto minmax(110px, 1fr) fit-content(56%);
+  column-gap: 10px;
+}
+.entry-head .date {
+  min-width: 112px;
+}
+body.variant-sidebar .main-column .entry-head {
+  grid-template-columns: auto minmax(96px, 1fr) fit-content(48%);
   column-gap: 8px;
 }
-.variant-sidebar .main-column .entry-head .role {
-  max-width: 210px;
+body.variant-sidebar .main-column .entry-head .role {
+  max-width: none;
+}
+body:not(.variant-two-column):not(.variant-timeline):not(.variant-portfolio) .entry-head.entry-head-stacked,
+body.variant-sidebar .main-column .entry-head.entry-head-stacked {
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 2px;
+}
+body:not(.variant-two-column):not(.variant-timeline):not(.variant-portfolio) .entry-head.entry-head-stacked .role,
+body.variant-sidebar .main-column .entry-head.entry-head-stacked .role {
+  grid-column: 2 / -1;
+  text-align: left;
+  max-width: none;
+  font-size: 0.93em;
+  font-weight: 600;
+  color: var(--blue);
+}
+body.variant-gray:not(.variant-two-column):not(.variant-timeline):not(.variant-portfolio) .entry-head.entry-head-stacked .role,
+body.variant-black:not(.variant-two-column):not(.variant-timeline):not(.variant-portfolio) .entry-head.entry-head-stacked .role {
+  color: #374151;
+}
+body.variant-sidebar .sidebar .entry-head,
+body.variant-sidebar .sidebar .entry-head.entry-head-stacked {
+  grid-template-columns: 1fr !important;
+  row-gap: 1px;
+}
+body.variant-sidebar .sidebar .entry-head .date {
+  min-width: 0;
+}
+body.variant-sidebar .sidebar .entry-head.entry-head-stacked .role {
+  grid-column: 1 !important;
+}
+.layout-two-column > .two-col-primary,
+.layout-two-column > .two-col-secondary {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+body main.resume-page[data-fit-spacing="tight"] .layout-two-column > .two-col-primary,
+body main.resume-page[data-fit-spacing="tight"] .layout-two-column > .two-col-secondary {
+  gap: 8px;
+}
+.layout-two-column > .two-col-primary > .resume-section,
+.layout-two-column > .two-col-secondary > .resume-section {
+  margin-top: 0 !important;
+}
+.wide-header .resume-header:not(:has(.photo-frame)) {
+  grid-template-columns: 1fr;
+}
+.wide-header .resume-header:not(:has(.photo-frame)) .identity {
+  grid-column: 1;
+}
+.variant-split .resume-header {
+  position: relative;
+}
+.variant-split .resume-header:has(.photo-frame) {
+  min-height: 162px;
+}
+.variant-split .resume-header:has(.photo-frame) .contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 18px;
+}
+.variant-split .resume-header:not(:has(.photo-frame)) .identity {
+  padding-right: 0;
+}
+.variant-split .resume-header .photo-frame {
+  top: 0 !important;
+  right: 0 !important;
+}
+.variant-portfolio .bullet-list {
+  text-align: left;
+}
+.variant-modern .resume-page {
+  counter-reset: wb-sec;
+}
+.variant-modern .resume-section > .section-title::before {
+  counter-increment: wb-sec;
+  content: counter(wb-sec, decimal-leading-zero);
 }
 .bullet-list li a {
   color: var(--blue);
@@ -148,6 +265,216 @@ _CLASSIC_LAYOUT_GUARD_CSS = """/* workbench-layout-guard */
   color: #dbeafe;
   border-bottom-color: rgba(219, 234, 254, 0.45);
 }
+body main.resume-page[data-fit-scale] > * {
+  width: 100% !important;
+}
+body.variant-top-banner main.resume-page[data-fit-scale] > .resume-header {
+  width: auto !important;
+  margin-left: calc(-12mm / var(--resume-fit-scale, 1)) !important;
+  margin-right: calc(-12mm / var(--resume-fit-scale, 1)) !important;
+  padding-left: calc(12mm / var(--resume-fit-scale, 1)) !important;
+  padding-right: calc(12mm / var(--resume-fit-scale, 1)) !important;
+}
+body.wb-print-measure {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.36 !important;
+}
+body.wb-print-measure.variant-centered:not(.variant-two-page) {
+  font-size: 10.5px !important;
+  line-height: 1.32 !important;
+}
+body.wb-print-measure main.resume-page {
+  width: 210mm !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  padding: 10mm 12mm !important;
+}
+body.wb-print-measure.variant-centered:not(.variant-two-page) main.resume-page {
+  padding: 7mm 10mm 8mm !important;
+}
+body.wb-print-measure.variant-top-banner main.resume-page {
+  padding: 0 12mm 10mm !important;
+}
+body.wb-print-measure.variant-top-banner .resume-header {
+  margin: 0 -12mm 12px !important;
+  padding: 14mm 12mm 9mm !important;
+}
+body.wb-print-measure.variant-right-rail main.resume-page {
+  padding-right: 10mm !important;
+}
+body.wb-print-measure .resume-section {
+  margin-top: 12px;
+}
+body.wb-print-measure.variant-centered:not(.variant-two-page) .resume-section {
+  margin-top: 8px;
+}
+body.wb-print-measure .entry {
+  margin-bottom: 6px;
+}
+body.wb-print-measure .bullet-list li {
+  margin: 1px 0;
+}
+body.wb-print-measure .section-title {
+  margin-bottom: 7px;
+  padding-bottom: 4px;
+}
+body.wb-print-measure main.resume-page[data-fit-spacing="tight"] .resume-header {
+  padding-bottom: 10px;
+}
+body.wb-print-measure main.resume-page[data-fit-spacing="tight"] .resume-section {
+  margin-top: 8px;
+}
+body.wb-print-measure main.resume-page[data-fit-spacing="tight"] .section-title {
+  margin-bottom: 4px;
+  padding-bottom: 2px;
+}
+body.wb-print-measure main.resume-page[data-fit-spacing="tight"] .entry {
+  margin-bottom: 4px;
+}
+body.wb-print-measure main.resume-page[data-fit-spacing="tight"] .bullet-list li {
+  margin: 0;
+}
+body.wb-print-measure main.resume-page[data-fit-lh="tight"] {
+  line-height: 1.24 !important;
+}
+@page top-banner-page {
+  size: A4;
+  margin: 0 12mm 10mm;
+}
+@media print {
+  body.variant-top-banner .resume-page {
+    page: top-banner-page;
+    padding-top: 0;
+  }
+  body.variant-top-banner .resume-header {
+    margin: 0 -12mm 12px;
+    padding: 14mm 12mm 9mm;
+  }
+  main.resume-page[data-one-page="true"] {
+    max-height: 277mm;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  body.variant-centered:not(.variant-two-page) main.resume-page[data-one-page="true"] {
+    max-height: 282mm;
+  }
+  body.variant-top-banner main.resume-page[data-one-page="true"] {
+    max-height: 287mm;
+  }
+}
+"""
+
+_ONE_PAGE_EXPORT_FIT_JS = """/* workbench-one-page-fit: strict 1-page A4 print autofit */
+(function () {
+  "use strict";
+  var MIN_SCALE = 0.68;
+  function mmToPx(mm) { return (mm * 96) / 25.4; }
+  function hasDirectText(el) {
+    for (var i = 0; i < el.childNodes.length; i += 1) {
+      var n = el.childNodes[i];
+      if (n.nodeType === 3 && n.textContent && n.textContent.trim().length > 0) return true;
+    }
+    return false;
+  }
+  function isVisible(el) {
+    var s = window.getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden" || s.position === "fixed") return false;
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    var t = el.tagName;
+    if (t === "IMG" || t === "SVG" || t === "CANVAS" || t === "TABLE" || t === "ASIDE") return true;
+    if (t === "SECTION" && (parseFloat(s.paddingBottom) || 0) > 0) return true;
+    return hasDirectText(el);
+  }
+  function setOrDel(el, attr, val) {
+    if (val !== null && val !== undefined && val !== "") el.setAttribute(attr, String(val));
+    else el.removeAttribute(attr);
+  }
+  function applyFit(root, sp, lh, sc) {
+    setOrDel(root, "data-fit-spacing", sp === "tight" ? "tight" : null);
+    setOrDel(root, "data-fit-lh", lh === "tight" ? "tight" : null);
+    if (sc < 0.999) {
+      var s = Math.round(sc * 1000) / 1000;
+      setOrDel(root, "data-fit-scale", s);
+      root.style.setProperty("--resume-fit-scale", String(s));
+      root.style.setProperty("--resume-fit-width", "100%");
+    } else {
+      setOrDel(root, "data-fit-scale", null);
+      root.style.removeProperty("--resume-fit-scale");
+      root.style.removeProperty("--resume-fit-width");
+    }
+    void root.offsetHeight;
+  }
+  function measure(root) {
+    var rs = window.getComputedStyle(root);
+    var pt = parseFloat(rs.paddingTop) || 0;
+    var pb = parseFloat(rs.paddingBottom) || 0;
+    var bt = parseFloat(rs.borderTopWidth) || 0;
+    var bb = parseFloat(rs.borderBottomWidth) || 0;
+    var avail = Math.max(1, mmToPx(297) - pt - pb - bt - bb);
+    var top = root.getBoundingClientRect().top + bt + pt;
+    var all = root.querySelectorAll("*");
+    var last = top;
+    for (var i = 0; i < all.length; i += 1) {
+      if (!isVisible(all[i])) continue;
+      var b = all[i].getBoundingClientRect().bottom;
+      if (b > last) last = b;
+    }
+    var used = Math.max(0, last - top);
+    return { avail: avail, used: used, overflow: used - (avail - 2) };
+  }
+  function runFit() {
+    var root = document.querySelector('main[data-one-page="true"]');
+    if (!root) return;
+    var isClassic = root.classList.contains("resume-page");
+    var ds = root.dataset || {};
+    var uSp = ds.userFitSpacing || "normal";
+    var uLh = ds.userFitLh || "normal";
+    var uSc = parseFloat(ds.userFitScale || "1") || 1;
+    root.classList.add("wb-measuring");
+    if (isClassic && document.body) document.body.classList.add("wb-print-measure");
+    try {
+      applyFit(root, uSp, uLh, uSc);
+      var m = measure(root);
+      if (m.overflow > 0 && uSp !== "tight") {
+        applyFit(root, "tight", uLh, uSc);
+        m = measure(root);
+      }
+      if (m.overflow > 0 && uLh !== "tight") {
+        applyFit(root, "tight", "tight", uSc);
+        m = measure(root);
+      }
+      if (m.overflow > 0) {
+        var minS = Math.min(MIN_SCALE, uSc);
+        var low = minS, high = uSc, best = minS, target = m.avail * 0.96;
+        for (var k = 0; k < 12; k += 1) {
+          var mid = (low + high) / 2;
+          applyFit(root, "tight", "tight", mid);
+          if (measure(root).used <= target) { best = mid; low = mid; }
+          else { high = mid; }
+        }
+        var finalS = Math.max(minS, Math.floor(best * 100) / 100);
+        applyFit(root, "tight", "tight", finalS);
+      }
+    } finally {
+      if (isClassic && document.body) document.body.classList.remove("wb-print-measure");
+      root.classList.remove("wb-measuring");
+    }
+  }
+  runFit();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { setTimeout(runFit, 0); }).catch(function () {});
+  }
+  window.addEventListener("load", runFit);
+  window.addEventListener("beforeprint", runFit);
+})();
 """
 
 _PREVIEW_INTERACTION_CSS = """/* workbench-preview-interaction */
@@ -331,8 +658,32 @@ def _node_attrs(
     return " " + " ".join(attrs)
 
 
-def _fit_attrs(fit: FitSettings) -> str:
+def _format_label(label: str) -> str:
+    cleaned = (label or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned.endswith(_LABEL_END_PUNCT):
+        return cleaned
+    return f"{cleaned}："
+
+
+def _should_stack_entry_head(org: str, role: str) -> bool:
+    r = (role or "").strip()
+    o = (org or "").strip()
+    if not r:
+        return False
+    if ("|" in r or "｜" in r) and len(r) > 22:
+        return True
+    return len(r) > 40 or (len(o) + len(r) > 46 and len(r) > 22)
+
+
+def _fit_attrs(fit: FitSettings, *, one_page: bool = False) -> str:
     parts: list[str] = []
+    if one_page:
+        parts.append('data-one-page="true"')
+        parts.append(f'data-user-fit-spacing="{_esc(fit.spacing)}"')
+        parts.append(f'data-user-fit-lh="{_esc(fit.line_height)}"')
+        parts.append(f'data-user-fit-scale="{fit.scale:g}"')
     if fit.spacing == "tight":
         parts.append('data-fit-spacing="tight"')
     if fit.line_height == "tight":
@@ -340,10 +691,9 @@ def _fit_attrs(fit: FitSettings) -> str:
     if fit.scale < 0.999:
         scale = fit.scale
         scale_str = f"{scale:g}"
-        width_pct = f"{100.0 / scale:.4f}%"
         parts.append(f'data-fit-scale="{scale_str}"')
         parts.append(
-            f'style="--resume-fit-scale:{scale_str};--resume-fit-width:{width_pct}"'
+            f'style="--resume-fit-scale:{scale_str};--resume-fit-width:100%"'
         )
     return (" " + " ".join(parts)) if parts else ""
 
@@ -426,7 +776,8 @@ def _render_bullet_html(
         if classic:
             style = ' style="margin-left:32px;list-style-type:square;"'
     cls_attr = f' class="{" ".join(classes)}"' if classes else ""
-    label_html = f"<strong>{_esc(b.label)}</strong>" if b.label else ""
+    formatted_label = _format_label(b.label)
+    label_html = f"<strong>{_esc(formatted_label)}</strong>" if formatted_label else ""
     return f"<li{cls_attr}{style}{attrs}>{label_html}{render_inline_html(b.text)}</li>"
 
 
@@ -693,10 +1044,15 @@ def _render_asu(
     comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
 ) -> RenderedHtml:
     tracker = _AssetTracker(asset_base_url, media_base_url)
-    page_mode = "continuous" if content.template.page_mode == "continuous" else "paged"
+    is_one_page = content.template.layout != "two-page"
+    page_mode = (
+        "paged"
+        if is_one_page
+        else ("continuous" if content.template.page_mode == "continuous" else "paged")
+    )
     editable = "true" if mode == "export" else "false"
-    fit_attr = _fit_attrs(content.template.fit)
-    break_set = set(content.template.page_break_before)
+    fit_attr = _fit_attrs(content.template.fit, one_page=is_one_page)
+    break_set = set() if is_one_page else set(content.template.page_break_before)
 
     sheets: list[list[str]] = [[]]
 
@@ -804,7 +1160,8 @@ def _render_asu(
                     claim_id=sk.claim_id,
                     comments_by_node=comments_by_node,
                 )
-                label_html = f"<strong>{_esc(sk.label)}</strong>" if sk.label else ""
+                formatted_sk = _format_label(sk.label)
+                label_html = f"<strong>{_esc(formatted_sk)}</strong>" if formatted_sk else ""
                 lines_html.append(
                     f"        <span{attrs}>{label_html}{render_inline_html(sk.text)}</span>"
                 )
@@ -825,8 +1182,9 @@ def _render_asu(
                     claim_id=item.claim_id,
                     comments_by_node=comments_by_node,
                 )
+                formatted_sc = _format_label(item.label)
                 label_html = (
-                    f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+                    f"<strong>{_esc(formatted_sc)}</strong>" if formatted_sc else ""
                 )
                 lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
             current_sheet().append(
@@ -845,8 +1203,9 @@ def _render_asu(
                     claim_id=item.claim_id,
                     comments_by_node=comments_by_node,
                 )
+                formatted_se = _format_label(item.label)
                 label_html = (
-                    f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+                    f"<strong>{_esc(formatted_se)}</strong>" if formatted_se else ""
                 )
                 lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
             current_sheet().append(
@@ -874,6 +1233,11 @@ def _render_asu(
     mains_html = "\n\n".join(mains)
 
     if mode == "export":
+        one_page_script = (
+            f"  <script data-workbench-one-page-fit>\n{_ONE_PAGE_EXPORT_FIT_JS}  </script>\n"
+            if is_one_page
+            else ""
+        )
         doc = (
             "<!doctype html>\n"
             '<html lang="zh-CN">\n'
@@ -889,6 +1253,7 @@ def _render_asu(
             "  <!-- @ASU_TOOLBAR -->\n\n"
             f"{mains_html}\n"
             "  <!-- @ASU_EDITOR -->\n"
+            f"{one_page_script}"
             "</body>\n"
             "</html>\n"
         )
@@ -1008,6 +1373,11 @@ def _render_classic_entry_edu(
     head_attrs = _node_attrs(
         mode, f"education.{edu.id}.head", comments_by_node=comments_by_node
     )
+    head_cls = (
+        "entry-head entry-head-stacked"
+        if _should_stack_entry_head(edu.school, edu.major_degree)
+        else "entry-head"
+    )
     ul_html = ""
     if edu.bullets:
         lis = [
@@ -1023,7 +1393,7 @@ def _render_classic_entry_edu(
         ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>'
     return (
         '<article class="entry">'
-        f'<div class="entry-head"{head_attrs}>'
+        f'<div class="{head_cls}"{head_attrs}>'
         f'<span class="date">{_esc(edu.dates)}</span>'
         f'<strong class="org">{_esc(edu.school)}</strong>'
         f'<strong class="role">{_esc(edu.major_degree)}</strong>'
@@ -1040,6 +1410,11 @@ def _render_classic_entry_exp(
 ) -> str:
     head_attrs = _node_attrs(
         mode, f"experience.{exp.id}.head", comments_by_node=comments_by_node
+    )
+    head_cls = (
+        "entry-head entry-head-stacked"
+        if _should_stack_entry_head(exp.organization, exp.role)
+        else "entry-head"
     )
     lis: list[str] = [
         _render_bullet_html(
@@ -1077,7 +1452,7 @@ def _render_classic_entry_exp(
     ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>' if lis else ""
     return (
         '<article class="entry">'
-        f'<div class="entry-head"{head_attrs}>'
+        f'<div class="{head_cls}"{head_attrs}>'
         f'<span class="date">{_esc(exp.dates)}</span>'
         f'<strong class="org">{_esc(exp.organization)}</strong>'
         f'<strong class="role">{_esc(exp.role)}</strong>'
@@ -1096,6 +1471,11 @@ def _render_classic_entry_proj(
         mode, f"projects.{proj.id}.head", comments_by_node=comments_by_node
     )
     role_text = _join_unique([proj.organization, proj.subtitle])
+    head_cls = (
+        "entry-head entry-head-stacked"
+        if _should_stack_entry_head(proj.name, role_text)
+        else "entry-head"
+    )
     org_html = _esc(proj.name)
     cleaned_url = (proj.url or "").strip()
     link_html = ""
@@ -1119,7 +1499,7 @@ def _render_classic_entry_proj(
     ul_html = f'<ul class="bullet-list">{"".join(lis)}</ul>' if lis else ""
     return (
         '<article class="entry">'
-        f'<div class="entry-head"{head_attrs}>'
+        f'<div class="{head_cls}"{head_attrs}>'
         f'<span class="date">{_esc(proj.dates)}</span>'
         f'<strong class="org">{org_html}</strong>'
         f'<strong class="role">{_esc(role_text)}</strong>'
@@ -1192,7 +1572,8 @@ def _render_classic_section_chunks(
                 claim_id=item.claim_id,
                 comments_by_node=comments_by_node,
             )
-            label_html = f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+            formatted_lbl = _format_label(item.label)
+            label_html = f"<strong>{_esc(formatted_lbl)}</strong>" if formatted_lbl else ""
             lis.append(f"<li{attrs}>{label_html}{render_inline_html(item.text)}</li>")
         return [
             f'<section class="resume-section">{heading}<ul class="bullet-list standalone">{"".join(lis)}</ul></section>'
@@ -1207,13 +1588,58 @@ def _render_classic_section_chunks(
                 claim_id=item.claim_id,
                 comments_by_node=comments_by_node,
             )
-            label_html = f"<strong>{_esc(item.label)}</strong>" if item.label else ""
+            formatted_lbl = _format_label(item.label)
+            label_html = f"<strong>{_esc(formatted_lbl)}</strong>" if formatted_lbl else ""
             paras.append(
                 f'<p class="section-copy"{attrs}>{label_html}{render_inline_html(item.text)}</p>'
             )
         return [f'<section class="resume-section">{heading}{"".join(paras)}</section>']
 
     return []
+
+
+def _render_classic_two_column_block(
+    content: CanonicalResumeContent,
+    meta: TemplateMeta,
+    sec_list: list[str],
+    *,
+    mode: Literal["preview", "export"],
+    comments_by_node: Optional[dict[str, list[dict[str, Any]]]],
+) -> str:
+    if not sec_list:
+        return ""
+    primary_set = {"experience", "projects"}
+    primary_secs = [s for s in sec_list if s in primary_set]
+    secondary_secs = [s for s in sec_list if s not in primary_set]
+    if len(sec_list) >= 2 and (not primary_secs or not secondary_secs):
+        mid = max(1, (len(sec_list) + 1) // 2)
+        primary_secs = sec_list[:mid]
+        secondary_secs = sec_list[mid:]
+
+    def _join_secs(target_secs: list[str]) -> str:
+        return "".join(
+            "".join(
+                _render_classic_section_chunks(
+                    content,
+                    meta,
+                    sec,
+                    mode=mode,
+                    comments_by_node=comments_by_node,
+                    break_set=set(),
+                    allow_mid_breaks=False,
+                )
+            )
+            for sec in target_secs
+        )
+
+    primary_html = _join_secs(primary_secs)
+    secondary_html = _join_secs(secondary_secs)
+    return (
+        '<div class="layout-two-column">'
+        f'<div class="two-col-primary">{primary_html}</div>'
+        f'<div class="two-col-secondary">{secondary_html}</div>'
+        "</div>"
+    )
 
 
 def _render_classic(
@@ -1227,9 +1653,11 @@ def _render_classic(
 ) -> RenderedHtml:
     tracker = _AssetTracker(asset_base_url, media_base_url)
     sections = _visible_sections(content)
-    break_set = set(content.template.page_break_before)
+    is_one_page = content.template.layout != "two-page"
+    break_set = set() if is_one_page else set(content.template.page_break_before)
     if (
-        meta.layout_mode == "single"
+        not is_one_page
+        and meta.layout_mode == "single"
         and meta.default_pages == "two-page"
         and not break_set
         and "skills" in sections
@@ -1279,54 +1707,47 @@ def _render_classic(
             "</div>"
         )
     elif meta.layout_mode == "two-column":
-        split_idx: Optional[int] = None
-        for idx, sec in enumerate(sections):
-            if idx > 0 and sec in break_set:
-                split_idx = idx
-                break
-        if split_idx is not None:
-            page1_secs = sections[:split_idx]
-            page2_secs = sections[split_idx:]
+        if is_one_page:
+            body_inner = "  " + _render_classic_two_column_block(
+                content,
+                meta,
+                sections,
+                mode=mode,
+                comments_by_node=comments_by_node,
+            )
         else:
-            default_p1 = {"education", "experience", "skills"}
-            page1_secs = [s for s in sections if s in default_p1]
-            page2_secs = [s for s in sections if s not in default_p1]
-            if not page1_secs:
-                page1_secs, page2_secs = page2_secs, []
+            split_idx: Optional[int] = None
+            for idx, sec in enumerate(sections):
+                if idx > 0 and sec in break_set:
+                    split_idx = idx
+                    break
+            if split_idx is not None:
+                page1_secs = sections[:split_idx]
+                page2_secs = sections[split_idx:]
+            else:
+                default_p1 = {"education", "experience", "skills"}
+                page1_secs = [s for s in sections if s in default_p1]
+                page2_secs = [s for s in sections if s not in default_p1]
+                if not page1_secs:
+                    page1_secs, page2_secs = page2_secs, []
 
-        p1_html = "".join(
-            "".join(
-                _render_classic_section_chunks(
-                    content,
-                    meta,
-                    sec,
-                    mode=mode,
-                    comments_by_node=comments_by_node,
-                    break_set=set(),
-                    allow_mid_breaks=False,
-                )
+            p1_block = _render_classic_two_column_block(
+                content,
+                meta,
+                page1_secs,
+                mode=mode,
+                comments_by_node=comments_by_node,
             )
-            for sec in page1_secs
-        )
-        p2_html = "".join(
-            "".join(
-                _render_classic_section_chunks(
-                    content,
-                    meta,
-                    sec,
-                    mode=mode,
-                    comments_by_node=comments_by_node,
-                    break_set=set(),
-                    allow_mid_breaks=False,
-                )
+            p2_block = _render_classic_two_column_block(
+                content,
+                meta,
+                page2_secs,
+                mode=mode,
+                comments_by_node=comments_by_node,
             )
-            for sec in page2_secs
-        )
-        body_inner = f'  <div class="layout-two-column">{p1_html}</div>'
-        if p2_html:
-            body_inner += (
-                f'<div class="page-break"></div><div class="layout-two-column">{p2_html}</div>'
-            )
+            body_inner = f"  {p1_block}"
+            if p2_block:
+                body_inner += f'<div class="page-break"></div>{p2_block}'
     else:
         parts: list[str] = []
         for idx, sec in enumerate(sections):
@@ -1339,7 +1760,7 @@ def _render_classic(
                 mode=mode,
                 comments_by_node=comments_by_node,
                 break_set=break_set,
-                allow_mid_breaks=True,
+                allow_mid_breaks=not is_one_page,
             )
             parts.append('<div class="page-break"></div>'.join(fragments))
         body_inner = "  " + "".join(parts)
@@ -1349,15 +1770,21 @@ def _render_classic(
         if content.profile.target_role
         else (content.profile.name or meta.name)
     )
-    fit_attr = _fit_attrs(content.template.fit)
-    body_class = f"{meta.body_classes} design-preview".strip()
+    fit_attr = _fit_attrs(content.template.fit, one_page=is_one_page)
+    raw_tokens = meta.body_classes.split()
+    if is_one_page:
+        raw_tokens = [tok for tok in raw_tokens if tok != "variant-two-page"]
+    body_class = " ".join([*raw_tokens, "design-preview"]).strip()
 
     if mode == "export":
-        fit_style = ""
-        if _needs_classic_fit_patch(content.template.fit):
-            fit_style = (
-                f"\n<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=False)}\n</style>"
-            )
+        fit_style = (
+            f"\n<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=False)}\n</style>"
+        )
+        one_page_script = (
+            f"<script data-workbench-one-page-fit>\n{_ONE_PAGE_EXPORT_FIT_JS}</script>\n"
+            if is_one_page
+            else ""
+        )
         doc = (
             "<!doctype html>\n"
             f'<html lang="zh-CN"><head><meta charset="utf-8">'
@@ -1370,16 +1797,15 @@ def _render_classic(
             f"{header_html}\n"
             f"{body_inner}\n"
             "</main>\n"
+            f"{one_page_script}"
             "</body></html>\n"
         )
     else:
         css_href = _join_url(asset_base_url, "frame/base.css")
         emulation_css = _load_preview_emulation_css()
-        fit_style = ""
-        if _needs_classic_fit_patch(content.template.fit):
-            fit_style = (
-                f'<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=True)}\n</style>\n'
-            )
+        fit_style = (
+            f"<style data-workbench-fit>\n{_classic_fit_patch_css(for_preview=True)}\n</style>\n"
+        )
         bridge_js = _load_preview_bridge_js()
         doc = (
             "<!doctype html>\n"

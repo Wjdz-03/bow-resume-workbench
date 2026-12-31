@@ -12,6 +12,8 @@ export interface QaPageMetric {
   page: number;
   fill: number;
   overflowPx: number;
+  appliedScale?: number;
+  autoFitted?: boolean;
 }
 
 export interface NodeRect {
@@ -173,6 +175,12 @@ export function parsePreviewMessage(data: unknown): PreviewBridgeMessage | null 
           page: item.page,
           fill: item.fill,
           overflowPx: item.overflowPx,
+          ...(isFiniteNumber(item.appliedScale)
+            ? { appliedScale: item.appliedScale }
+            : {}),
+          ...(typeof item.autoFitted === "boolean"
+            ? { autoFitted: item.autoFitted }
+            : {}),
         });
       }
     }
@@ -199,6 +207,12 @@ export function evaluateQaPageStatus(
   isLastPage: boolean,
 ): QaPageStatus {
   if (metric.overflowPx > 0) return "error";
+  if (metric.autoFitted) {
+    if (metric.appliedScale !== undefined && metric.appliedScale < 0.8) {
+      return "warning";
+    }
+    return metric.fill >= 82 ? "ok" : "warning";
+  }
   if (isSinglePage) {
     if (metric.fill > 96) return "error";
     if (metric.fill >= 82) return "ok";

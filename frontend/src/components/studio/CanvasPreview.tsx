@@ -267,11 +267,18 @@ export function CanvasPreview({
                     title={
                       metric.overflowPx > 0
                         ? `第 ${metric.page} 页超出 Printable 区域 ${metric.overflowPx}px`
-                        : `第 ${metric.page} 页填充度 ${metric.fill}%`
+                        : metric.autoFitted
+                          ? `严格单页 A4 自动适配已生效（填充度 ${metric.fill}%${metric.appliedScale && metric.appliedScale < 0.999 ? `，版面缩放 ${Math.round(metric.appliedScale * 100)}%` : "，间距已自动收紧"}）`
+                          : `第 ${metric.page} 页填充度 ${metric.fill}%`
                     }
                   >
                     <span>
                       P{metric.page}: {metric.fill}% 填充度
+                      {metric.autoFitted && metric.overflowPx === 0
+                        ? metric.appliedScale && metric.appliedScale < 0.999
+                          ? ` · 单页 ${Math.round(metric.appliedScale * 100)}%`
+                          : " · 单页紧凑"
+                        : ""}
                     </span>
                     {metric.overflowPx > 0 ? (
                       <span>+{metric.overflowPx}px</span>

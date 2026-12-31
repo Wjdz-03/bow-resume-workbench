@@ -1096,3 +1096,25 @@ def test_export_runner_collapses_double_dots_and_cleans_up_on_failure(
             resume, ExportRequest(format="html", mode="final"), {"claim-1": claim}
         )
     assert set(db.exports_dir.iterdir()) == existing_dirs
+
+
+def test_latex_auto_appends_colon_to_labels_without_doubling(tmp_path: Path) -> None:
+    assets_dir = tmp_path / "assets"
+    _write_fake_latex_assets(assets_dir)
+    content = _fictional_content(photo="")
+    content.projects[0].bullets[0].label = "项目简介"
+    content.skills[0].label = "AI 与大模型"
+
+    artifact = build_latex_bundle(
+        content=content,
+        latex_template_id="latex-asu",
+        assets_dir=assets_dir,
+        media_dir=tmp_path / "media",
+        out_dir=tmp_path / "out",
+        filename_stem="label-colon-check",
+    )
+    tex = artifact.tex_path.read_text(encoding="utf-8")
+    assert r"\textbf{项目简介：}" in tex
+    assert r"\textbf{AI 与大模型：}" in tex
+    assert r"\textbf{核心：}" in tex
+    assert r"\textbf{核心：：}" not in tex

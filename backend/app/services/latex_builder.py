@@ -47,6 +47,16 @@ _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 _WIN_FORBIDDEN_STEM_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _DEFAULT_PHOTO_NAME = "fictional-resume-photo.png"
 _PHOTO_WIDTH = "30mm"
+_LABEL_END_PUNCT = ("：", ":", "—", "|", "｜", "·")
+
+
+def _format_label(label: str) -> str:
+    cleaned = (label or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned.endswith(_LABEL_END_PUNCT):
+        return cleaned
+    return f"{cleaned}："
 
 
 def _validate_filename_stem(filename_stem: str) -> str:
@@ -144,7 +154,8 @@ def _section(title: str, body: str) -> str:
 def _render_bullets(bullets: list[BulletItem]) -> str:
     entries: list[tuple[int, str]] = []
     for bullet in bullets:
-        label = f"\\textbf{{{escape_latex(bullet.label)}}}" if bullet.label else ""
+        formatted_label = _format_label(bullet.label)
+        label = f"\\textbf{{{escape_latex(formatted_label)}}}" if formatted_label else ""
         rendered = f"{label}{_render_inline_latex(bullet.text)}"
         if rendered:
             entries.append((max(0, min(bullet.level, 2)), rendered))
@@ -180,7 +191,8 @@ def _render_bullets(bullets: list[BulletItem]) -> str:
 def _render_labeled_items(title: str, items: list) -> str:
     rendered: list[str] = []
     for item in items:
-        label = f"\\textbf{{{escape_latex(item.label)}}}" if item.label else ""
+        formatted_label = _format_label(item.label)
+        label = f"\\textbf{{{escape_latex(formatted_label)}}}" if formatted_label else ""
         body = f"{label}{_render_inline_latex(item.text)}"
         if body:
             rendered.append(f"  \\item {body}")

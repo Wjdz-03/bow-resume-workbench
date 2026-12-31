@@ -38,6 +38,21 @@ body.variant-centered:not(.variant-two-page) {
   font-family: inherit;
 }
 
+main.resume-page[data-one-page="true"]:not(.wb-measuring) {
+  width: 210mm;
+  height: 297mm;
+  min-height: 297mm;
+  max-height: 297mm;
+  overflow: hidden;
+}
+
+main.resume-page.wb-measuring {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
 body.variant-compact .resume-page {
   padding: 10mm 12mm;
 }
@@ -60,8 +75,8 @@ body.variant-right-rail .resume-page {
 }
 
 body.variant-split .photo-frame {
-  top: 10mm;
-  right: 12mm;
+  top: 0;
+  right: 0;
 }
 
 .photo-frame {
